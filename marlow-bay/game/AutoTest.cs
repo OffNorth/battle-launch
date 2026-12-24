@@ -15,7 +15,7 @@ namespace MarlowBay
         public static bool Driving; Game g; int fail, pass; IEnumerator<double> run; double wait;
         void Check(string n, bool ok, string info = "") { if (ok) pass++; else fail++; GD.Print((ok ? "ok    " : "ECHEC ") + n + (info != "" ? "  [" + info + "]" : "")); }
         void Shot(string n) { if (DisplayServer.GetName() == "headless") return; DirAccess.MakeDirRecursiveAbsolute("user://shots"); GetViewport().GetTexture().GetImage().SavePng("user://shots/" + n + ".png"); }
-        public override void _Ready() { ProcessMode = ProcessModeEnum.Always; g = Game.I; Driving = true; string part = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--part="))?[7..] ?? "1234"; run = Chain(part); }
+        public override void _Ready() { ProcessMode = ProcessModeEnum.Always; g = Game.I; Driving = true; string part = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--part="))?[7..] ?? "12345"; run = Chain(part); }
         public override void _PhysicsProcess(double d)
         {
             if ((wait -= d) > 0) return; bool more; try { more = run.MoveNext(); wait = more ? run.Current : 0; } catch (Exception e) { GD.Print("ECHEC exception : " + e); fail++; more = false; }
@@ -25,7 +25,7 @@ namespace MarlowBay
         Vehicle Take(string id, P2 at, float yaw) { if (g.Player.Car != null) g.Player.Exit(); var v = id == "skimmer" ? g.Population.Boat(2, at) : g.Population.Spawn(id, 2, at, yaw); g.Population.Adopt(v); g.Player.Enter(v); g.Cam.Yaw = yaw; g.Cam.Pitch = 10; return v; }
 
         void NoTraffic() { g.Quality.MaxCars = 0; foreach (var v in g.Population.Traffic) { if (v.Driver != null) v.Driver.Embodied = false; v.QueueFree(); } g.Population.Traffic.Clear(); }
-        IEnumerator<double> Chain(string parts) { foreach (char c in parts) { var p = c == '1' ? Part1() : c == '2' ? Part2() : c == '3' ? Part3() : Part4(); while (p.MoveNext()) yield return p.Current; } }
+        IEnumerator<double> Chain(string parts) { foreach (char c in parts) { var p = c == '1' ? Part1() : c == '2' ? Part2() : c == '3' ? Part3() : c == '4' ? Part4() : Part5(); while (p.MoveNext()) yield return p.Current; } }
 
         IEnumerator<double> Part1()
         {
@@ -85,9 +85,26 @@ namespace MarlowBay
         {
             yield return .5; g.Police.Enabled = false;
             foreach (var (n, p, yaw, hour, wth) in new[] { ("13_plage_soir", new P2(1140, 420), 340f, 18.2f, Weather.Clear), ("14_nuit_lanternes", new P2(893, 293), 20f, 22.5f, Weather.Clear), ("15_pluie", new P2(693.3f, 593.3f), 200f, 15f, Weather.Rain), ("16_villas", new P2(950, 806.7f), 20f, 10f, Weather.Clear), ("17_campagne", new P2(193.3f, 450), 250f, 8f, Weather.Clear), ("18_port", new P2(1000, 93.3f), 130f, 11f, Weather.Clear) })
-            { g.Clock.Hour = hour; g.Weather.Force(wth); for (int i = 0; i < 40; i++) { g.Weather.Force(wth); g.Weather.Tick(.05f); } Go(p, yaw); yield return 2.5; Shot(n); }
+            { g.Clock.Hour = hour; g.Weather.Force(wth); for (int i = 0; i < 40; i++) { g.Weather.Force(wth); g.Weather.Tick(.05f); } Go(p, yaw); yield return 2.5; Shot(n); GD.Print($"      {n} : {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame):0} appels de dessin, {Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame) / 1000:0} k triangles, calcul {Performance.GetMonitor(Performance.Monitor.TimePhysicsProcess) * 1000:0.00} ms par pas, mémoire {OS.GetStaticMemoryUsage() / 1048576} Mo"); }
             // Parcourt toute la ville : aucun bloc ne doit planter au chargement.
             int bad = 0, seen = 0; for (int i = 0; i < 11; i++) for (int j = 1; j < 10; j += 3) { Go(new P2(i * 100 + 6.7f, j * 100 + 6.7f)); yield return .15; foreach (var v in g.Population.All) if (v.Rail == null && !v.IsBoat && v.Spec.Class != VehicleClass.Police && v.BrakeInput == 1 && !v.PlayerDriven) { seen++; if (Mathf.Abs(v.Pos.X - Mathf.Round(v.Pos.X / 100) * 100) < 7 || Mathf.Abs(v.Pos.Z - Mathf.Round(v.Pos.Z / 100) * 100) < 7) bad++; } } Check("aucune voiture garée sur la chaussée", seen > 50 && bad == 0, $"{bad} sur {seen}"); Check("tous les quartiers se chargent", true);
+        }
+
+        // ---- Doigts simulés sur l'écran (repère de l'interface, 1920 x 1080 environ) ----
+        void Finger(int id, Vector2 at, bool down) => Input.ParseInputEvent(new InputEventScreenTouch { Index = id, Position = GetViewport().GetFinalTransform() * at, Pressed = down });
+        void Slide(int id, Vector2 to, Vector2 by) { var t = GetViewport().GetFinalTransform(); Input.ParseInputEvent(new InputEventScreenDrag { Index = id, Position = t * to, Relative = t.BasisXform(by) }); }
+        IEnumerator<double> Part5()
+        {
+            Driving = false; g.Police.Enabled = false; NoTraffic(); yield return .5; var size = GetViewport().GetVisibleRect().Size; var stick = new Vector2(250, size.Y - 240); Vector2 Key(float x, float y) => size - new Vector2(x, y);
+            Go(new P2(306.7f, 440)); var p0 = g.Player.Pos; Finger(0, stick, true); Slide(0, stick + new Vector2(0, -170), new Vector2(0, -170)); yield return 1; Check("doigt 1 : marche en avant", g.Player.Pos.Z - p0.Z > 1.5f, $"{g.Player.Pos.Z - p0.Z:0.0} m");
+            float yaw = g.Cam.Yaw; Finger(1, new Vector2(size.X * .6f, size.Y * .4f), true); Slide(1, new Vector2(size.X * .7f, size.Y * .4f), new Vector2(200, 0)); yield return .2; Check("doigt 2 : tourne la caméra pendant la marche", U.Delta(yaw, g.Cam.Yaw) > 10 && g.Player.Speed > 1.5f, $"{U.Delta(yaw, g.Cam.Yaw):0}°"); Finger(1, Vector2.Zero, false);
+            Finger(2, Key(390, 140), true); yield return 1; Check("doigt 3 : court", g.Player.Speed > 5, g.Player.Speed + " m/s"); Finger(2, Key(390, 140), false); Finger(0, stick, false); yield return .6; Check("doigts levés : s'arrête", g.Player.Speed < .2f);
+            float y = g.Player.GlobalPosition.Y; Finger(0, Key(180, 180), true); yield return .3; Check("bouton JUMP", g.Player.GlobalPosition.Y > y + .4f); Finger(0, Key(180, 180), false); yield return 1;
+            Go(new P2(406.7f, 440)); var v = g.Population.Spawn("minnow", 1, new P2(402.5f, 440), 0); g.Population.Adopt(v); g.Player.Teleport(U.V(new P2(404.6f, 440), .1f)); yield return .4; Check("bouton DRIVE proposé", g.Hud.Action == "DRIVE", g.Hud.Action);
+            Finger(0, Key(190, 405), true); yield return .1; Finger(0, Key(190, 405), false); yield return .4; Check("monte en touchant DRIVE", g.Player.Car == v); Finger(0, Key(180, 190), true); Finger(1, stick, true); Slide(1, stick + new Vector2(60, 0), new Vector2(60, 0)); yield return .8; Check("GAS et direction en même temps", v.Forward > 3 && U.Yaw(v.Dir) > 1 && U.Yaw(v.Dir) < 90, $"{v.Forward * 3.6f:0} km/h, {U.Yaw(v.Dir):0}°"); Finger(1, stick, false); Finger(0, Vector2.Zero, false);
+            Finger(0, Key(400, 150), true); float before = v.Forward; yield return .5; Check("BRAKE ralentit", v.Forward < before - 2, $"{before * 3.6f:0} -> {v.Forward * 3.6f:0} km/h"); Finger(0, Key(400, 150), false);
+            var menu = new Vector2(size.X - 34 - 62, 28 + 46); Finger(0, menu, true); yield return .1; Finger(0, menu, false); yield return .2; Check("MENU ouvre la pause", g.Hud.MenuOpen && GetTree().Paused); Shot("20_pause");
+            var first = g.Hud.FindChildren("*", "Button", true, false).OfType<Button>().First(b => b.GetParent() is GridContainer); var mid = first.GetGlobalRect().GetCenter(); string name = first.Text; Finger(0, mid, true); yield return .1; Finger(0, mid, false); yield return .3; Check("premier bouton du menu (" + name + ") ferme la pause", !g.Hud.MenuOpen && !GetTree().Paused);
         }
     }
 }
