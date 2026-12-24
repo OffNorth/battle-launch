@@ -30,11 +30,11 @@ namespace MarlowBay.Core
         public T Pick<T>(IReadOnlyList<T> l) => l[Range(0, l.Count)];
     }
 
-    /// <summary>Heure du jeu. Une journée dure 24 minutes réelles.</summary>
+    /// <summary>Heure du jeu. Une journée dure 36 minutes réelles.</summary>
     [Serializable]
     public sealed class GameClock
     {
-        public const float HoursPerSecond = 1f / 60f;
+        public const float HoursPerSecond = 1f / 90f;
         public int Day = 1;
         public float Hour = 9f;
         public float Total => (Day - 1) * 24f + Hour;

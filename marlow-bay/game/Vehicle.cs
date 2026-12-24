@@ -12,7 +12,7 @@ namespace MarlowBay
     public sealed partial class Vehicle : RigidBody3D
     {
         static int nextId; static readonly Dictionary<string, (ArrayMesh body, ArrayMesh cabin, ArrayMesh wheel)> meshes = new();
-        public VehicleSpec Spec; public Node3D Seat, Eye; public OwnedVehicle Owned; public Citizen Driver; public RouteFollower Rail; public int Id, Paint; public float Throttle, Steer, BrakeInput, Health = 100; public bool Handbrake, PlayerDriven, Wrecked; public Action<Vehicle, Vehicle, float> Crashed;
+        public VehicleSpec Spec; public Node3D Seat, Eye; public OwnedVehicle Owned; public Citizen Driver; public RouteFollower Rail, Lost; public float Wait, Rest; public int Id, Paint; public float Throttle, Steer, BrakeInput, Health = 100; public bool Handbrake, PlayerDriven, Wrecked; public Action<Vehicle, Vehicle, float> Crashed;
         Node3D visual, parts, cabin, dash, rim; readonly Node3D[] wheels = new Node3D[4]; MeshInstance3D body; ArrayMesh own; SpotLight3D lamp; OmniLight3D red, blue; AudioStreamPlayer engine; AudioStreamPlayer3D siren; CpuParticles3D smoke;
         float idle, steerNow, spin, railSpeed, lean, cool; readonly float[] compress = new float[4]; int grounded; Vector3 before; (Vehicle other, Vector3 at, Vector3 normal, float hit)? pending;
         public float Speed => Rail != null ? railSpeed : LinearVelocity.Length(); public float Forward => Rail != null ? railSpeed : LinearVelocity.Dot(-GlobalBasis.Z);
@@ -35,7 +35,7 @@ namespace MarlowBay
             // Repère Godot : avant = -z.
             (Seat.Position, Eye.Position) = Spec.Class switch
             {
-                VehicleClass.Motorcycle => (new Vector3(0, -.13f, .2f), new Vector3(0, 1.5f, -.05f)), VehicleClass.Boat => (new Vector3(0, -.05f, .5f), new Vector3(0, 1.55f, .2f)), VehicleClass.Truck => (new Vector3(-.5f, .55f, -L * .36f), new Vector3(-.5f, 2.2f, -L * .39f)), _ => (new Vector3(-W * .21f, H - 1.95f, .15f), new Vector3(-W * .21f, H * .84f, -.05f))
+                VehicleClass.Motorcycle => (new Vector3(0, -.13f, .2f), new Vector3(0, 1.5f, -.05f)), VehicleClass.Boat => (new Vector3(0, -.05f, .5f), new Vector3(0, 1.55f, .2f)), VehicleClass.Truck => (new Vector3(-.5f, .55f, -L * .36f), new Vector3(-.5f, 2.2f, -L * .39f)), VehicleClass.Van => (new Vector3(-.45f, .28f, -L * .2f), new Vector3(-.45f, 1.75f, -L * .23f)), VehicleClass.Bus => (new Vector3(-.65f, .6f, -L * .4f), new Vector3(-.65f, 2.2f, -L * .43f)), _ => (new Vector3(-W * .21f, H - 1.95f, .15f), new Vector3(-W * .21f, H * .84f, -.05f))
             };
         }
         Vector3 WheelPos(int i) => Bike ? new Vector3(0, Spec.WheelRadius, (i == 0 ? -.36f : .36f) * Spec.Length) : new Vector3((i % 2 == 0 ? -1 : 1) * (Spec.Width * .5f - .12f), Spec.WheelRadius, (i < 2 ? -.31f : .31f) * Spec.Length);
@@ -57,9 +57,9 @@ namespace MarlowBay
         /// <summary>Libre : la physique décide. Sinon le véhicule est figé (trafic, stationnement).</summary>
         void Loose(bool free, float speed = 0) { idle = 0; Freeze = !free; if (free) { LinearVelocity = -GlobalBasis.Z * speed; AngularVelocity = Vector3.Zero; before = LinearVelocity; } }
         public void SetRail(RouteFollower r) { Rail = r; railSpeed = 0; Loose(r == null); }
-        public void TakeWheel() { float s = Rail != null ? railSpeed : 0; Rail = null; Loose(true, s); PlayerDriven = true; Throttle = Steer = BrakeInput = 0; engine ??= Sfx.Loop(this, Sfx.EngineLoop); }
+        public void TakeWheel() { float s = Rail != null ? railSpeed : 0; Rail = Lost = null; Loose(true, s); PlayerDriven = true; Throttle = Steer = BrakeInput = 0; engine ??= Sfx.Loop(this, Sfx.EngineLoop); }
         public void Release() { PlayerDriven = false; Throttle = Steer = 0; Handbrake = false; BrakeInput = 1; if (engine != null) Sfx.Volume(engine, 0); SetInterior(false); }
-        public void Knock() { if (Rail == null) return; float s = railSpeed; Rail = null; Loose(true, s); Throttle = 0; BrakeInput = .6f; }
+        public void Knock() { if (Rail == null) return; float s = railSpeed; Lost = Rail; Rest = 0; Rail = null; Loose(true, s); Throttle = 0; BrakeInput = .6f; }
         public void MoveRail(float target, float dt)
         {
             railSpeed = Mathf.MoveToward(railSpeed, target, dt * (target < railSpeed ? 9 : 3)); Rail.Advance(railSpeed * dt); var p = U.V(Rail.Pos, U.GroundY(Rail.Pos)); var look = new Basis(Vector3.Up, -Mathf.DegToRad(U.Yaw(Rail.Dir))); GlobalTransform = new Transform3D(GlobalBasis.Orthonormalized().Slerp(look, U.Exp(1 + railSpeed * .5f, dt)).Orthonormalized(), GlobalPosition.Lerp(p, U.Exp(9, dt)));
@@ -77,9 +77,9 @@ namespace MarlowBay
                 bool front = i < 2; var local = Bike ? new Vector3((i % 2 == 0 ? -1 : 1) * .16f, 0, (front ? -.36f : .36f) * Spec.Length) : WheelPos(i); local.Y = Spec.WheelRadius + rest * .65f; var top = t * local; if (up.Y < .3f) { compress[i] = 0; continue; }
                 // Sol connu par calcul : pas de lancer de rayon.
                 var foot = top - up * (rest + Spec.WheelRadius); var gp = U.P(foot); float gy = U.GroundY(gp), dist = (top.Y - gy) / up.Y; if (dist > rest + Spec.WheelRadius || dist < -.6f) { compress[i] = 0; continue; } grounded++; compress[i] = Mathf.Min(rest, rest + Spec.WheelRadius - dist);
-                var n = new Vector3(gy - U.GroundY(gp + new P2(1, 0)), 1, U.GroundY(gp + new P2(0, 1)) - gy); if (Mathf.Abs(n.X) > .2f || Mathf.Abs(n.Z) > .2f) n = Vector3.Up; /* bord de trottoir */ n = n.Normalized();
+                var n = new Vector3(gy - U.GroundY(gp + new P2(1, 0)), 1, U.GroundY(gp + new P2(0, 1)) - gy); if ((Mathf.Abs(n.X) > .2f || Mathf.Abs(n.Z) > .2f) && City.InGrid(gp) && !City.IsRiver(gp)) n = Vector3.Up; /* bord de trottoir */ n = n.Normalized();
                 var v = vel + s.AngularVelocity.Cross(top - com); float load = Mathf.Clamp(k * compress[i] - damp * v.Dot(up), 0, Mass * 9.81f); var dir = front ? fwd3.Rotated(up.Normalized(), -Mathf.DegToRad(steerNow)) : fwd3; dir = (dir - n * dir.Dot(n)).Normalized(); var side = dir.Cross(n); float along = v.Dot(dir);
-                float grip = Spec.Grip * wet * (gp.X > City.EastEdge + 6 ? .7f : 1) * (Handbrake && !front ? .38f : 1), lat = -v.Dot(side) * Mass / 4 / dt * .55f, lon = 0; if (alive && Throttle > 0) lon += Throttle * Spec.Accel * Boost * Mass / 4 * Mathf.Clamp(1 - Mathf.Pow(Mathf.Max(0, fwd) / max, 3), 0, 1); else if (alive && Throttle < 0 && fwd > -9) lon += Throttle * Spec.Accel * .6f * Mass / 4;
+                float grip = Spec.Grip * wet * (City.InGrid(gp) || Spec.Class == VehicleClass.Buggy ? 1 : .78f) * (Handbrake && !front ? .38f : 1), lat = -v.Dot(side) * Mass / 4 / dt * .55f, lon = 0; if (alive && Throttle > 0) lon += Throttle * Spec.Accel * Boost * Mass / 4 * Mathf.Clamp(1 - Mathf.Pow(Mathf.Max(0, fwd) / max, 3), 0, 1); else if (alive && Throttle < 0 && fwd > -9) lon += Throttle * Spec.Accel * .6f * Mass / 4;
                 float brake = (Mathf.Max(BrakeInput, Handbrake && !front ? .8f : 0) * Spec.Brake + (Mathf.Abs(Throttle) < .05f ? .7f : 0)) * Mass / 4; lon -= Mathf.Clamp(along * Mass / 4 / dt * .6f, -brake, brake);
                 // Cercle d'adhérence : freiner fort en virage fait glisser.
                 var f = new Vector2(lat, lon).LimitLength(load * grip * 1.25f); var at = foot.Lerp(top, .45f); s.ApplyForce(n * load + side * f.X + dir * f.Y, at - t.Origin);
@@ -114,7 +114,7 @@ namespace MarlowBay
             if (!Freeze && idle > 1.5f) Loose(false); if (pending is not { } c) return; pending = null; if (c.other != null) { if (c.other.Rail != null) c.other.Knock(); else if (c.other.Freeze) c.other.Loose(true); if (c.other.Freeze == false && c.hit > 3) c.other.TakeHit(c.at, -c.normal, c.hit); }
             TakeHit(c.at, c.normal, c.hit); if (c.hit >= 3) Crashed?.Invoke(this, c.other, c.hit);
         }
-        void TakeHit(Vector3 at, Vector3 n, float hit) { if (hit < 3) return; Damage((hit - 3) * 2.1f * (Spec.Class == VehicleClass.Truck ? .5f : 1)); Dent(at, n, Mathf.Min(.32f, hit * .016f)); Sfx.Crash(at, hit / 18); }
+        void TakeHit(Vector3 at, Vector3 n, float hit) { if (hit < 3) return; Damage((hit - 3) * 2.1f * (Spec.Class is VehicleClass.Truck or VehicleClass.Bus ? .5f : 1)); Dent(at, n, Mathf.Min(.32f, hit * .016f)); Sfx.Crash(at, hit / 18); }
         public void Damage(float d)
         {
             Health = Mathf.Max(0, Health - d); if (Health <= 0) Wrecked = true; if (Health > 45) return;

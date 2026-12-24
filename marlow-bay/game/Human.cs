@@ -4,7 +4,7 @@ using MarlowBay.Core;
 
 namespace MarlowBay
 {
-    public enum Pose { Move, Swim, Sit, Talk, Down }
+    public enum Pose { Move, Swim, Sit, Talk, Down, Bench, Dance, Phone, Lift, Stretch, Lie, Wave, Cower }
 
     /// <summary>Personnage articulé : un maillage déformé par 11 os, animé par calcul.</summary>
     public sealed partial class Human : Node3D
@@ -19,19 +19,35 @@ namespace MarlowBay
             var h = new Human { Name = "Human" }; parent.AddChild(h); h.AddChild(h.sk); for (int i = 0; i < 11; i++) { h.sk.AddBone("b" + i); if (Up[i] >= 0) h.sk.SetBoneParent(i, Up[i]); h.sk.SetBoneRest(i, new Transform3D(Basis.Identity, Pivot[i] - (Up[i] < 0 ? Vector3.Zero : Pivot[Up[i]]))); h.q[i] = Quaternion.Identity; }
             h.sk.ResetBonePoses(); h.sk.AddChild(h.mesh); h.mesh.Skin = h.sk.CreateSkinFromRestTransforms(); h.mesh.Skeleton = h.mesh.GetPathTo(h.sk); h.mesh.VisibilityRangeEnd = 130; return h;
         }
-        public void Wear(int skin, int hair, int top, int legs, int shoes, int hat, int style)
+        /// <summary>Détails ajoutés à la silhouette, cumulables.</summary>
+        [System.Flags] public enum Extra { None = 0, Skirt = 1, Beard = 2, Glasses = 4, Pack = 8, Vest = 16, Bun = 32, Shorts = 64, Coat = 128, Apron = 256, Tie = 512 }
+        public void Wear(int skin, int hair, int top, int legs, int shoes, int hat, int style, Extra extra = Extra.None)
         {
-            long key = ((skin * 31L + hair) * 31 + top) * 31 + legs; key = ((key * 31 + shoes) * 31 + hat) * 31 + style; if (!cache.TryGetValue(key, out var m)) cache[key] = m = Make(skin, hair, top, legs, shoes, hat, style); mesh.Mesh = m;
+            long key = ((skin * 31L + hair) * 31 + top) * 31 + legs; key = (((key * 31 + shoes) * 31 + hat) * 31 + style) * 1031 + (int)extra; if (!cache.TryGetValue(key, out var m)) { if (cache.Count > 160) cache.Clear(); cache[key] = m = Make(skin, hair, top, legs, shoes, hat, style, extra); } mesh.Mesh = m;
         }
-        static readonly int[] Skins = { 0xF0C8A4, 0xC98F65, 0x8D5A3B, 0x5E3B28, 0xE0AC80 }, Hairs = { 0x2A1C14, 0x5B3A22, 0xB98A4A, 0x8A8A88, 0x17171A }, Tops = { 0xE8E1D0, 0x2F6F73, 0xD9552B, 0x33475B, 0xE0A030, 0x7FA05A, 0xA9B8C4 }, Trousers = { 0x2B3A4A, 0x3E4246, 0x8A7657, 0x1F4D5C };
+        static readonly int[] Skins = { 0xF0C8A4, 0xC98F65, 0x8D5A3B, 0x5E3B28, 0xE0AC80, 0x7A4A30, 0xB57B52 }, Hairs = { 0x2A1C14, 0x5B3A22, 0xB98A4A, 0x9A4A24, 0x17171A, 0x3A2A20 }, Tops = { 0xE8E1D0, 0x2F6F73, 0xD9552B, 0x33475B, 0xE0A030, 0x7FA05A, 0xA9B8C4, 0xB8433A, 0xF2C9A0, 0x4A7FB0, 0x8FB8A0, 0x26282E }, Trousers = { 0x2B3A4A, 0x3E4246, 0x8A7657, 0x1F4D5C, 0xD8CDB4, 0x5A3E30 };
         /// <summary>36 silhouettes au plus : assez de variété, peu de mémoire.</summary>
         public void WearRandom(int look, bool police = false)
         {
             var g = new Rng(look % 36 + 1); int skin = g.Pick(Skins), hair = g.Pick(Hairs), style = g.Range(0, 3); if (police) Wear(skin, hair, 0x24476B, 0x1C2833, 0x111111, 0x1C2833, 0); else Wear(skin, hair, g.Pick(Tops), g.Pick(Trousers), 0x2A2522, g.Chance(.2f) ? g.Pick(Tops) : -1, style);
         }
+        /// <summary>Habille selon l'âge, le métier en cours et les goûts ; la garde-robe change quand la personne achète des vêtements.</summary>
+        public void Wear(Citizen c)
+        {
+            var b = new Rng(c.Id * 7 + 3); int skin = b.Pick(Skins), hair = c.Age > 62 ? 0xC9C9C4 : b.Pick(Hairs), style = b.Range(0, 3); bool woman = b.Chance(.5f); var w = new Rng(c.Look % 1000 + 1); int top = w.Pick(Tops), legs = w.Pick(Trousers), hat = w.Chance(.15f) ? w.Pick(Tops) : -1, shoes = w.Pick(new[] { 0x2A2522, 0xE8E6DF, 0x6B4E36 }); var e = Extra.None;
+            if (woman) { if (w.Chance(.4f)) e |= Extra.Skirt; if (b.Chance(.35f)) e |= Extra.Bun; } else { if (style == 2) style = 1; if (b.Chance(.35f)) e |= Extra.Beard; } if (b.Chance(c.Age > 50 ? .5f : .18f)) e |= Extra.Glasses; if (w.Chance(.2f)) e |= Extra.Pack; if (w.Chance(.2f) && (e & Extra.Skirt) == 0) e |= Extra.Shorts; if (w.Chance(.15f)) e |= Extra.Coat;
+            if (c.Now == Activity.Exercise) { e = (e & (Extra.Beard | Extra.Bun)) | Extra.Shorts; hat = -1; }
+            else if (c.Now == Activity.Work) switch (c.Job)
+            {
+                case Job.Officer: top = 0x24476B; legs = hat = 0x1C2833; shoes = 0x111111; style = 1; e &= Extra.Beard | Extra.Glasses; break; case Job.Nurse: top = legs = 0x8FC7C4; hat = -1; style = 0; e &= Extra.Beard | Extra.Glasses | Extra.Bun; break;
+                case Job.Docker: case Job.Worker: hat = 0xE0A030; legs = 0x33475B; e = (e & Extra.Beard) | Extra.Vest; break; case Job.Courier: top = hat = 0xD9552B; legs = 0x3E4246; e = (e & Extra.Beard) | Extra.Pack; break; case Job.Cook: top = 0xF1F1EC; hat = 0xF1F1EC; e = (e & Extra.Beard) | Extra.Apron; break;
+                case Job.Clerk: case Job.Teacher: top = w.Pick(new[] { 0xE8EEF2, 0xD5DEE6 }); hat = -1; style = 1; e = (e & ~(Extra.Pack | Extra.Shorts | Extra.Coat)) | Extra.Tie; break; case Job.Farmer: legs = 0x4A6A8A; hat = 0xD8C7A0; e &= Extra.Beard; break; case Job.Mechanic: top = legs = 0x3F5F7F; e &= Extra.Beard; break;
+            }
+            Wear(skin, hair, top, legs, shoes, hat, style, e); float h = (woman ? .94f : 1) * b.Range(.94f, 1.06f) * (c.Age > 70 ? .96f : 1), f = b.Range(.9f, 1.18f); Scale = new Vector3(h * f, h, h * f);
+        }
         public void WearOutfit(OutfitSpec o) => Wear(0xC98F65, 0x2A1C14, o.Top, o.Legs, o.Shoes, o.Hat, 1);
 
-        void Rot(int i, float x, float y = 0, float z = 0) { q[i] = q[i].Slerp(U.Eul(x, y, z).GetRotationQuaternion(), U.Exp(14, delta)); sk.SetBonePoseRotation(i, q[i]); }
+        void Rot(int i, float x, float y = 0, float z = 0) { q[i] = q[i].Slerp(U.Eul(x, y, z).GetRotationQuaternion(), U.Exp(14, delta)).Normalized(); sk.SetBonePoseRotation(i, q[i]); }
         public override void _Process(double d)
         {
             // Au loin, une image sur trois suffit.
@@ -41,6 +57,14 @@ namespace MarlowBay
             {
                 case Pose.Swim: Rot(0, 72, s * 8); Rot(1, 0); Rot(2, -55); Rot(3, -170 + s * 60, 0, -12); Rot(4, -20); Rot(5, -170 - s * 60, 0, 12); Rot(6, -20); Rot(7, c * 22); Rot(8, 14); Rot(9, -c * 22); Rot(10, 14); break;
                 case Pose.Sit: Rot(0, 0); Rot(1, -8); Rot(2, 6); Rot(3, -52); Rot(4, -28); Rot(5, -52); Rot(6, -28); Rot(7, -82); Rot(8, 72); Rot(9, -82); Rot(10, 72); break;
+                case Pose.Bench: Rot(0, 0); Rot(1, -10 + breathe); Rot(2, 6, Mathf.Sin(time * .6f) * 25); Rot(3, -24, 0, -8); Rot(4, -35); Rot(5, -24, 0, 8); Rot(6, -35); Rot(7, -84); Rot(8, 80); Rot(9, -84); Rot(10, 80); bob = -.43f; break;
+                case Pose.Dance: { float b = Mathf.Sin(time * 7), h = Mathf.Sin(time * 3.5f); Rot(0, 0, h * 14, h * 4); Rot(1, b * 4, -h * 16, h * 6); Rot(2, b * 7); Rot(3, -120 + b * 25, 0, -20); Rot(4, -50 - b * 20); Rot(5, -95 - b * 30, 0, 20); Rot(6, -60 + b * 20); Rot(7, -14 - b * 12); Rot(8, 24 + b * 14); Rot(9, -14 + b * 12); Rot(10, 24 - b * 14); bob = -.05f - Mathf.Abs(b) * .04f; break; }
+                case Pose.Phone: Rot(0, 0); Rot(1, breathe); Rot(2, 12, 10, 8); Rot(3, 0, 0, -6); Rot(4, -14); Rot(5, -48, 0, 14); Rot(6, -118); Rot(7, 0, 0, -3); Rot(8, 2); Rot(9, 0, 0, 3); Rot(10, 2); break;
+                case Pose.Lift: { float b = Mathf.Clamp(Mathf.Sin(time * 1.6f) * 1.4f, -1, 1) * .5f + .5f; Rot(0, b * 25); Rot(1, b * 40); Rot(2, -b * 20); Rot(3, -40 - b * 20); Rot(4, -55 + b * 40); Rot(5, -40 - b * 20); Rot(6, -55 + b * 40); Rot(7, -b * 70); Rot(8, b * 75); Rot(9, -b * 70); Rot(10, b * 75); bob = -b * .24f; break; }
+                case Pose.Stretch: { float b = Mathf.Sin(time * 4), u = b * .5f + .5f; Rot(0, 0); Rot(1, 0); Rot(2, 0); Rot(3, 0, 0, -20 - u * 140); Rot(4, 0); Rot(5, 0, 0, 20 + u * 140); Rot(6, 0); Rot(7, 0, 0, -4 - u * 20); Rot(8, 4); Rot(9, 0, 0, 4 + u * 20); Rot(10, 4); bob = u * .06f; break; }
+                case Pose.Lie: Rot(0, -88); Rot(1, 0); Rot(2, 12); Rot(3, -165, 0, -30); Rot(4, -110); Rot(5, -165, 0, 30); Rot(6, -110); Rot(7, -30); Rot(8, 62); Rot(9, 0, 0, 5); Rot(10, 4); bob = -.79f; break;
+                case Pose.Wave: Rot(0, 0); Rot(1, breathe); Rot(2, 0); Rot(3, 0, 0, -6); Rot(4, -12); Rot(5, -150, 0, 24 + 16 * Mathf.Sin(time * 7)); Rot(6, -24); Rot(7, 0); Rot(8, 0); Rot(9, 0); Rot(10, 0); break;
+                case Pose.Cower: Rot(0, 20); Rot(1, 32 + breathe); Rot(2, 14); Rot(3, -70, 0, -6); Rot(4, -45); Rot(5, -70, 0, 6); Rot(6, -45); Rot(7, -100); Rot(8, 118); Rot(9, -10); Rot(10, 100); bob = -.45f; break;
                 case Pose.Talk: Rot(0, 0); Rot(1, breathe); Rot(2, Mathf.Sin(time * 2.3f) * 4, Mathf.Sin(time * 1.1f) * 6); Rot(3, -28 + 14 * Mathf.Sin(time * 3), 0, -8); Rot(4, -65); Rot(5, 0, 0, 6); Rot(6, -12); Rot(7, 0); Rot(8, 0); Rot(9, 0); Rot(10, 0); break;
                 case Pose.Down: Rot(0, -86); Rot(1, 0); Rot(2, 10); Rot(3, 0, 0, -60); Rot(4, -20); Rot(5, 0, 0, 60); Rot(6, -20); Rot(7, 0, 0, -8); Rot(8, 15); Rot(9, 0, 0, 8); Rot(10, 4); bob = -.75f; break;
                 default:

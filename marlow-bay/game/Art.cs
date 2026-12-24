@@ -23,7 +23,7 @@ namespace MarlowBay
             int[] walls = { 0xC9D3D6, 0xD8C7AE, 0x7F95A3, 0xB7674A }; for (int i = 0; i < 4; i++) Facades[i] = Facade(walls[i], i);
             Water = new ShaderMaterial { Shader = GD.Load<Shader>("res://game/water.gdshader") };
         }
-        static StandardMaterial3D Mat(Texture2D a, Texture2D e) => new() { AlbedoTexture = a, EmissionEnabled = true, Emission = Colors.White, EmissionTexture = e, EmissionOperator = BaseMaterial3D.EmissionOperatorEnum.Multiply, MetallicSpecular = .4f };
+        static StandardMaterial3D Mat(Texture2D a, Texture2D e) => new() { AlbedoTexture = a, EmissionEnabled = true, Emission = Colors.White, EmissionTexture = e, EmissionOperator = BaseMaterial3D.EmissionOperatorEnum.Multiply, MetallicSpecular = .2f };
         public static Color Rgb(int c) => Color.Color8((byte)(c >> 16), (byte)(c >> 8), (byte)c);
 
         /// <summary>Coordonnée de la couleur dans la palette ; `lit` = la couleur brille la nuit.</summary>
@@ -170,9 +170,12 @@ namespace MarlowBay
         public static float Exp(float k, float dt) => 1 - Mathf.Exp(-k * dt);
         public static float Delta(float a, float b) => Mathf.PosMod(b - a + 180, 360) - 180;
         public static float LerpAngle(float a, float b, float t) => a + Delta(a, b) * Mathf.Clamp(t, 0, 1);
-        public static bool OnDock(P2 p) { if (p.X < 1165 || p.X > 1205) return false; foreach (float z in Docks) if (Mathf.Abs(p.Z - z) < 2) return true; return false; }
-        static readonly float[] Docks = { 55, 80, 615 };
-        public static float GroundY(P2 p) => p.X > -5 && p.X < City.EastEdge + 5 && p.Z > -5 && p.Z < City.BlocksZ * City.Pitch + 5 ? (OnPlate(p) ? World3D.Plate : 0) : OnDock(p) ? .225f : City.GroundHeight(p);
+        public static bool OnDock(P2 p) { if (p.X < City.EastEdge + 65 || p.X > City.EastEdge + 105) return false; foreach (float z in Docks) if (Mathf.Abs(p.Z - z) < 2) return true; return false; }
+        static readonly float[] Docks = { 55, 80, 815 };
+        public static float GroundY(P2 p) => p.X > -5 && p.X < City.EastEdge + 5 && p.Z > -5 && p.Z < City.BlocksZ * City.Pitch + 5 ? (City.IsRiver(p) ? City.GroundHeight(p) : OnPlate(p) ? World3D.Plate : 0) : OnDock(p) ? .225f : City.GroundHeight(p);
+        /// <summary>Places assises d'un parc : quatre bancs de deux places autour du centre.</summary>
+        public static P2 BenchSeat(Lot l, int k) { float a = k % 4 * Mathf.Pi / 2, s = k / 4 % 2 == 0 ? -.4f : .4f; var d = new P2(Mathf.Cos(a), Mathf.Sin(a)); return l.Center + d * 6.3f + new P2(-d.Z, d.X) * s; }
+        public static P2 Towel(Lot l, int k) => l.Center + new P2((k % 3 - 1) * 7.5f, (k / 3 % 6 - 2.5f) * 8.5f);
         static bool OnPlate(P2 p) { float x = Mathf.PosMod(p.X, City.Pitch), z = Mathf.PosMod(p.Z, City.Pitch); return x > 5 && x < 95 && z > 5 && z < 95; }
         public static bool Ray(Node3D n, Vector3 a, Vector3 b, uint mask, out Vector3 hit) { var r = n.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(a, b, mask)); if (r.Count == 0) { hit = b; return false; } hit = (Vector3)r["position"]; return true; }
     }

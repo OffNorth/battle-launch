@@ -4,35 +4,10 @@ using MarlowBay.Core;
 
 namespace MarlowBay
 {
-    /// <summary>Corps visible d'un citoyen. Le cerveau reste dans Society ; ici : marcher, fuir, parler, tomber.</summary>
-    public sealed partial class Body : Node3D
-    {
-        public Citizen Who; Human look; float flee, down, talk, probe; bool wall, wall2; Vector3 danger; public bool Busy => flee > 0 || down > 0; public bool IsDown => down > 0; public P2 Pos => U.P(GlobalPosition);
-        public static Body Create(Node p) { var b = new Body(); p.AddChild(b); b.look = Human.Create(b); return b; }
-        public void Bind(Citizen c) { Who = c; c.Embodied = true; flee = down = talk = 0; look.WearRandom(c.Look); look.Pose = Pose.Move; var p = Spot(); GlobalPosition = U.V(p, U.GroundY(p)); ResetPhysicsInterpolation(); Visible = true; }
-        public void Unbind() { if (Who != null) Who.Embodied = false; Who = null; Visible = false; }
-        P2 Spot() { if (Who.Travelling) return Who.Position; float a = Who.Id * 2.4f; return Who.At.Center + new P2(Mathf.Cos(a), Mathf.Sin(a)) * (5 + Who.Id % 5); }
-        public void Scare(Vector3 from, float t) { danger = from; flee = Mathf.Max(flee, t * (1.3f - Who.Traits.Courage * .7f)); talk = 0; }
-        void Face(Vector3 d, float k) { d.Y = 0; if (d.LengthSquared() > .001f) GlobalBasis = GlobalBasis.Orthonormalized().Slerp(new Basis(Vector3.Up, -Mathf.DegToRad(U.Yaw(U.P(d)))), k).Orthonormalized(); }
-        public void Chat(Vector3 to) { talk = 4; Face(to - GlobalPosition, 1); }
-        public void KnockDown() { down = 7; flee = 0; }
-        public void Tick(float dt, Game g)
-        {
-            Vector3 pos = GlobalPosition, dir = Vector3.Zero; float speed = 0; if (down > 0) { down -= dt; look.Pose = Pose.Down; look.Speed = 0; if (down <= 0) Scare(g.Player.GlobalPosition, 8); return; }
-            if (flee > 0)
-            {
-                flee -= dt; dir = pos - danger; dir.Y = 0; dir = dir.Normalized(); var turn = dir.Rotated(Vector3.Up, Who.Id % 2 == 0 ? 1.4f : -1.4f); if ((probe -= dt) <= 0) { probe = .2f; var e = pos + Vector3.Up; wall = U.Ray(this, e, e + dir * 2, U.World | U.Vehicles, out _); wall2 = wall && U.Ray(this, e, e + turn * 1.4f, U.World | U.Vehicles, out _); } if (wall) dir = turn; speed = wall2 ? 0 : 4.8f;
-            }
-            else if (talk > 0) { talk -= dt; look.Pose = Pose.Talk; look.Speed = 0; return; }
-            else { var to = U.V(Spot(), pos.Y) - pos; to.Y = 0; float d = to.Length(); bool blocked = g.Population.VehicleAhead(U.P(pos), U.P(-GlobalBasis.Z), 1.6f); if (Who.Travelling && d < 1.2f && !blocked) Who.Route.Advance(1.45f * dt); if (d > .15f && !blocked) { dir = to / d; speed = Mathf.Min(d > 3 ? 2.6f : 1.6f, d / dt); } }
-            pos += dir * speed * dt; pos.Y = Mathf.Lerp(pos.Y, U.GroundY(U.P(pos)), Mathf.Min(1, dt * 12)); GlobalPosition = pos; if (speed > .1f) Face(dir, Mathf.Min(1, dt * 8)); look.Pose = Pose.Move; look.Speed = speed;
-        }
-    }
-
     /// <summary>Donne un corps aux habitants proches, gère la circulation et les voitures garées.</summary>
     public sealed partial class Population : Node3D
     {
-        Game g; readonly Stack<Body> pool = new(); public readonly List<Body> Bodies = new(); public readonly List<Vehicle> Traffic = new(), Loose = new(); readonly Dictionary<int, List<Vehicle>> parked = new(); float scan, spawn; readonly Rng rng = new(77); readonly List<Vehicle> near = new();
+        Game g; readonly Stack<Body> pool = new(); public readonly List<Body> Bodies = new(); public readonly List<Vehicle> Traffic = new(), Loose = new(); readonly Dictionary<int, List<Vehicle>> parked = new(); float scan, spawn; readonly List<(float d, Citizen c)> queue = new(); readonly Rng rng = new(77); readonly List<Vehicle> near = new();
         public static Population Create(Game g) { var p = new Population { g = g, Name = "Population" }; g.AddChild(p); g.World.BlockLoaded += p.Park; g.World.BlockUnloaded += p.Unpark; return p; }
         static bool Ok(Vehicle v) => v != null && IsInstanceValid(v) && !v.IsQueuedForDeletion();
         public IEnumerable<Vehicle> All { get { foreach (var v in Traffic) if (Ok(v)) yield return v; foreach (var l in parked.Values) foreach (var v in l) if (Ok(v)) yield return v; foreach (var v in Loose) if (Ok(v)) yield return v; foreach (var c in g.Police.Cars) if (Ok(c.V)) yield return c.V; } }
@@ -42,13 +17,13 @@ namespace MarlowBay
             var r = new Rng(b.Id * 13 + g.Clock.Day); var l = new List<Vehicle>(); parked[b.Id] = l;
             foreach (var lot in b.Lots)
             {
-                if (lot.Kind == LotKind.Park || !r.Chance(b.District == District.Residential ? .3f : .45f)) continue;
-                string id = b.District switch { District.Port => r.Chance(.6f) ? "mule" : "ridgeback", District.Villas => r.Chance(.6f) ? "vesper" : "kestrel", District.Countryside => r.Chance(.5f) ? "ridgeback" : "mule", District.Residential => r.Chance(.6f) ? "minnow" : r.Chance(.5f) ? "ridgeback" : "wasp", _ => r.Pick(new[] { "minnow", "kestrel", "wasp", "ridgeback", "kestrel" }) };
+                if (lot.Open || !r.Chance(b.District == District.Residential || b.District == District.OldTown ? .3f : .45f)) continue;
+                string id = b.District switch { District.Port or District.Industrial => r.Pick(new[] { "mule", "drover", "porter" }), District.Villas => r.Pick(new[] { "vesper", "kestrel", "regent" }), District.Countryside => r.Pick(new[] { "drover", "mule", "flea", "ridgeback" }), District.Residential => r.Pick(new[] { "minnow", "minnow", "ridgeback", "wasp", "drover", "moth" }), District.OldTown or District.Campus => r.Pick(new[] { "moth", "minnow", "regent", "moth", "cab" }), _ => r.Pick(new[] { "minnow", "kestrel", "wasp", "ridgeback", "cab", "regent" }) }; if (lot.Kind == LotKind.Hospital) id = "mercy";
                 l.Add(Spawn(id, r.Range(0, 8), new P2(Mathf.Clamp(lot.Center.X + lot.W * .3f + 1, b.I * City.Pitch + 14, (b.I + 1) * City.Pitch - 14), lot.Street * City.Pitch - lot.Facing * 10.4f), lot.Facing > 0 ? 90 : 270));
             }
-            foreach (var d in g.City.BoatDocks) if (b.I == City.BlocksX - 1 && b.J == (int)(d.Z / 100)) l.Add(Boat(r.Range(0, 8), d));
+            if (b.I == City.BlocksX - 1) for (int k = 0; k < g.City.BoatDocks.Length; k++) { var d = g.City.BoatDocks[k]; if (b.J == (int)(d.Z / 100)) l.Add(Boat(r.Range(0, 8), d, k == 1 ? "dart" : "skimmer")); if (k == 2 && b.J == 5) l.Add(Spawn("flea", 3, new P2(City.EastEdge + 26, 550), 0)); }
         }
-        public Vehicle Boat(int paint, P2 d) { var v = Vehicle.Create(this, Catalog.Vehicle("skimmer"), paint, U.V(d, City.SeaLevel + .1f), 0); v.BrakeInput = 1; v.Crashed = g.OnCrash; return v; }
+        public Vehicle Boat(int paint, P2 d, string id = "skimmer") { var v = Vehicle.Create(this, Catalog.Vehicle(id), paint, U.V(d, City.SeaLevel + .1f), 0); v.BrakeInput = 1; v.Crashed = g.OnCrash; return v; }
         void Unpark(Block b) { if (!parked.TryGetValue(b.Id, out var l)) return; foreach (var v in l) if (Ok(v)) { if (v.PlayerDriven || v.Owned != null || P2.Distance(v.Pos, g.Player.Pos) < 90) Loose.Add(v); else v.QueueFree(); } parked.Remove(b.Id); }
         public Vehicle Spawn(string id, int paint, P2 at, float yaw) { var v = Vehicle.Create(this, Catalog.Vehicle(id), paint, U.V(at, U.GroundY(at) + .02f), yaw); v.BrakeInput = 1; v.Crashed = g.OnCrash; return v; }
         public void Adopt(Vehicle v) { Traffic.Remove(v); foreach (var l in parked.Values) l.Remove(v); if (!Loose.Contains(v)) Loose.Add(v); if (v.Driver != null) { v.Driver.Embodied = false; v.Driver = null; } }
@@ -59,35 +34,43 @@ namespace MarlowBay
             if ((scan -= dt) <= 0)
             {
                 scan = .4f; for (int i = Bodies.Count - 1; i >= 0; i--) { var b = Bodies[i]; if (P2.Distance(b.Pos, me) < 95 && (b.Busy || Seen(b.Who))) continue; b.Unbind(); Bodies.RemoveAt(i); pool.Push(b); }
-                foreach (var c in g.Society.People) { if (Bodies.Count >= g.Quality.MaxPeople) break; if (c.Embodied || !Seen(c)) continue; float d = P2.Distance(c.Travelling ? c.Position : c.At.Center, me); if (d > 80 || d < 6) continue; var b = pool.Count > 0 ? pool.Pop() : Body.Create(this); b.Bind(c); Bodies.Add(b); }
-                for (int i = Loose.Count - 1; i >= 0; i--) { var v = Loose[i]; if (!Ok(v)) Loose.RemoveAt(i); else if (!v.PlayerDriven && v.Owned == null && P2.Distance(v.Pos, me) > 170) { v.QueueFree(); Loose.RemoveAt(i); } }
+                // Les plus proches d'abord, quatre corps au plus par passage.
+                queue.Clear(); foreach (var c in g.Society.People) { if (c.Embodied || !Seen(c)) continue; float d = P2.Distance(c.Travelling || !c.At.Open ? c.Position : c.At.Center, me); if (d < 80 && d > 3) queue.Add((d, c)); } queue.Sort((a, b) => a.d.CompareTo(b.d)); for (int i = 0; i < queue.Count && i < 4 && Bodies.Count < g.Quality.MaxPeople; i++) { var b = pool.Count > 0 ? pool.Pop() : Body.Create(this); b.Bind(queue[i].c, g); Bodies.Add(b); }
+                for (int i = Loose.Count - 1; i >= 0; i--) { var v = Loose[i]; if (!Ok(v)) Loose.RemoveAt(i); else if (v.Lost != null && !v.PlayerDriven && v.Speed < .6f && (v.Rest += .4f) > 4)
+                    {   // Après un choc, le conducteur repart ; une épave est remorquée.
+                        if (v.Wrecked || v.GlobalBasis.Y.Y < .7f) { if (v.Rest > 18 && P2.Distance(v.Pos, me) > 14) { v.QueueFree(); Loose.RemoveAt(i); } } else { var to = v.Lost.Target; v.Lost = null; v.SetRail(new RouteFollower(Routes.Drive(v.Pos, to))); v.BrakeInput = 0; Loose.RemoveAt(i); Traffic.Add(v); }
+                    }
+                    else if (!v.PlayerDriven && v.Owned == null && P2.Distance(v.Pos, me) > 170) { v.QueueFree(); Loose.RemoveAt(i); } }
             }
-            foreach (var b in Bodies) { b.Tick(dt, g); if (b.IsDown) continue; foreach (var v in near) if (v.Speed > 3 && v.Rail == null && Touches(v, b.Pos, .35f)) { if (v.PlayerDriven) g.PedestrianHit(b, v); else b.KnockDown(); break; } }
+            foreach (var b in Bodies) { b.Tick(dt, g); if (b.IsDown) continue; foreach (var v in near) if (v.Speed > 3 && v.Rail == null && Touches(v, b.Pos, .35f)) { if (v.PlayerDriven) g.PedestrianHit(b, v); else b.KnockDown(); Body kind = null; float bd = 20; foreach (var o in Bodies) { float d = P2.Distance(o.Pos, b.Pos); if (d < bd && !o.Busy && o != b && o.Who.Traits.Warmth + o.Who.Traits.Courage > .9f) { bd = d; kind = o; } } kind?.Help(b); break; } }
             if ((spawn -= dt) <= 0) { spawn = .35f; if (Traffic.Count < g.Quality.MaxCars) SpawnCar(me); }
             for (int i = Traffic.Count - 1; i >= 0; i--)
             {
-                var v = Traffic[i]; if (!Ok(v)) { Traffic.RemoveAt(i); continue; } if (v.Rail == null) { Adopt(v); continue; } if (v.Rail.Done || P2.Distance(v.Pos, me) > 200) { if (v.Driver != null) v.Driver.Embodied = false; Traffic.RemoveAt(i); v.QueueFree(); continue; } v.MoveRail(RailSpeed(v, false), dt);
+                var v = Traffic[i]; if (!Ok(v)) { Traffic.RemoveAt(i); continue; } if (v.Rail == null) { Adopt(v); continue; } if (v.Rail.Done || P2.Distance(v.Pos, me) > 200) { if (v.Driver != null) v.Driver.Embodied = false; Traffic.RemoveAt(i); v.QueueFree(); continue; } float go = RailSpeed(v, false); v.Wait = go < .3f && !Routes.MustStop(v.Rail.Pos, v.Rail.Dir, g.LightTime) ? v.Wait + dt : go > 2.5f ? 0 : v.Wait; v.MoveRail(go, dt);
             }
         }
-        static bool Seen(Citizen c) => c.Travelling ? !c.Driving : c.At.Kind == LotKind.Park && c.Now != Activity.Work;
+        static bool Seen(Citizen c) => c.Hold != 2 && (c.Travelling ? !c.Driving : c.Outside || c.Hold == 1);
+        /// <summary>Un agent à pied, en service, qui verrait ce qui se passe ici.</summary>
+        public bool OfficerSees(Vector3 at) { foreach (var b in Bodies) if (b.Who.Job == Job.Officer && b.Who.Now == Activity.Work && !b.IsDown && b.GlobalPosition.DistanceTo(at) < 35 && !U.Ray(this, b.GlobalPosition + Vector3.Up * 1.6f, at + Vector3.Up, U.World, out _)) return true; return false; }
         /// <summary>Le point est-il dans l'emprise du véhicule, avec une marge ?</summary>
         public static bool Touches(Vehicle v, P2 p, float margin) { var d = p - v.Pos; var f = v.Dir; float a = d.X * f.X + d.Z * f.Z, s = d.X * f.Z - d.Z * f.X; return Mathf.Abs(a) < v.Spec.Length * .5f + margin && Mathf.Abs(s) < v.Spec.Width * .5f + margin; }
-        public bool VehicleAhead(P2 p, P2 dir, float reach) { var q = p + dir * reach; foreach (var v in near) if (P2.Distance(v.Pos, p) < 9 && Touches(v, q, .3f)) return true; return false; }
+        public bool VehicleAhead(P2 p, P2 dir, float reach) { var q = p + dir * reach; foreach (var v in near) if (P2.Distance(v.Pos, q) < 9 && Touches(v, q, .3f)) return true; return false; }
 
         void SpawnCar(P2 me)
         {
             // D'abord un vrai conducteur du coin, sinon un véhicule de passage.
-            foreach (var c in g.Society.People) if (c.Driving && c.Travelling && !c.Embodied) { float d = P2.Distance(c.Position, me); if (d > 45 && d < 170 && Free(c.Position)) { c.Embodied = true; NewCar(c.Route, c.Look).Driver = c; return; } }
+            foreach (var c in g.Society.People) if (c.Driving && c.Travelling && !c.Embodied) { float d = P2.Distance(c.Position, me); if (d > 45 && d < 170 && Free(c.Position)) { c.Embodied = true; NewCar(c.Route, c.Look, c.Job == Job.Courier ? "porter" : c.Hauls ? c.Id % 3 == 0 ? "drover" : "mule" : c.Job == Job.Nurse && c.Now == Activity.Work ? "mercy" : null).Driver = c; return; } }
             for (int t = 0; t < 6; t++) { var a = rng.Pick(g.City.Lots); var b = rng.Pick(g.City.Lots); if (a == b) continue; var r = new RouteFollower(Routes.Drive(a.Curb, b.Curb)); for (int s = 0; s < 60 && !r.Done; s++) { float d = P2.Distance(r.Pos, me); if (d > 80 && d < 170 && Free(r.Pos)) { NewCar(r, rng.Range(0, 9999)); return; } r.Advance(25); } }
         }
         bool Free(P2 p) { foreach (var v in near) if (P2.Distance(v.Pos, p) < 10) return false; return P2.Distance(g.Player.Pos, p) > 12; }
-        Vehicle NewCar(RouteFollower r, int look) { var v = Spawn(new[] { "minnow", "minnow", "ridgeback", "kestrel", "minnow", "mule", "wasp", "ridgeback" }[look % 8], look / 8 % 8, r.Pos, U.Yaw(r.Dir)); v.BrakeInput = 0; v.SetRail(r); Traffic.Add(v); if (v.Spec.Class == VehicleClass.Motorcycle) { var h = Human.Create(v.Seat); h.WearRandom(look); h.Pose = Pose.Sit; h.Name = "Rider"; } return v; }
+        static readonly string[] Common = { "minnow", "minnow", "ridgeback", "kestrel", "minnow", "cab", "wasp", "drover", "regent", "moth", "porter", "liner", "minnow", "ridgeback", "vesper", "cab" };
+        Vehicle NewCar(RouteFollower r, int look, string id = null) { var v = Spawn(id ?? Common[look % 16], look / 16 % 8, r.Pos, U.Yaw(r.Dir)); v.BrakeInput = 0; v.SetRail(r); Traffic.Add(v); if (v.Spec.Class == VehicleClass.Motorcycle) { var h = Human.Create(v.Seat); h.WearRandom(look); h.Pose = Pose.Sit; h.Name = "Rider"; } return v; }
         public float RailSpeed(Vehicle v, bool urgent)
         {
             var r = v.Rail; float want = Routes.SpeedLimit(r.Pos, r.Dir) * (urgent ? 1.5f : 1); if (r.NextTurn() > .5f) want = Mathf.Min(want, 4 + r.ToNext * .45f); if (!urgent && Routes.MustStop(r.Pos, r.Dir, g.LightTime)) return 0;
             // Obstacle devant, dans la largeur de la voie.
             float reach = 5 + v.Speed * .9f + v.Spec.Length * .5f, gap = reach; void See(P2 p, float half) { var d = p - v.Pos; float a = d.X * r.Dir.X + d.Z * r.Dir.Z, s = Mathf.Abs(d.X * r.Dir.Z - d.Z * r.Dir.X); if (a > 0 && a - half < gap && s < v.Spec.Width * .5f + Mathf.Min(half, 1.1f)) gap = a - half; }
-            foreach (var o in near) if (o != v && (!urgent || o.Speed < 2) && Mathf.Abs(o.GlobalPosition.Y - v.GlobalPosition.Y) < 3) See(o.Pos, o.Spec.Length * .5f); if (g.Player.Car == null) See(g.Player.Pos, .5f); foreach (var b in Bodies) See(b.Pos, .5f);
+            foreach (var o in near) if (o != v && (v.Wait < 12 || o.PlayerDriven || o.Rail != null && o.Id < v.Id) && (!urgent || o.Speed < 2) && Mathf.Abs(o.GlobalPosition.Y - v.GlobalPosition.Y) < 3) See(o.Pos, o.Spec.Length * .5f); if (g.Player.Car == null) See(g.Player.Pos, .5f); foreach (var b in Bodies) See(b.Pos, .5f);
             return gap < reach ? Mathf.Min(want, Mathf.Max(0, (gap - v.Spec.Length * .5f - 2) * 1.1f)) : want;
         }
         public Body Closest(P2 p, float max) { Body best = null; foreach (var b in Bodies) { float d = P2.Distance(b.Pos, p); if (d < max && !b.Busy) { max = d; best = b; } } return best; }
@@ -118,7 +101,7 @@ namespace MarlowBay
         void Drop(int i, bool free) { var c = Cars[i]; c.Officer?.QueueFree(); if (IsInstanceValid(c.V)) { c.V.SetSiren(false); if (free) c.V.QueueFree(); } Cars.RemoveAt(i); }
         public void Tick(float dt)
         {
-            if (!Enabled) { SeesPlayer = false; Nearest = 999; return; } var law = g.Law; bool chase = law.State is LawState.Pursuit or LawState.Searching; int want = chase ? 1 + law.Heat : 2; var me = g.Player.Pos; var mp = g.Player.GlobalPosition; if ((spawn -= dt) <= 0) { spawn = chase ? 3 : 6; if (Cars.Count < want) Add(me); } Nearest = 999; bool look = (sight -= dt) <= 0; if (look) { sight = .2f; SeesPlayer = false; }
+            if (!Enabled) { SeesPlayer = false; Nearest = 999; return; } var law = g.Law; bool chase = law.State is LawState.Pursuit or LawState.Searching; int want = chase ? 1 + law.Heat : 2; var me = g.Player.Pos; var mp = g.Player.GlobalPosition; if ((spawn -= dt) <= 0) { spawn = chase ? 3 : 6; if (Cars.Count < want) Add(me); } Nearest = 999; bool look = (sight -= dt) <= 0; if (look) { sight = .2f; SeesPlayer = g.Population.OfficerSees(mp); }
             for (int i = Cars.Count - 1; i >= 0; i--)
             {
                 var c = Cars[i]; if (!IsInstanceValid(c.V) || c.V.PlayerDriven) { Drop(i, false); continue; } float d = P2.Distance(c.V.Pos, me); if (d > (chase ? 260 : 220) || c.V.Wrecked && d > 60) { Drop(i, true); continue; }

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace MarlowBay.Core
 {
-    public enum VehicleClass { Compact, Sports, Super, Motorcycle, Suv, Truck, Boat, Police }
+    public enum VehicleClass { Compact, Sports, Super, Motorcycle, Suv, Truck, Boat, Police, Van, Bus, Pickup, Buggy, Classic }
 
     public sealed class VehicleSpec
     {
@@ -28,6 +28,15 @@ namespace MarlowBay.Core
             V("ridgeback","Holt Ridgeback",    VehicleClass.Suv,        34000, 2100, 48, 6.0f, 10, 1.05f, 34, 4.8f, 2.00f, 1.85f, 0.40f),
             V("mule",     "Holt Longhaul",     VehicleClass.Truck,      42000, 6200, 33, 3.2f, 7,  0.95f, 36, 7.6f, 2.40f, 3.10f, 0.50f),
             V("skimmer",  "Pell Skimmer",      VehicleClass.Boat,       26000, 1400, 26, 6.0f, 3,  0.60f, 40, 6.2f, 2.20f, 1.40f, 0f),
+            V("moth",     "Tanaro Moth",       VehicleClass.Motorcycle, 2200,  130,  27, 5.5f, 9,  1.05f, 34, 1.8f, 0.70f, 1.10f, 0.26f),
+            V("regent",   "Dorsey Regent '61", VehicleClass.Classic,    46000, 1700, 45, 5.5f, 8,  0.95f, 32, 5.2f, 1.95f, 1.42f, 0.36f),
+            V("drover",   "Holt Drover",       VehicleClass.Pickup,     27000, 1950, 46, 6.5f, 10, 1.05f, 34, 5.2f, 1.98f, 1.80f, 0.41f),
+            V("flea",     "Sand Flea",         VehicleClass.Buggy,      16000, 780,  41, 9.5f, 10, 1.30f, 36, 3.3f, 1.90f, 1.60f, 0.42f),
+            V("porter",   "Holt Porter",       VehicleClass.Van,        24000, 2300, 41, 4.8f, 9,  1.00f, 35, 5.4f, 2.05f, 2.35f, 0.37f),
+            V("dart",     "Pell Dart",         VehicleClass.Boat,       68000, 1100, 38, 10f,  3,  0.60f, 44, 5.4f, 1.90f, 1.20f, 0f),
+            V("cab",      "Bay Cab",           VehicleClass.Compact,    0,     1450, 44, 5.5f, 10, 1.05f, 35, 4.6f, 1.82f, 1.50f, 0.33f),
+            V("mercy",    "Holt Mercy",        VehicleClass.Van,        0,     2500, 48, 6.5f, 11, 1.10f, 35, 5.6f, 2.10f, 2.45f, 0.38f),
+            V("liner",    "Bay Liner",         VehicleClass.Bus,        0,     9500, 28, 2.4f, 7,  0.95f, 40, 10.5f,2.50f, 3.10f, 0.50f),
             V("warden",   "Holt Warden",       VehicleClass.Police,     0,     1600, 60, 9.0f, 13, 1.30f, 34, 4.8f, 1.90f, 1.45f, 0.34f),
         };
         public static readonly PropertySpec[] Properties =
@@ -36,6 +45,9 @@ namespace MarlowBay.Core
             new PropertySpec { Id = "diner",     Name = "Lantern Strip Kitchen",  Price = 38000,  DailyIncome = 1900, Kind = LotKind.Restaurant, District = District.Nightlife },
             new PropertySpec { Id = "warehouse", Name = "Gull Harbor Warehouse",  Price = 65000,  DailyIncome = 3400, Kind = LotKind.Warehouse,  District = District.Port },
             new PropertySpec { Id = "club",      Name = "Lantern Strip Club",     Price = 140000, DailyIncome = 8200, Kind = LotKind.Nightclub,  District = District.Nightlife },
+            new PropertySpec { Id = "cafe",      Name = "Old Quay Cafe",          Price = 22000,  DailyIncome = 1000, Kind = LotKind.Cafe,       District = District.OldTown },
+            new PropertySpec { Id = "works",     Name = "Foundry Works",          Price = 98000,  DailyIncome = 5400, Kind = LotKind.Factory,    District = District.Industrial },
+            new PropertySpec { Id = "cinema",    Name = "Lantern Picture House",  Price = 175000, DailyIncome = 9800, Kind = LotKind.Cinema,     District = District.Nightlife },
             new PropertySpec { Id = "villa",     Name = "Heron Point Villa",      Price = 320000, DailyIncome = 0,    Kind = LotKind.Villa,      District = District.Villas },
         };
         public static readonly OutfitSpec[] Outfits =
@@ -45,6 +57,10 @@ namespace MarlowBay.Core
             new OutfitSpec { Id = "dock",    Name = "Dock Overalls",  Price = 240,  Top = 0x2F6F73, Legs = 0x2F6F73, Shoes = 0x3A2A1C, Hat = 0xD9552B },
             new OutfitSpec { Id = "track",   Name = "Track Suit",     Price = 420,  Top = 0x1E4D8C, Legs = 0x16355F, Shoes = 0xF2F2F2, Hat = -1 },
             new OutfitSpec { Id = "suit",    Name = "Ledger Suit",    Price = 1600, Top = 0x26282E, Legs = 0x26282E, Shoes = 0x111111, Hat = -1 },
+            new OutfitSpec { Id = "surf",    Name = "Beach Shirt",    Price = 90,   Top = 0x3FA6B5, Legs = 0xE8D9B0, Shoes = 0xB98A4A, Hat = -1 },
+            new OutfitSpec { Id = "leather", Name = "Rider Leathers", Price = 750,  Top = 0x2A1F1A, Legs = 0x1C1F24, Shoes = 0x111111, Hat = -1 },
+            new OutfitSpec { Id = "ranger",  Name = "Ridge Ranger",   Price = 320,  Top = 0x6B7A45, Legs = 0x5A4A34, Shoes = 0x3A2A1C, Hat = 0x5A4A34 },
+            new OutfitSpec { Id = "gala",    Name = "Gala White",     Price = 4200, Top = 0xF4F2EA, Legs = 0xF4F2EA, Shoes = 0x7A5230, Hat = -1 },
         };
         public static readonly int[] Paints = { 0xD8D8D4, 0x1C1F24, 0xC8372D, 0x1F6FA8, 0x2E8B57, 0xE0A030, 0x6A7B87, 0xF07F3C };
         public const int RepairPrice = 250, PaintPrice = 400, EnginePrice = 3500, MealPrice = 15, MaxEngine = 3;
@@ -60,7 +76,7 @@ namespace MarlowBay.Core
     [Serializable]
     public sealed class SaveData
     {
-        public const int CurrentVersion = 1;
+        public const int CurrentVersion = 2;
         public int Version = CurrentVersion;
         public int Money = 500;
         public float Health = 100;
@@ -85,6 +101,7 @@ namespace MarlowBay.Core
             Money = Math.Max(0, Money); Health = F(Health, 1, 100, 100); Hour = F(Hour, 0, 23.99f, 9); Day = Math.Max(1, Day);
             X = F(X, City.LandMinX, City.LandMaxX, 356); Z = F(Z, City.LandMinZ, City.LandMaxZ, 306.7f);
             LookSensitivity = F(LookSensitivity, 0.2f, 3, 1); SteerSensitivity = F(SteerSensitivity, 0.3f, 2, 1); Volume = F(Volume, 0, 1, 0.8f);
+            if (Version == 1) { Version = 2; X = 356; Z = 306.7f; KnownIds = null; KnownOpinions = null; Markers = null; } // la ville a grandi : on garde argent, véhicules et missions
             Quality = Math.Max(-1, Math.Min(3, Quality));
             Outfits ??= new List<string>(); if (!Outfits.Contains("courier")) Outfits.Add("courier"); if (!Outfits.Contains(Outfit)) Outfit = "courier";
             Vehicles ??= new List<OwnedVehicle>(); Vehicles.RemoveAll(v => v == null || Catalog.Vehicle(v.Id) == null);

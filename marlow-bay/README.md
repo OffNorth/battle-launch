@@ -24,12 +24,27 @@ Sur ordinateur : ZQSD (position WASD), Maj, Espace, E (action), V (vue), Échap 
 
 ## Ce qu'il y a dans le jeu
 
-- Une ville de 11 × 10 blocs : centre, quartiers, villas, port, plage, campagne, mer.
-- 300 habitants avec métier, horaires, caractère et mémoire du joueur ; les plus proches sont affichés.
-- Voitures, moto, utilitaire, bateau ; dégâts, circulation avec feux.
+- Une ville de 16 × 14 blocs : centre, quartiers, vieille ville, campus, usines, villas, port, plage, campagne, rivière
+  à ponts, collines et sommet.
+- 2 000 habitants autonomes (voir plus bas) ; les plus proches sont affichés, les autres continuent leur vie.
+- Voitures, motos, camion, bus, taxi, ambulance, pick-up, buggy, bateau ; dégâts, circulation avec feux.
+- Courses en taxi et services rendus à des habitants qui en ont vraiment besoin.
 - Police : témoins, enquête, poursuite, recherche, arrestation.
 - Missions, événements aléatoires, magasins, achats, garage, logements, revenus.
 - Jour, nuit et météo ; sauvegarde locale automatique ; 4 niveaux de graphismes et résolution dynamique.
+
+## L'IA des habitants
+
+Écrite pour ce jeu dans `core/Mind.cs`, `core/Citizens.cs` et `core/Favors.cs`. Elle tourne hors ligne, sans serveur ni
+modèle de langage. Pour chaque habitant :
+
+1. des besoins montent avec le temps (faim, fatigue, solitude, ennui, blessure, amour, argent...) ;
+2. chaque envie reçoit une note selon ces besoins, le caractère, l'heure, le métier et l'ambition de la personne ;
+3. un planificateur cherche la suite d'actions la moins chère pour satisfaire l'envie la plus forte
+   (gagner de l'argent, puis acheter à manger, puis cuisiner) ;
+4. chaque action a un effet réel : stocks des magasins, argent, dettes, vols, plaintes, arrestations, couples, rumeurs.
+
+Chacun garde un journal, des souvenirs, des lieux préférés et des avis sur les autres, sauvegardés avec la partie.
 
 ## Organisation
 
