@@ -12,24 +12,26 @@ namespace MarlowBay
         static readonly Dictionary<long, ArrayMesh> cache = new();
         static readonly Vector3[] Pivot = { new(0, .95f, 0), new(0, 1.05f, 0), new(0, 1.52f, 0), new(-.21f, 1.44f, 0), new(-.23f, 1.16f, 0), new(.21f, 1.44f, 0), new(.23f, 1.16f, 0), new(-.1f, .93f, 0), new(-.1f, .5f, 0), new(.1f, .93f, 0), new(.1f, .5f, 0) };
         static readonly int[] Up = { -1, 0, 1, 1, 3, 1, 5, 0, 7, 0, 9 };
-        readonly Skeleton3D sk = new(); readonly MeshInstance3D mesh = new(); readonly Quaternion[] q = new Quaternion[11]; float phase, bobNow, delta, time, skip; public Pose Pose; public float Speed;
+        readonly Skeleton3D sk = new(); readonly MeshInstance3D mesh = new(); readonly Quaternion[] q = new Quaternion[23]; float phase, bobNow, delta, time, skip; public Pose Pose; public float Speed;
 
         public static Human Create(Node parent)
         {
-            var h = new Human { Name = "Human" }; parent.AddChild(h); h.AddChild(h.sk); for (int i = 0; i < 11; i++) { h.sk.AddBone("b" + i); if (Up[i] >= 0) h.sk.SetBoneParent(i, Up[i]); h.sk.SetBoneRest(i, new Transform3D(Basis.Identity, Pivot[i] - (Up[i] < 0 ? Vector3.Zero : Pivot[Up[i]]))); h.q[i] = Quaternion.Identity; }
-            h.sk.ResetBonePoses(); h.sk.AddChild(h.mesh); h.mesh.Skin = h.sk.CreateSkinFromRestTransforms(); h.mesh.Skeleton = h.mesh.GetPathTo(h.sk); h.mesh.VisibilityRangeEnd = 130; return h;
+            var h = new Human { Name = "Human" }; parent.AddChild(h); h.AddChild(h.sk); h.sk.AddChild(h.mesh); h.mesh.Skeleton = h.mesh.GetPathTo(h.sk); h.Build(Art.Rich); return h;
         }
+        public static void Forget() { cache.Clear(); People.Forget(); }
         /// <summary>Détails ajoutés à la silhouette, cumulables.</summary>
         [System.Flags] public enum Extra { None = 0, Skirt = 1, Beard = 2, Glasses = 4, Pack = 8, Vest = 16, Bun = 32, Shorts = 64, Coat = 128, Apron = 256, Tie = 512 }
         public void Wear(int skin, int hair, int top, int legs, int shoes, int hat, int style, Extra extra = Extra.None)
         {
-            long key = ((skin * 31L + hair) * 31 + top) * 31 + legs; key = (((key * 31 + shoes) * 31 + hat) * 31 + style) * 1031 + (int)extra; if (!cache.TryGetValue(key, out var m)) { if (cache.Count > 160) cache.Clear(); cache[key] = m = Make(skin, hair, top, legs, shoes, hat, style, extra); } mesh.Mesh = m;
+            if (rich) Build(false); long key = ((skin * 31L + hair) * 31 + top) * 31 + legs; key = (((key * 31 + shoes) * 31 + hat) * 31 + style) * 1031 + (int)extra; if (!cache.TryGetValue(key, out var m)) { if (cache.Count > 160) cache.Clear(); cache[key] = m = Make(skin, hair, top, legs, shoes, hat, style, extra); } mesh.Mesh = m;
         }
         static readonly int[] Skins = { 0xF0C8A4, 0xC98F65, 0x8D5A3B, 0x5E3B28, 0xE0AC80, 0x7A4A30, 0xB57B52 }, Hairs = { 0x2A1C14, 0x5B3A22, 0xB98A4A, 0x9A4A24, 0x17171A, 0x3A2A20 }, Tops = { 0xE8E1D0, 0x2F6F73, 0xD9552B, 0x33475B, 0xE0A030, 0x7FA05A, 0xA9B8C4, 0xB8433A, 0xF2C9A0, 0x4A7FB0, 0x8FB8A0, 0x26282E }, Trousers = { 0x2B3A4A, 0x3E4246, 0x8A7657, 0x1F4D5C, 0xD8CDB4, 0x5A3E30 };
         /// <summary>36 silhouettes au plus : assez de variété, peu de mémoire.</summary>
         public void WearRandom(int look, bool police = false)
         {
-            var g = new Rng(look % 36 + 1); int skin = g.Pick(Skins), hair = g.Pick(Hairs), style = g.Range(0, 3); if (police) Wear(skin, hair, 0x24476B, 0x1C2833, 0x111111, 0x1C2833, 0); else Wear(skin, hair, g.Pick(Tops), g.Pick(Trousers), 0x2A2522, g.Chance(.2f) ? g.Pick(Tops) : -1, style);
+            var g = new Rng(look % 36 + 1); int skin = g.Pick(Skins), hair = g.Pick(Hairs), style = g.Range(0, 3); int top = g.Pick(Tops), legs = g.Pick(Trousers), hat = g.Chance(.2f) ? g.Pick(Tops) : -1;
+            if (Art.Rich) { if (police) Dress(look, look % 3 == 0, 34, 1, Job.Officer, null, skin, hair, 0x24476B, 0x1C2833, 0x111111, 0x1C2833, 0, Extra.None, 1); else Dress(look % 36, look % 2 == 0, 20 + look % 36, 1, null, null, skin, hair, top, legs, 0x2A2522, hat, style, look % 5 == 0 ? Extra.Shorts : look % 7 == 0 ? Extra.Coat : Extra.None, .96f + look % 9 * .01f); }
+            else if (police) Wear(skin, hair, 0x24476B, 0x1C2833, 0x111111, 0x1C2833, 0); else Wear(skin, hair, top, legs, 0x2A2522, hat, style);
         }
         /// <summary>Habille selon l'âge, le métier en cours et les goûts ; la garde-robe change quand la personne achète des vêtements.</summary>
         public void Wear(Citizen c)
@@ -43,15 +45,15 @@ namespace MarlowBay
                 case Job.Docker: case Job.Worker: hat = 0xE0A030; legs = 0x33475B; e = (e & Extra.Beard) | Extra.Vest; break; case Job.Courier: top = hat = 0xD9552B; legs = 0x3E4246; e = (e & Extra.Beard) | Extra.Pack; break; case Job.Cook: top = 0xF1F1EC; hat = 0xF1F1EC; e = (e & Extra.Beard) | Extra.Apron; break;
                 case Job.Clerk: case Job.Teacher: top = w.Pick(new[] { 0xE8EEF2, 0xD5DEE6 }); hat = -1; style = 1; e = (e & ~(Extra.Pack | Extra.Shorts | Extra.Coat)) | Extra.Tie; break; case Job.Farmer: legs = 0x4A6A8A; hat = 0xD8C7A0; e &= Extra.Beard; break; case Job.Mechanic: top = legs = 0x3F5F7F; e &= Extra.Beard; break;
             }
-            Wear(skin, hair, top, legs, shoes, hat, style, e); float h = (woman ? .94f : 1) * b.Range(.94f, 1.06f) * (c.Age > 70 ? .96f : 1), f = b.Range(.9f, 1.18f); Scale = new Vector3(h * f, h, h * f);
+            float h = (woman ? .94f : 1) * b.Range(.94f, 1.06f) * (c.Age > 70 ? .96f : 1), f = b.Range(.9f, 1.18f); if (Art.Rich) Dress(c.Id, woman, c.Age, f, c.Now == Activity.Work ? c.Job : c.Now == Activity.Exercise ? Job.Trainer : null, null, skin, hair, top, legs, shoes, hat, style, e, h); else { Wear(skin, hair, top, legs, shoes, hat, style, e); Scale = new Vector3(h * f, h, h * f); }
         }
-        public void WearOutfit(OutfitSpec o) => Wear(0xC98F65, 0x2A1C14, o.Top, o.Legs, o.Shoes, o.Hat, 1);
+        public void WearOutfit(OutfitSpec o) { if (Art.Rich) Dress(4, false, 30, 1, null, o.Id, 0xC98F65, 0x2A1C14, o.Top, o.Legs, o.Shoes, o.Hat, 1, Extra.None, 1); else Wear(0xC98F65, 0x2A1C14, o.Top, o.Legs, o.Shoes, o.Hat, 1); }
 
         void Rot(int i, float x, float y = 0, float z = 0) { q[i] = q[i].Slerp(U.Eul(x, y, z).GetRotationQuaternion(), U.Exp(14, delta)).Normalized(); sk.SetBonePoseRotation(i, q[i]); }
         public override void _Process(double d)
         {
             // Au loin, une image sur trois suffit.
-            skip += (float)d; var cam = GetViewport().GetCamera3D(); if (!IsVisibleInTree() || cam != null && skip < .1f && cam.GlobalPosition.DistanceSquaredTo(GlobalPosition) > 1600) return; delta = skip; skip = 0; time += delta;
+            skip += (float)d; var cam = GetViewport().GetCamera3D(); float dist = cam == null ? 0 : cam.GlobalPosition.DistanceTo(GlobalPosition); if (!IsVisibleInTree() || skip < (dist > 80 ? .1f : dist > 40 ? .05f : 0)) return; delta = skip; skip = 0; time += delta; if (rich) { if (mesh.Mesh != null) Animate(delta, dist); return; }
             float run = Mathf.Clamp((Speed - 2) / 4, 0, 1), amp = Mathf.Clamp(Speed / 1.4f, 0, 1) * Mathf.Lerp(26, 46, run); phase += delta * (Pose == Pose.Swim ? 3.5f : Mathf.Lerp(5.5f, 10.5f, run) * Mathf.Clamp(Speed / 1.6f, .4f, 1.4f)); float s = Mathf.Sin(phase), c = Mathf.Cos(phase), bob = 0, breathe = Mathf.Sin(time * 1.7f);
             switch (Pose)
             {

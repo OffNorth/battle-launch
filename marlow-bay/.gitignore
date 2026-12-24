@@ -10,3 +10,5 @@ build/
 *.idsig
 export_credentials.cfg
 android/
+!assets/*.import
+__pycache__/

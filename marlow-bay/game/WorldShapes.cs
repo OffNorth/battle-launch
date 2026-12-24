@@ -14,7 +14,7 @@ namespace MarlowBay
             // Une maille par rue, pour que la caméra écarte celles qu'elle ne voit pas.
             for (int j = 0; j <= City.BlocksZ; j++)
             {
-                var k = new MeshKit(); float z = j * 100;
+                var k = Kit(); float z = j * 100;
                 for (int i = 0; i <= City.BlocksX; i++)
                 {
                     float x = i * 100; k.Flat(x - 5, z - 5, x + 5, z + 5, 0, 0x43474B);
@@ -27,7 +27,7 @@ namespace MarlowBay
             }
             for (int i = 0; i <= City.BlocksX; i++)
             {
-                var k = new MeshKit(); float x = i * 100; bool hw = i == City.HighwayAvenue;
+                var k = Kit(); float x = i * 100; bool hw = i == City.HighwayAvenue;
                 for (int j = 0; j < City.BlocksZ; j++)
                 {
                     float z = j * 100; k.Flat(x - 5, z + 5, x + 5, z + 95, 0, hw ? 0x34383C : Asphalt);
@@ -45,7 +45,7 @@ namespace MarlowBay
 
         static Node3D Near(Block b, Node3D parent)
         {
-            var k = new MeshKit(); var r = new Rng(b.Id * 31 + 9); float x = b.I * 100, z = b.J * 100; bool green = b.District is District.Countryside or District.Residential or District.Villas or District.Greens or District.Campus, river = b.District == District.River;
+            var k = Kit(); var r = new Rng(b.Id * 31 + 9); float x = b.I * 100, z = b.J * 100; bool green = b.District is District.Countryside or District.Residential or District.Villas or District.Greens or District.Campus, river = b.District == District.River;
             var solids = new List<(Vector3 c, Vector3 s)>(); if (!river) solids.Add((new Vector3(x + 50, Plate - .5f, z + 50), new Vector3(90, 1, 90))); else foreach (float q in new[] { 6.75f, 93.25f }) { solids.Add((new Vector3(x + 50, Plate - .5f, z + q), new Vector3(90, 1, 3.5f))); solids.Add((new Vector3(x + q, Plate - .5f, z + 50), new Vector3(3.5f, 1, 90))); }
             void S(float cx, float cy, float cz, float sx, float sy, float sz) => solids.Add((new Vector3(cx, cy, cz), new Vector3(sx, sy, sz)));
             // Bordure, trottoir, intérieur.

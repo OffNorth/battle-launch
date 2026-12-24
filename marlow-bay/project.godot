@@ -37,3 +37,21 @@ renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
 occlusion_culling/use_occlusion_culling=true
 lights_and_shadows/directional_shadow/16_bits=true
+
+[shader_globals]
+wet={
+"type": "float",
+"value": 0.0
+}
+night={
+"type": "float",
+"value": 0.0
+}
+sun_dir={
+"type": "vec3",
+"value": Vector3(0.3, 0.8, 0.5)
+}
+drift={
+"type": "vec2",
+"value": Vector2(0, 0)
+}

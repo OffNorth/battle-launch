@@ -67,14 +67,14 @@ namespace MarlowBay
 
         public override void _Ready()
         {
-            I = this; GetTree().AutoAcceptQuit = false; GetTree().QuitOnGoBack = false; Art.Init(); Save = SaveFile.Load(); Economy = new Economy(Save); Clock.Day = Save.Day; Clock.Hour = Save.Hour; City = new City(); Weather = new WeatherSystem(Save.Day * 31 + 4); Missions = Story.Build(City);
+            I = this; GetTree().AutoAcceptQuit = false; GetTree().QuitOnGoBack = false; Art.Init(); Save = SaveFile.Load(); if (Save.Quality < 0) Save.Quality = Quality.Suggest(); Art.SetRich(Save.Quality > 0); Economy = new Economy(Save); Clock.Day = Save.Day; Clock.Hour = Save.Hour; City = new City(); Weather = new WeatherSystem(Save.Day * 31 + 4); Missions = Story.Build(City);
             Society = new Society(City, Society.Size, 11); Society.Import(SaveFile.LoadLives()); for (int i = 0; i < Mathf.Min(Save.KnownIds.Count, Save.KnownOpinions.Count); i++) if (Save.KnownIds[i] >= 0 && Save.KnownIds[i] < Society.People.Count) Society.People[Save.KnownIds[i]].Relations[Citizen.PlayerId] = Mathf.Clamp(Save.KnownOpinions[i], -1, 1); Society.Start(Clock.Total);
             Env = Env.Create(this); World = World3D.Create(City, this); Cam = FollowCamera.Create(this); Player = Player.Create(this); Player.Health = Save.Health; Player.Look.WearOutfit(Catalog.Outfit(Save.Outfit)); Police = Police.Create(this); Population = Population.Create(this); Hud = Hud.Create(this); ApplySettings();
             var at = new P2(Save.X, Save.Z); World.LoadAround(at, 170); Player.Teleport(U.V(at, U.GroundY(at) + .1f)); Cam.Snap(Player); BuildMarkers();
             Economy.MoneyChanged += (d, why) => { Hud.Toast((d > 0 ? "+$" : "-$") + Mathf.Abs(d) + "  " + why); if (d > 0) Sfx.Chime(); }; Law.Changed += OnLaw; Hud.Toast(Save.MissionsDone.Count == 0 ? "Welcome to Marlow Bay. Walk to the amber light to start your first job." : "Welcome back to Marlow Bay."); ready = true;
-            foreach (var arg in OS.GetCmdlineUserArgs()) if (arg == "--autotest") AddChild(new AutoTest());
+            foreach (var arg in OS.GetCmdlineUserArgs()) if (arg == "--autotest") AddChild(new AutoTest()); else if (arg.StartsWith("--studio=")) AddChild(new Studio());
         }
-        public void ApplySettings() { if (Save.Quality < 0) Save.Quality = Quality.Suggest(); Quality.Apply(Save.Quality, Save.Fps60, World, Env, Cam, GetViewport()); AudioServer.SetBusVolumeDb(0, Save.Volume < .01f ? -80 : Mathf.LinearToDb(Save.Volume)); }
+        public void ApplySettings() { if (Art.SetRich(Save.Quality > 0)) { World.Rebuild(); Population.Redress(); Player.Look.WearOutfit(Catalog.Outfit(Save.Outfit)); World.LoadAround(Player.Pos, 90); } Quality.Apply(Save.Quality, Save.Fps60, World, Env, Cam, GetViewport()); AudioServer.SetBusVolumeDb(0, Save.Volume < .01f ? -80 : Mathf.LinearToDb(Save.Volume)); }
         Node3D Pillar(int color, float r, float h) { var k = new MeshKit(); for (int i = 0; i < 10; i++) { float a = i * Mathf.Pi / 5; k.Tube(new Vector3(Mathf.Cos(a) * r, 0, Mathf.Sin(a) * r), new Vector3(Mathf.Cos(a) * r, .5f, Mathf.Sin(a) * r), .06f, .06f, color, 4, true, true); } k.Loft(new Vector3(0, h, 0), Vector2.One * .05f, Vector2.One * .7f, .7f, Vector2.Zero, color, true); return k.Spawn("Marker", this, false); }
         void BuildMarkers()
         {

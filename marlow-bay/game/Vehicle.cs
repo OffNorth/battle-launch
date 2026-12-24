@@ -39,6 +39,8 @@ namespace MarlowBay
             };
         }
         Vector3 WheelPos(int i) => Bike ? new Vector3(0, Spec.WheelRadius, (i == 0 ? -.36f : .36f) * Spec.Length) : new Vector3((i % 2 == 0 ? -1 : 1) * (Spec.Width * .5f - .12f), Spec.WheelRadius, (i < 2 ? -.31f : .31f) * Spec.Length);
+        /// <summary>Vide les modèles gardés en mémoire.</summary>
+        public static void Forget() => meshes.Clear();
         public void Repaint(int paint) { Paint = paint; if (Owned != null) Owned.Paint = paint; parts.QueueFree(); own = null; BuildVisual(); }
         public void Repair() { Health = 100; Wrecked = false; Repaint(Paint); if (smoke != null) smoke.Emitting = false; }
         public void SetInterior(bool on)
@@ -123,8 +125,13 @@ namespace MarlowBay
         /// <summary>Enfonce la tôle autour du choc, sur une copie du maillage propre à ce véhicule.</summary>
         void Dent(Vector3 at, Vector3 normal, float depth)
         {
-            var src = own ?? meshes[Spec.Id + Paint % 8].body; var a = src.SurfaceGetArrays(0); var v = (Vector3[])a[(int)Mesh.ArrayType.Vertex]; var inv = visual.GlobalTransform.AffineInverse(); Vector3 p = inv * at, n = (inv.Basis * normal).Normalized();
-            for (int i = 0; i < v.Length; i++) { float d = v[i].DistanceTo(p); if (d < 1.25f) v[i] += n * (depth * (1 - d / 1.25f)) + new Vector3(Mathf.Sin(v[i].Z * 9), Mathf.Sin(v[i].X * 11), 0) * depth * .12f; } a[(int)Mesh.ArrayType.Vertex] = v; own = new ArrayMesh(); own.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, a); own.SurfaceSetMaterial(0, Art.Palette); body.Mesh = own;
+            var src = own ?? meshes[Spec.Id + Paint % 8].body; var inv = visual.GlobalTransform.AffineInverse(); Vector3 p = inv * at, n = (inv.Basis * normal).Normalized(); var bent = new ArrayMesh();
+            for (int s = 0; s < src.GetSurfaceCount(); s++)
+            {
+                var a = src.SurfaceGetArrays(s); var v = (Vector3[])a[(int)Mesh.ArrayType.Vertex]; for (int i = 0; i < v.Length; i++) { float d = v[i].DistanceTo(p); if (d < 1.25f) v[i] += n * (depth * (1 - d / 1.25f)) + new Vector3(Mathf.Sin(v[i].Z * 9), Mathf.Sin(v[i].X * 11), 0) * depth * .12f; }
+                a[(int)Mesh.ArrayType.Vertex] = v; bent.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, a, null, null, (Mesh.ArrayFormat)((long)src.SurfaceGetFormat(s) & 0xFFFL << (int)Mesh.ArrayFormat.FormatCustomBase)); bent.SurfaceSetMaterial(s, src.SurfaceGetMaterial(s));
+            }
+            own = bent; body.Mesh = own;
         }
         public void SetSiren(bool on)
         {

@@ -23,6 +23,8 @@ namespace MarlowBay
             }
             if (b.I == City.BlocksX - 1) for (int k = 0; k < g.City.BoatDocks.Length; k++) { var d = g.City.BoatDocks[k]; if (b.J == (int)(d.Z / 100)) l.Add(Boat(r.Range(0, 8), d, k == 1 ? "dart" : "skimmer")); if (k == 2 && b.J == 5) l.Add(Spawn("flea", 3, new P2(City.EastEdge + 26, 550), 0)); }
         }
+        /// <summary>Refait les maillages des véhicules et des passants après un changement de jeu de matériaux.</summary>
+        public void Redress() { Vehicle.Forget(); Human.Forget(); Body.Forget(); foreach (var v in All) v.Repaint(v.Paint); foreach (var b in Bodies) b.Redress(); }
         public Vehicle Boat(int paint, P2 d, string id = "skimmer") { var v = Vehicle.Create(this, Catalog.Vehicle(id), paint, U.V(d, City.SeaLevel + .1f), 0); v.BrakeInput = 1; v.Crashed = g.OnCrash; return v; }
         void Unpark(Block b) { if (!parked.TryGetValue(b.Id, out var l)) return; foreach (var v in l) if (Ok(v)) { if (v.PlayerDriven || v.Owned != null || P2.Distance(v.Pos, g.Player.Pos) < 90) Loose.Add(v); else v.QueueFree(); } parked.Remove(b.Id); }
         public Vehicle Spawn(string id, int paint, P2 at, float yaw) { var v = Vehicle.Create(this, Catalog.Vehicle(id), paint, U.V(at, U.GroundY(at) + .02f), yaw); v.BrakeInput = 1; v.Crashed = g.OnCrash; return v; }

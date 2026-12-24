@@ -7,7 +7,7 @@ namespace MarlowBay
     /// <summary>Soleil, ciel, brouillard, pluie, éclairs.</summary>
     public sealed partial class Env : Node3D
     {
-        public DirectionalLight3D Sun; public Godot.Environment E; ProceduralSkyMaterial sky; CpuParticles3D rain; AudioStreamPlayer rainSound, sea; float flash, flashWait = 9; readonly Random rnd = new();
+        public DirectionalLight3D Sun; public Godot.Environment E; ProceduralSkyMaterial sky; ShaderMaterial heaven; float wait; bool rich; Vector2 drift; CpuParticles3D rain; AudioStreamPlayer rainSound, sea; float flash, flashWait = 9; readonly Random rnd = new();
         public static Env Create(Node parent)
         {
             var e = new Env { Name = "Environment", PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off }; parent.AddChild(e); e.Sun = new DirectionalLight3D { ShadowEnabled = true, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits, ShadowBias = .1f, ShadowNormalBias = 2.2f }; e.AddChild(e.Sun);
@@ -15,14 +15,46 @@ namespace MarlowBay
             e.rain = new CpuParticles3D { Emitting = false, Amount = 500, Lifetime = .7, LocalCoords = false, EmissionShape = CpuParticles3D.EmissionShapeEnum.Box, EmissionBoxExtents = new Vector3(14, 1, 14), Direction = Vector3.Down, Spread = 2, InitialVelocityMin = 22, InitialVelocityMax = 26, Gravity = Vector3.Zero, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Mesh = new BoxMesh { Size = new Vector3(.012f, .7f, .012f), Material = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, AlbedoColor = new Color(.8f, .88f, .95f, .35f) } } }; e.AddChild(e.rain);
             e.rainSound = Sfx.Loop(e, Sfx.Noise(.35f)); e.sea = Sfx.Loop(e, Sfx.Noise(.04f)); return e;
         }
+        /// <summary>Ciel réaliste ou ciel d'origine, selon le jeu de matériaux.</summary>
+        public void Dress()
+        {
+            rich = Art.Rich; wait = 0; if (rich && heaven == null) { heaven = new ShaderMaterial { Shader = GD.Load<Shader>("res://game/shaders/sky.gdshader") }; heaven.SetShaderParameter("noise", Cloud()); }
+            E.Sky = new Sky { SkyMaterial = rich ? heaven : sky, RadianceSize = rich ? Sky.RadianceSizeEnum.Size128 : Sky.RadianceSizeEnum.Size64, ProcessMode = Sky.ProcessModeEnum.Incremental }; E.AmbientLightSource = rich ? Godot.Environment.AmbientSource.Sky : Godot.Environment.AmbientSource.Color; E.AmbientLightSkyContribution = rich ? .5f : 1; E.TonemapExposure = rich ? .8f : .66f; E.TonemapMode = rich ? Godot.Environment.ToneMapper.Filmic : Godot.Environment.ToneMapper.Aces; E.TonemapWhite = 6; if (rich) E.AmbientLightEnergy = 1;
+        }
+        /// <summary>Bruit continu et répétable : la matière première des nuages.</summary>
+        static ImageTexture Cloud()
+        {
+            const int S = 256; var g = new Rng(17); var d = new byte[S * S]; var f = new float[S * S]; float amp = .5f;
+            for (int cells = 8; cells <= 128; cells *= 2, amp *= .5f)
+            {
+                var v = new float[cells * cells]; for (int i = 0; i < v.Length; i++) v[i] = g.Value();
+                for (int y = 0; y < S; y++) for (int x = 0; x < S; x++) { float gx = x * cells / (float)S, gy = y * cells / (float)S; int i = (int)gx, j = (int)gy, k = (i + 1) % cells, l = (j + 1) % cells; gx -= i; gy -= j; gx = gx * gx * (3 - 2 * gx); gy = gy * gy * (3 - 2 * gy); f[y * S + x] += amp * Mathf.Lerp(Mathf.Lerp(v[j * cells + i], v[j * cells + k], gx), Mathf.Lerp(v[l * cells + i], v[l * cells + k], gx), gy); }
+            }
+            for (int i = 0; i < d.Length; i++) d[i] = (byte)Mathf.Clamp((f[i] - .48f) * 1.7f * 255 + 128, 0, 255); var im = Image.CreateFromData(S, S, false, Image.Format.L8, d); im.GenerateMipmaps(); return ImageTexture.CreateFromImage(im);
+        }
+        static Vector3 L(float r, float g, float b) => new(r, g, b);
+        /// <summary>Lumière réaliste : un soleil fort, une ambiance donnée par le ciel, et une exposition qui s'adapte comme l'œil.</summary>
+        void Daylight(float up, float day, float dusk, bool moon, float gloom, WeatherSystem w, float dt)
+        {
+            drift += new Vector2(.0021f, .0009f) * dt * (1 + w.Rain * 2); RenderingServer.GlobalShaderParameterSet("drift", drift); RenderingServer.GlobalShaderParameterSet("sun_dir", Sun.Basis.Z); float e = (moon ? .16f : 2.1f * Mathf.Clamp(up * 5 + .12f, 0, 1)) * (1 - gloom * .82f); Sun.LightEnergy = e + flash * 2;
+            var warm = L(1, .94f, .84f).Lerp(L(1, .52f, .24f), dusk); Sun.LightColor = moon ? new Color(.62f, .74f, 1) : new Color(warm.X, warm.Y, warm.Z); E.TonemapExposure = Mathf.Lerp(1.6f, .86f, day) + dusk * .1f;
+            // Moitié ciel, moitié lumière renvoyée par la rue et les murs : les ombres restent lisibles et à peine bleutées.
+            var fill = L(.030f, .040f, .070f).Lerp(L(.60f, .60f, .60f), day).Lerp(L(.50f, .42f, .40f), dusk * .7f).Lerp(L(.40f, .42f, .44f) * (day + .05f), gloom); E.AmbientLightColor = new Color(fill.X, fill.Y, fill.Z).LinearToSrgb();
+            Vector3 zen = L(.006f, .010f, .026f).Lerp(L(.12f, .29f, .70f), day).Lerp(L(.10f, .14f, .33f), dusk * .7f), hor = L(.022f, .030f, .052f).Lerp(L(.60f, .78f, .96f), day).Lerp(L(.86f, .46f, .24f), dusk * .75f); float grey = .03f + .42f * day; zen = zen.Lerp(L(.9f, .96f, 1.04f) * grey, gloom); hor = hor.Lerp(L(1.0f, 1.03f, 1.07f) * grey * 1.15f, gloom);
+            var fog = hor.Lerp(zen, .15f) * .92f; E.FogLightColor = new Color(fog.X, fog.Y, fog.Z).LinearToSrgb(); E.FogSunScatter = moon ? 0 : .12f * day; E.FogDensity = w.Current == Weather.Fog ? .013f : Mathf.Lerp(.0009f, .0038f, w.Rain);
+            // Les reflets se recalculent quand le ciel change : une fois par seconde suffit.
+            if ((wait -= dt) > 0 && flash <= 0) return; wait = 1; heaven.SetShaderParameter("zenith", zen + Vector3.One * flash * .4f); heaven.SetShaderParameter("horizon", hor + Vector3.One * flash * .5f); heaven.SetShaderParameter("sun_color", moon ? L(.10f, .12f, .16f) : warm * (.35f + .9f * day)); heaven.SetShaderParameter("to_sun", Sun.Basis.Z);
+            heaven.SetShaderParameter("street", L(.012f, .013f, .016f).Lerp(L(.17f, .165f, .155f), day * (1 - gloom * .5f))); heaven.SetShaderParameter("cover", w.Current switch { Weather.Clear => .30f, Weather.Cloudy => .72f, Weather.Fog => .9f, _ => 1.0f }); heaven.SetShaderParameter("stars", (1 - day) * (1 - gloom)); heaven.SetShaderParameter("disc", (moon ? .25f : 1) * (1 - gloom));
+        }
         public void Refresh(GameClock c, WeatherSystem w, Vector3 cam, float dt)
         {
             float a = (c.Hour - 6) / 24 * 360, up = Mathf.Sin(Mathf.DegToRad(a)), day = Mathf.Clamp(up * 4 + .25f, 0, 1), dusk = Mathf.Clamp(1 - Mathf.Abs(up) * 4, 0, 1); bool moon = up < -.05f; float gloom = w.Current switch { Weather.Clear => 0, Weather.Cloudy => .35f, Weather.Fog => .45f, _ => .65f };
             Sun.Basis = Basis.FromEuler(new Vector3(-Mathf.DegToRad(moon ? 50 : Mathf.Max(6, Mathf.RadToDeg(Mathf.Asin(Mathf.Clamp(up, 0, 1))) * .8f)), Mathf.DegToRad(-60 - a * .5f), 0));
             Sun.LightColor = moon ? new Color(.55f, .68f, .95f) : new Color(1, .95f, .86f).Lerp(new Color(1, .6f, .34f), dusk); if (w.Current == Weather.Storm && (flashWait -= dt) <= 0) { flash = 1; flashWait = 5 + (float)rnd.NextDouble() * 9; } flash = Mathf.MoveToward(flash, 0, dt * 4);
-            Sun.LightEnergy = (moon ? .75f : 1.25f * day) * (1 - gloom * .75f) + flash * 2;
+            if (!rich) Sun.LightEnergy = (moon ? .75f : 1.25f * day) * (1 - gloom * .75f) + flash * 2;
             var top = new Color(.07f, .12f, .26f).Lerp(new Color(.16f, .4f, .74f), day).Lerp(new Color(.36f, .4f, .45f) * (day + .1f), gloom); var hor = new Color(.2f, .28f, .44f).Lerp(new Color(.62f, .76f, .86f), day).Lerp(new Color(.98f, .6f, .38f), dusk * .7f).Lerp(new Color(.5f, .54f, .58f) * (day + .12f), gloom); top.A = hor.A = 1;
-            sky.SkyTopColor = top; sky.SkyHorizonColor = hor; sky.GroundHorizonColor = hor; sky.GroundBottomColor = hor * .5f; E.AmbientLightColor = new Color(.5f, .6f, .85f).Lerp(new Color(.86f, .9f, .95f), day).Lerp(new Color(.95f, .78f, .72f), dusk * .8f); E.AmbientLightEnergy = Mathf.Lerp(.75f, .8f, day) + dusk * .1f + flash * .5f; E.FogLightColor = hor; E.FogDensity = w.Current == Weather.Fog ? .013f : Mathf.Lerp(.0011f, .004f, w.Rain);
+            if (!rich) { sky.SkyTopColor = top; sky.SkyHorizonColor = hor; sky.GroundHorizonColor = hor; sky.GroundBottomColor = hor * .5f; E.AmbientLightColor = new Color(.5f, .6f, .85f).Lerp(new Color(.86f, .9f, .95f), day).Lerp(new Color(.95f, .78f, .72f), dusk * .8f); E.AmbientLightEnergy = Mathf.Lerp(.75f, .8f, day) + dusk * .1f + flash * .5f; E.FogLightColor = hor; E.FogDensity = w.Current == Weather.Fog ? .013f : Mathf.Lerp(.0011f, .004f, w.Rain); }
+            if (rich) Daylight(up, day, dusk, moon, gloom, w, dt);
             Art.SetNight(Mathf.Clamp(1.15f - day * 1.2f, 0, 1)); Art.SetWet(w.Wetness); rain.Position = cam + Vector3.Up * 9; rain.Emitting = w.Rain > .05f; Sfx.Volume(rainSound, w.Rain * .5f); Sfx.Volume(sea, Mathf.Clamp((cam.X - City.EastEdge + 20) / 90, 0, 1) * .35f);
         }
     }
@@ -35,7 +67,7 @@ namespace MarlowBay
         public void Apply(int level, bool fps60, World3D w, Env e, Camera3D cam, Viewport vp)
         {
             Level = Mathf.Clamp(level, 0, 3); Engine.MaxFps = fps60 ? 60 : 30; w.Radius = new[] { 150f, 210f, 280f, 380f }[Level]; MaxPeople = new[] { 12, 20, 30, 44 }[Level]; MaxCars = new[] { 7, 12, 18, 26 }[Level]; cam.Far = new[] { 700f, 1000f, 1500f, 2200f }[Level]; top = new[] { .7f, .85f, 1f, 1f }[Level]; scale = top; vp.Scaling3DScale = scale;
-            vp.Msaa3D = Level >= 2 ? Viewport.Msaa.Msaa2X : Viewport.Msaa.Disabled; e.Sun.ShadowEnabled = Level > 0; e.Sun.DirectionalShadowMaxDistance = new[] { 30f, 50f, 90f, 150f }[Level]; RenderingServer.DirectionalShadowAtlasSetSize(new[] { 512, 1024, 2048, 4096 }[Level], true); RenderingServer.DirectionalSoftShadowFilterSetQuality(Level >= 2 ? RenderingServer.ShadowQuality.SoftLow : RenderingServer.ShadowQuality.Hard); e.E.GlowEnabled = Level >= 2; e.E.GlowIntensity = .5f; e.E.GlowHdrThreshold = 1.1f;
+            vp.Msaa3D = Level >= 2 ? Viewport.Msaa.Msaa2X : Viewport.Msaa.Disabled; e.Sun.ShadowEnabled = Level > 0; e.Sun.DirectionalShadowMaxDistance = new[] { 30f, 50f, 90f, 150f }[Level]; RenderingServer.DirectionalShadowAtlasSetSize(new[] { 512, 1024, 2048, 4096 }[Level], true); RenderingServer.DirectionalSoftShadowFilterSetQuality(Level >= 2 ? RenderingServer.ShadowQuality.SoftLow : RenderingServer.ShadowQuality.Hard); e.E.GlowEnabled = Level >= 2; e.E.GlowIntensity = .5f; e.E.GlowHdrThreshold = Art.Rich ? 1.3f : 1.1f; e.Dress();
         }
         /// <summary>Baisse la résolution interne quand une image dépasse son budget, la remonte lentement sinon.</summary>
         public void Tick(float dt, Viewport vp)

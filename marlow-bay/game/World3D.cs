@@ -18,8 +18,13 @@ namespace MarlowBay
 
         public static World3D Create(City c, Node parent)
         {
-            var w = new World3D { City = c, Name = "World" }; parent.AddChild(w); w.BuildGround(); w.BuildRoads(); w.BuildDocks(); w.BuildSignals(); foreach (var b in c.Blocks) w.chunks.Add(new Chunk { B = b, Far = Far(b, w) }); return w;
+            var w = new World3D { City = c, Name = "World" }; parent.AddChild(w); w.Raise(); return w;
         }
+        void Raise() { BuildGround(); BuildRoads(); BuildDocks(); BuildSignals(); foreach (var b in City.Blocks) chunks.Add(new Chunk { B = b, Far = Far(b, this) }); }
+        /// <summary>Reconstruit tout le décor quand on change de jeu de matériaux dans les réglages.</summary>
+        public void Rebuild() { foreach (var c in chunks) if (c.Near != null) BlockUnloaded?.Invoke(c.B); chunks.Clear(); foreach (var n in GetChildren()) { RemoveChild(n); n.QueueFree(); } Raise(); }
+        /// <summary>Assembleur pour le décor posé sur le sol plat de la ville.</summary>
+        static MeshKit Kit() => new() { Skin = Art.City };
         public void LoadAround(P2 p, float r) { foreach (var c in chunks) if (c.Near == null && P2.Distance(c.B.Center, p) < r) Load(c); }
         public void Refresh(P2 p, double time)
         {
@@ -91,7 +96,7 @@ namespace MarlowBay
             var g = bed.Spawn("River", this, false); Body(g, g.Mesh); var rails = new List<(Vector3, Vector3)>();
             for (int i = 0; i <= City.BlocksX; i++)
             {
-                var k = new MeshKit(); float x = i * 100; foreach (int s in new[] { -1, 1 })
+                var k = Kit(); float x = i * 100; foreach (int s in new[] { -1, 1 })
                 {
                     if (i == 0 && s < 0 || i == City.BlocksX && s > 0) continue; float px = x + s * 8.3f; k.Box(new Vector3(px, -2.2f, z + 41.5f), new Vector3(.5f, 4.6f, 83), 0xA59E8E); k.Box(new Vector3(px, .95f, z + 41.5f), new Vector3(.22f, .14f, 72), 0xE8E1D0); for (float p = 6; p < 78; p += 6) k.Box(new Vector3(px, .5f, z + p), new Vector3(.2f, .9f, .2f), 0xE8E1D0); foreach (float p in new[] { 27f, 41.5f, 56f }) k.Tube(new Vector3(px + s * .26f, -1.6f, z + p), new Vector3(px + s * .3f, -1.6f, z + p), 4.2f, 4.2f, 0x2A2E30, 14); rails.Add((new Vector3(px, .5f, z + 41.5f), new Vector3(.25f, 1, 72)));
                 }
@@ -112,7 +117,7 @@ namespace MarlowBay
         static void Plate4(MeshKit k, float x, float z, int c) { k.Flat(x + 5, z + 5, x + 95, z + 8.5f, Plate, c); k.Flat(x + 5, z + 91.5f, x + 95, z + 95, Plate, c); k.Flat(x + 5, z + 8.5f, x + 8.5f, z + 91.5f, Plate, c); k.Flat(x + 91.5f, z + 8.5f, x + 95, z + 91.5f, Plate, c); }
         static Node3D Far(Block b, Node3D parent)
         {
-            var k = new MeshKit(); float x = b.I * 100, z = b.J * 100; if (b.District == District.River) Plate4(k, x, z, 0xA8A498); else k.Flat(x + 5, z + 5, x + 95, z + 95, Plate, PlateColor(b.District)); foreach (var l in b.Lots) if (!l.Open && l.Kind != LotKind.Gas) k.Building(new Vector3(l.Center.X, Plate, l.Center.Z), l.W, l.D, l.H, l.Style, 0x8C8F90); return k.Spawn("Far" + b.Id, parent, false);
+            var k = Kit(); k.Bevel = 0; float x = b.I * 100, z = b.J * 100; if (b.District == District.River) Plate4(k, x, z, 0xA8A498); else k.Flat(x + 5, z + 5, x + 95, z + 95, Plate, PlateColor(b.District)); foreach (var l in b.Lots) if (!l.Open && l.Kind != LotKind.Gas) k.Building(new Vector3(l.Center.X, Plate, l.Center.Z), l.W, l.D, l.H, l.Style, 0x8C8F90); return k.Spawn("Far" + b.Id, parent, false);
         }
         /// <summary>Collisions en repère de dessin ; les gros volumes cachent aussi ce qui est derrière eux.</summary>
         static void Solids(Node3D parent, List<(Vector3 c, Vector3 s)> boxes)
