@@ -72,7 +72,7 @@ namespace MarlowBay
                     var t = new MeshKit(); for (int q = 0; q < 34; q++)
                     {
                         var p = new P2(r.Range(-390f, -20f) - half * 360, City.Z0 + (z0 + r.Range(0f, 15f)) * City.Cell); float y = City.GroundHeight(p); if (y < .5f && p.X < -60 || !City.OnLand(p) || TrailDistance(p) < 7 || P2.Distance(p, new P2(-430, 900)) < 26) continue; var at = new Vector3(p.X, y - .1f, p.Z);
-                        if (q % 5 == 0) { float s = r.Range(.6f, 1.7f); t.Ball(at, new Vector3(s * 1.3f, s, s), 0x8E8778, 6); } else if (y > 14) { t.Tube(at, at + Vector3.Up * 1.4f, .16f, .14f, 0x6B4E36, 5, false); for (int l = 0; l < 3; l++) t.Tube(at + Vector3.Up * (1.1f + l * 1.5f), at + Vector3.Up * (3.3f + l * 1.5f), 1.9f - l * .5f, .05f, l % 2 == 0 ? 0x3E6B41 : 0x467548, 7, false); trunks.Add((at + Vector3.Up * 1.5f, new Vector3(.4f, 3, .4f))); } else { t.Tree(at, false, r); trunks.Add((at + Vector3.Up * 1.5f, new Vector3(.4f, 3, .4f))); }
+                        if (q % 5 == 0) { float s = r.Range(.6f, 1.7f); t.Ball(at, new Vector3(s * 1.3f, s, s), 0x8E8778, 6); } else if (y > 14 && t.Rich) { t.Conifer(at, r); trunks.Add((at + Vector3.Up * 1.5f, new Vector3(.4f, 3, .4f))); } else if (y > 14) { t.Tube(at, at + Vector3.Up * 1.4f, .16f, .14f, 0x6B4E36, 5, false); for (int l = 0; l < 3; l++) t.Tube(at + Vector3.Up * (1.1f + l * 1.5f), at + Vector3.Up * (3.3f + l * 1.5f), 1.9f - l * .5f, .05f, l % 2 == 0 ? 0x3E6B41 : 0x467548, 7, false); trunks.Add((at + Vector3.Up * 1.5f, new Vector3(.4f, 3, .4f))); } else { t.Tree(at, false, r); trunks.Add((at + Vector3.Up * 1.5f, new Vector3(.4f, 3, .4f))); }
                     }
                     t.Spawn("Woods", this).VisibilityRangeEnd = 900;
                 }

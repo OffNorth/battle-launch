@@ -8,7 +8,7 @@ namespace MarlowBay
 {
     /// <summary>
     /// Banc photo pour juger le rendu : godot --path . -- --studio=vues.txt . Une vue par ligne :
-    /// nom ; x y z de la caméra ; x y z visé ; heure ; météo ; qualité 0-3 ; [champ] ; [véhicule ou « people »]. z = nord. Images dans user://shots.
+    /// nom ; x y z de la caméra (ou « @House:3 » et « recul hauteur côté ») ; x y z visé ; heure ; météo ; qualité 0-3 ; [champ] ; [véhicule ou « people »]. z = nord. Images dans user://shots.
     /// </summary>
     public sealed partial class Studio : Node
     {
@@ -17,11 +17,13 @@ namespace MarlowBay
         public override void _Process(double d) { if ((wait -= d) > 0) return; if (run.MoveNext()) wait = run.Current; else { SetProcess(false); GetTree().Quit(); } }
         static float F(string s) => float.Parse(s, CultureInfo.InvariantCulture);
         static Vector3 At(string s) { var p = s.Trim().Split(' ', System.StringSplitOptions.RemoveEmptyEntries).Select(F).ToArray(); return new Vector3(p[0], p[1], -p[2]); }
+        /// <summary>« @House:3 » : face au quatrième lieu de ce type ; le second champ donne alors recul, hauteur et décalage latéral.</summary>
+        (Vector3, Vector3) Facing(string s, Vector3 how) { var q = s[1..].Split(':'); var kind = System.Enum.Parse<LotKind>(q[0]); var l = g.City.Lots.Where(x => x.Kind == kind).ElementAt(int.Parse(q[1])); float f = l.Facing, z = l.Center.Z + f * l.D * .5f; return (new Vector3(l.Center.X + how.Z * -1, how.Y, -(z + f * how.X)), new Vector3(l.Center.X, Mathf.Min(l.H * .5f, 3.2f) + (l.Open ? .2f : 0), -(l.Open ? l.Center.Z : z))); }
         IEnumerator<double> Go(string text)
         {
             g.Hud.Visible = false; foreach (var line in text.Split('\n'))
             {
-                if (line.Trim() == "" || line[0] == '#') continue; var p = line.Split(';').Select(s => s.Trim()).ToArray(); Vector3 from = At(p[1]), to = At(p[2]); foreach (var n in props) n.QueueFree(); props.Clear();
+                if (line.Trim() == "" || line[0] == '#') continue; var p = line.Split(';').Select(s => s.Trim()).ToArray(); Vector3 from, to; if (p[1][0] == '@') (from, to) = Facing(p[1], At(p[2])); else { from = At(p[1]); to = At(p[2]); } foreach (var n in props) n.QueueFree(); props.Clear();
                 g.Save.Quality = int.Parse(p[5]); g.ApplySettings(); g.Quality.MaxCars = g.Quality.MaxPeople = 0; string extra = p.Length > 7 ? p[7] : ""; if (extra == "people") { g.Quality.MaxPeople = 30; g.Quality.MaxCars = 14; }
                 g.Clock.Hour = F(p[3]); for (int i = 0; i < 60; i++) { g.Weather.Force(System.Enum.Parse<Weather>(p[4])); g.Weather.Tick(.05f); } var me = U.P(to); g.World.LoadAround(me, 220); g.World.LoadAround(U.P(from), 170); g.Player.Teleport(U.V(me, U.GroundY(me) + .05f)); g.Player.Look.Visible = extra == "player"; g.Player.Hurt(-100);
                 if (extra != "" && Catalog.Vehicle(extra) is { } spec) { var v = g.Population.Spawn(extra, p.Length > 8 ? int.Parse(p[8]) : 1, me, p.Length > 9 ? F(p[9]) : 30); props.Add(v); g.Population.Adopt(v); g.Player.Look.Visible = false; }
@@ -38,6 +40,11 @@ namespace MarlowBay
                 cam.LookAtFromPosition(from, to); cam.Fov = p.Length > 6 && p[6] != "" ? F(p[6]) : 62; cam.MakeCurrent(); cam.Far = g.Cam.Far;
                 int frames = extra == "people" ? 100 : extra == "cast" ? 7 : 12; while (frames-- > 0) { GetViewport().Scaling3DScale = frames > 0 ? .25f : 1; if (OS.HasEnvironment("STUDIO_FLAT")) { GetViewport().DebugDraw = Viewport.DebugDrawEnum.Unshaded; g.Env.E.TonemapMode = Godot.Environment.ToneMapper.Linear; g.Env.E.TonemapExposure = 1; } g.Clock.Hour = F(p[3]); g.Hud.Visible = false; cam.MakeCurrent(); if (OS.HasEnvironment("STUDIO_TIME")) GD.Print("image ", frames, " à ", Time.GetTicksMsec(), " ms"); yield return 0; }
                 DirAccess.MakeDirRecursiveAbsolute("user://shots"); GetViewport().GetTexture().GetImage().SavePng("user://shots/" + p[0] + ".png");
+                if (OS.HasEnvironment("STUDIO_WEIGHT"))
+                {   // Triangles par famille de maillages, pour savoir quoi alléger.
+                    var sum = new Dictionary<string, (long, int)>(); void Walk(Node n) { if (n is MeshInstance3D { Mesh: ArrayMesh a } mi) { long t = 0; for (int i = 0; i < a.GetSurfaceCount(); i++) t += a.SurfaceGetArrayIndexLen(i) / 3; string key = (n.GetParent() is MeshInstance3D ? "Near" : "") + new string(n.Name.ToString().TakeWhile(char.IsLetter).ToArray()) + (n.Name.ToString().StartsWith("Detail") ? n.Name.ToString()[6..] : ""); bool on = mi.IsVisibleInTree() && (mi.VisibilityRangeEnd <= 0 || (mi.GlobalTransform * mi.GetAabb().GetCenter()).DistanceTo(cam.GlobalPosition) < mi.VisibilityRangeEnd); if (on) { sum.TryGetValue(key, out var v); sum[key] = (v.Item1 + t, v.Item2 + 1); } } foreach (var c in n.GetChildren()) Walk(c); }
+                    Walk(g); foreach (var e in sum.OrderByDescending(e => e.Value.Item1).Take(14)) GD.Print($"  POIDS {p[0]} {e.Key} : {e.Value.Item1 / 1000}k triangles, {e.Value.Item2} maillages");
+                }
                 double M(Performance.Monitor m) => Performance.GetMonitor(m); GD.Print($"VUE {p[0]} ({Time.GetTicksMsec() / 1000} s) : {M(Performance.Monitor.RenderTotalDrawCallsInFrame):0} dessins, {M(Performance.Monitor.RenderTotalPrimitivesInFrame) / 1000:0}k triangles, textures {M(Performance.Monitor.RenderTextureMemUsed) / 1e6:0} Mo, tampons {M(Performance.Monitor.RenderBufferMemUsed) / 1e6:0} Mo");
             }
         }

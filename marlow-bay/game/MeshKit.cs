@@ -9,16 +9,18 @@ namespace MarlowBay
     /// Assemble des formes simples en un seul maillage. On dessine en « z = avant / nord » ; Build() retourne z, car dans Godot l'avant est -z.
     /// Deux sorties pour les mêmes formes : d'origine (palette et 4 façades) ou réaliste (arêtes adoucies, matières en mètres, occlusion).
     /// </summary>
-    public sealed class MeshKit
+    public sealed partial class MeshKit
     {
         enum Kind { Solid, F1, F2, F3, F4, Wall, Leaf, Shade, Glass }
-        const int Kinds = 9, Lods = 3;
-        sealed class Sub { public readonly List<Vector3> V = new(), N = new(); public readonly List<Vector2> U = new(), W = new(); public readonly List<int> I = new(), B = new(); public readonly List<Color> C = new(); public readonly List<float> D = new(); }
+        const int Kinds = 9, Lods = 6;
+        sealed class Sub { public readonly List<Vector3> V = new(), N = new(); public readonly List<Vector2> U = new(), W = new(); public readonly List<int> I = new(), J = new(), K = new(), B = new(); public readonly List<Color> C = new(); public readonly List<float> D = new(); }
         readonly Sub[] subs = new Sub[Kinds * Lods];
         /// <summary>Os suivi par les sommets ajoutés, ou -1.</summary>
         public int Bone = -1; public Basis M = Basis.Identity; public readonly bool Rich = Art.Rich;
-        /// <summary>0 : toujours affiché ; 1 : mobilier, visible à moins de 130 m ; 2 : petits détails, à moins de 55 m.</summary>
+        /// <summary>0 : toujours affiché ; 1 : mobilier, visible à moins de 130 m ; 2 : petits détails, à moins de 80 m, rangés par quart de bloc.</summary>
         public int Lod;
+        /// <summary>Quart de bloc (0 à 3) des petits détails : la distance d'affichage se mesure au centre de chaque quart.</summary>
+        public int Zone;
         /// <summary>Rayon maximal des arêtes adoucies ; 0 = arêtes vives (vue lointaine).</summary>
         public float Bevel = .03f;
         /// <summary>Occlusion ambiante des sommets ajoutés.</summary>
@@ -26,7 +28,7 @@ namespace MarlowBay
         /// <summary>Matériau des surfaces pleines (ville ou objets mobiles).</summary>
         public ShaderMaterial Skin;
 
-        Sub Of(Kind k) => subs[Lod * Kinds + (int)k] ??= new Sub();
+        Sub Of(Kind k) => subs[(Lod < 2 ? Lod : 2 + Zone) * Kinds + (int)k] ??= new Sub();
         int Add(Vector3 p, Vector3 nor, Ink u, Vector2 uv, Kind kind = Kind.Solid, float ao = 1)
         {
             var s = Of(kind); s.V.Add(M * p); s.N.Add((M * nor).Normalized()); s.U.Add(Rich ? uv : kind == Kind.Solid ? Art.Cell(u) : uv); if (Bone >= 0) s.B.Add(Bone);
@@ -48,15 +50,27 @@ namespace MarlowBay
         /// <summary>Quadrilatère, coins dans le sens horaire vu de face.</summary>
         public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Ink u)
         {
-            var nor = Normal(a, b, c, d); int i = Add(a, nor, u, Map(a, nor, u)); Add(b, nor, u, Map(b, nor, u)); Add(c, nor, u, Map(c, nor, u)); Add(d, nor, u, Map(d, nor, u)); Two(Of(Kind.Solid).I, i, i + 1, i + 2, i + 3);
+            var nor = Normal(a, b, c, d); int i = Add(a, nor, u, Map(a, nor, u)); Add(b, nor, u, Map(b, nor, u)); Add(c, nor, u, Map(c, nor, u)); Add(d, nor, u, Map(d, nor, u)); All(Of(Kind.Solid), i, i + 1, i + 2, i + 3);
+        }
+        /// <summary>Bande horizontale tournée vers le haut, dont la teinte passe de `ua` (bord a) à `ub` (bord b).</summary>
+        public void Band(Vector3 a, Vector3 b, Vector3 along, Ink ua, Ink ub)
+        {
+            var c = b + along; var d = a + along; int i = Add(a, Vector3.Up, ua, Map(a, Vector3.Up, ua)); Add(d, Vector3.Up, ua, Map(d, Vector3.Up, ua)); Add(c, Vector3.Up, ub, Map(c, Vector3.Up, ub)); Add(b, Vector3.Up, ub, Map(b, Vector3.Up, ub)); var t = Of(Kind.Solid); if (along.Cross(b - a).Y > 0) All(t, i, i + 1, i + 2, i + 3); else All(t, i, i + 3, i + 2, i + 1);
+        }
+        /// <summary>Vitrage transparent vertical entre deux coins opposés, visible des deux côtés.</summary>
+        public void Glazing(Vector3 lo, Vector3 hi)
+        {
+            var u = new Ink(0xFFFFFF); Vector3 a = lo, b = new(lo.X, hi.Y, lo.Z), c = hi, d = new(hi.X, lo.Y, hi.Z); if (!Rich) return; QuadUv(a, b, c, d, Vector2.Zero, Vector2.Down, Vector2.One, Vector2.Right, Kind.Glass, u);
         }
         /// <summary>Quadrilatère à coordonnées et normales libres, pour les surfaces courbes.</summary>
-        public void Quad(Vector3[] p, Vector3[] n, Vector2[] uv, Ink u, float[] ao = null) { int i = 0; for (int k = 0; k < 4; k++) { int j = Add(p[k], n[k], u, uv[k], Kind.Solid, ao?[k] ?? 1); if (k == 0) i = j; } Two(Of(Kind.Solid).I, i, i + 1, i + 2, i + 3); }
+        public void Quad(Vector3[] p, Vector3[] n, Vector2[] uv, Ink u, float[] ao = null) { int i = 0; for (int k = 0; k < 4; k++) { int j = Add(p[k], n[k], u, uv[k], Kind.Solid, ao?[k] ?? 1); if (k == 0) i = j; } All(Of(Kind.Solid), i, i + 1, i + 2, i + 3); }
         static Vector3 Normal(Vector3 a, Vector3 b, Vector3 c, Vector3 d) { var nor = (b - a).Cross(c - a); if (nor.LengthSquared() < 1e-10f) nor = (c - a).Cross(d - a); return nor.LengthSquared() < 1e-20f ? Vector3.Up : nor.Normalized(); }
+        /// <summary>Quadrilatère présent aux trois niveaux de finesse ; au plus grossier, seulement s'il mesure plus de 12 cm.</summary>
+        static void All(Sub s, int a, int b, int c, int d) { Two(s.I, a, b, c, d); Two(s.J, a, b, c, d); if (Mathf.Max((s.V[a] - s.V[c]).LengthSquared(), (s.V[b] - s.V[d]).LengthSquared()) > .03f) Two(s.K, a, b, c, d); }
         static void Two(List<int> t, int a, int b, int c, int d) { t.Add(a); t.Add(b); t.Add(c); t.Add(a); t.Add(c); t.Add(d); }
         void QuadUv(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector2 ua, Vector2 ub, Vector2 uc, Vector2 ud, Kind kind, Ink u = default)
         {
-            var nor = Normal(a, b, c, d); int i = Add(a, nor, u, ua, kind); Add(b, nor, u, ub, kind); Add(c, nor, u, uc, kind); Add(d, nor, u, ud, kind); Two(Of(kind).I, i, i + 1, i + 2, i + 3);
+            var nor = Normal(a, b, c, d); int i = Add(a, nor, u, ua, kind); Add(b, nor, u, ub, kind); Add(c, nor, u, uc, kind); Add(d, nor, u, ud, kind); All(Of(kind), i, i + 1, i + 2, i + 3);
         }
         /// <summary>Rectangle horizontal tourné vers le haut.</summary>
         public void Flat(float x0, float z0, float x1, float z1, float y, int rgb, bool lit = false) => Flat(x0, z0, x1, z1, y, Art.Uv(rgb, lit));
@@ -86,8 +100,8 @@ namespace MarlowBay
         /// </summary>
         public void Hex(Vector3 a0, Vector3 a1, Vector3 a2, Vector3 a3, Vector3 t0, Vector3 t1, Vector3 t2, Vector3 t3, Ink u)
         {
-            Span<Vector3> P = stackalloc Vector3[8] { a0, a1, a2, a3, t0, t1, t2, t3 }; Span<int> id = stackalloc int[48]; Span<Vector3> N = stackalloc Vector3[6]; bool grain = u.S is Surf.Planks or Surf.WoodPainted or Surf.Steel; var tri = Of(Kind.Solid).I;
-            float lx = (a1 - a0).Length(), ly = (t0 - a0).Length(), lz = (a3 - a0).Length();
+            Span<Vector3> P = stackalloc Vector3[8] { a0, a1, a2, a3, t0, t1, t2, t3 }; Span<int> id = stackalloc int[48]; Span<Vector3> N = stackalloc Vector3[6]; bool grain = u.S is Surf.Planks or Surf.WoodPainted or Surf.Steel; var sub = Of(Kind.Solid); var tri = sub.I;
+            float lx = (a1 - a0).Length(), ly = (t0 - a0).Length(), lz = (a3 - a0).Length(), big = lx + ly + lz - Mathf.Max(lx, Mathf.Max(ly, lz)) - Mathf.Min(lx, Mathf.Min(ly, lz));
             for (int f = 0; f < 6; f++)
             {
                 var c = Face[f]; Vector3 A = P[c[0]], B = P[c[1]], C = P[c[2]], D = P[c[3]], n = Normal(A, B, C, D); N[f] = n; bool turn = grain && (f >= 4 ? lz > lx : ly > (f % 2 == 0 ? lx : lz));
@@ -96,7 +110,7 @@ namespace MarlowBay
                     var p = P[c[k]]; if (Bevel > 0) { Vector3 e = P[c[(k + 1) & 3]] - p, g = P[c[(k + 3) & 3]] - p; float le = e.Length(), lg = g.Length(), d = Mathf.Min(Bevel, .22f * Mathf.Min(le < 1e-3f ? 99 : le, lg < 1e-3f ? 99 : lg)); if (le > 1e-3f) p += e / le * d; if (lg > 1e-3f) p += g / lg * d; }
                     id[f * 8 + c[k]] = Add(p, n, u, Map(p, n, u, turn));
                 }
-                Two(tri, id[f * 8 + c[0]], id[f * 8 + c[1]], id[f * 8 + c[2]], id[f * 8 + c[3]]);
+                int q0 = id[f * 8 + c[0]], q1 = id[f * 8 + c[1]], q2 = id[f * 8 + c[2]], q3 = id[f * 8 + c[3]]; Two(tri, q0, q1, q2, q3); if (Bevel > 0 || big > .05f) Two(sub.J, q0, q1, q2, q3); if (big > .13f) Two(sub.K, q0, q1, q2, q3);
             }
             if (Bevel <= 0) return; var v = Of(Kind.Solid).V;
             void Tri(int a, int b, int c, Vector3 n) { if ((v[b] - v[a]).Cross(v[c] - v[a]).Dot(n) < 0) (b, c) = (c, b); tri.Add(a); tri.Add(b); tri.Add(c); }
@@ -109,7 +123,7 @@ namespace MarlowBay
         public void Building(Vector3 c, float w, float d, float h, int style, int roof, int shop = 0)
         {
             float x = w * .5f, z = d * .5f, y0 = c.Y, y1 = c.Y + h; int s = style % 4; Ink ink = default;
-            if (Rich) { var tint = Art.Mix(WallTint[s], 0xD6D0C4, (style / 4 % 5) * .11f); ink = new Ink(tint, s == 1 && style / 4 % 3 == 0 ? Surf.Stone : WallOf[s]); }
+            if (Rich) { var tint = Art.Mix(WallTint[s], 0xD6D0C4, (style / 4 % 5) * .11f); ink = new Ink(tint, s == 1 && style / 4 % 3 == 0 ? Surf.Stone : s == 2 && h > 9 ? Surf.PaintMetal : WallOf[s]); }
             void Wall(Vector3 a, Vector3 b, float len, bool front)
             {
                 if (!Rich) { const float T = 14f; QuadUv(a, a + Vector3.Up * h, b + Vector3.Up * h, b, Vector2.Zero, new Vector2(0, h / T), new Vector2(len / T, h / T), new Vector2(len / T, 0), (Kind)(1 + s)); return; }
@@ -130,7 +144,7 @@ namespace MarlowBay
         {
             if (!Rich) return; float[] xs = { x0 - spread, x0, x1, x1 + spread }, zs = { z0 - spread, z0, z1, z1 + spread }; var s = Of(Kind.Shade); int o = s.V.Count; var u = new Ink(0xFFFFFF);
             for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) { Add(new Vector3(xs[i], y, zs[j]), Vector3.Up, u, Vector2.Zero, Kind.Shade, i is 1 or 2 && j is 1 or 2 ? dark : 0); }
-            for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) if (i != 1 || j != 1) { int a = o + i * 4 + j, b = a + 1, c = a + 5, d = a + 4; if ((i == 0) == (j == 0) || i == 1 || j == 1) Two(s.I, a, b, c, d); else { s.I.Add(b); s.I.Add(c); s.I.Add(d); s.I.Add(b); s.I.Add(d); s.I.Add(a); } }
+            for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) if (i != 1 || j != 1) { int a = o + i * 4 + j, b = a + 1, c = a + 5, d = a + 4; if ((i == 0) == (j == 0) || i == 1 || j == 1) Two(s.I, a, b, c, d); else Two(s.I, b, c, d, a); }
         }
         /// <summary>Ombre douce ronde ou ovale, plus foncée au centre.</summary>
         public void Blob(Vector3 c, float rx, float rz, float dark)
@@ -150,6 +164,14 @@ namespace MarlowBay
             int s0 = Of(Kind.Solid).V.Count, w = sides + 1; float around = Mathf.Max(1, Mathf.Round(Mathf.Tau * big / tile * 2) * .5f); if (big < tile * .2f) around = Mathf.Tau * big / tile;
             foreach (var (c, r, slope, at) in rings) for (int i = 0; i <= sides; i++) { float g = i * Mathf.Pi * 2 / sides; var d = side * Mathf.Cos(g) + up * Mathf.Sin(g); Add(c + d * r, d + ax * slope, u, new Vector2(i * around / sides, -at / tile)); }
             for (int q = 0; q + 1 < rings.Count; q++) for (int i = 0; i < sides; i++) { int k = s0 + q * w + i; t.Add(k); t.Add(k + 1); t.Add(k + w); t.Add(k + w); t.Add(k + 1); t.Add(k + w + 1); }
+            // Versions lointaines : deux anneaux seulement et moins de facettes ; rien si le tube est plus fin qu'un pixel.
+            int lo = s0 + (rings.Count > 2 && rings[0].at == rings[1].at - e0 && e0 > .002f ? w : 0), hi = s0 + (rings.Count - 1) * w - (rings.Count > 2 && e0 > .002f && rb > e0 * 2 ? w : 0); var far = Of(Kind.Solid);
+            for (int l = 0; l < 2; l++)
+            {
+                if (l == 1 && big < .07f || big < .012f) continue; int n = l == 0 ? Mathf.Max(5, sides / 2) : Mathf.Max(big < .6f ? 4 : 7, sides / 4); if (n > sides) n = sides; var u0 = l == 0 ? far.J : far.K;
+                for (int i = 0; i < n; i++) { int g0 = i * sides / n, g1 = (i + 1) * sides / n; u0.Add(lo + g0); u0.Add(lo + g1); u0.Add(hi + g0); u0.Add(hi + g0); u0.Add(lo + g1); u0.Add(hi + g1); }
+                if (caps && big > .1f) { for (int i = 1; i + 1 < n; i++) { u0.Add(hi); u0.Add(hi + i * sides / n); u0.Add(hi + (i + 1) * sides / n); } }
+            }
             if (!caps) return;
             for (int e = 0; e < 2; e++)
             {
@@ -168,12 +190,17 @@ namespace MarlowBay
                 Add(c + d * r, new Vector3(d.X / r.X, d.Y / r.Y, d.Z / r.Z).Normalized(), u, new Vector2(-g * r.X, p * r.Y) / tile);
             }
             for (int y = 0; y < rings; y++) for (int x = 0; x < seg; x++) { int a = s0 + y * (seg + 1) + x, b = a + seg + 1; t.Add(a); t.Add(a + 1); t.Add(b); t.Add(a + 1); t.Add(b + 1); t.Add(b); }
+            var far = Of(Kind.Solid); for (int l = 0; l < 2; l++)
+            {
+                if (l == 1 && big < .1f) continue; int n = Mathf.Max(5, seg / (2 + l)), m = Mathf.Max(3, rings / (2 + l)); var o = l == 0 ? far.J : far.K;
+                for (int y = 0; y < m; y++) for (int x = 0; x < n; x++) { int r0 = s0 + y * rings / m * (seg + 1), r1 = s0 + (y + 1) * rings / m * (seg + 1), x0 = x * seg / n, x1 = (x + 1) * seg / n; o.Add(r0 + x0); o.Add(r0 + x1); o.Add(r1 + x0); o.Add(r0 + x1); o.Add(r1 + x1); o.Add(r1 + x0); }
+            }
         }
         public void Tree(Vector3 p, bool palm, Rng r)
         {
             if (palm)
             {
-                float h = r.Range(6f, 9f); var lean = new Vector3(r.Range(-.7f, .7f), 0, r.Range(-.7f, .7f)); var top = p + Vector3.Up * h + lean;
+                float h = r.Range(6f, 9f); var lean = new Vector3(r.Range(-.7f, .7f), 0, r.Range(-.7f, .7f)); var top = p + Vector3.Up * h + lean; if (Rich) { var own = new Rng(r.Range(1, 1 << 20)); for (int i = 0; i < 7; i++) r.Value(); Palm(p, h, lean, own); return; }
                 Tube(p, p + Vector3.Up * h * .5f + lean * .3f, .22f, .17f, 0x8A6B4A, 6, false); Tube(p + Vector3.Up * h * .5f + lean * .3f, top, .17f, .12f, 0x8A6B4A, 6, false);
                 var u = Art.Uv(0x3F7D3A);
                 for (int i = 0; i < 8; i++)
@@ -185,7 +212,7 @@ namespace MarlowBay
             }
             else
             {
-                float h = r.Range(3f, 4.5f); Tube(p, p + Vector3.Up * h, .18f, .13f, 0x6B4E36, 5, false); int c = r.Chance(.5f) ? 0x4C7F3C : 0x5E8F45;
+                float h = r.Range(3f, 4.5f); if (Rich) { bool dark = r.Chance(.5f); Broadleaf(p, h, dark, new Rng((int)(p.X * 71 + p.Z * 37) & 0xFFFFFF)); return; } Tube(p, p + Vector3.Up * h, .18f, .13f, 0x6B4E36, 5, false); int c = r.Chance(.5f) ? 0x4C7F3C : 0x5E8F45;
                 Ball(p + Vector3.Up * (h + .8f), new Vector3(1.7f, 1.5f, 1.7f), c, 6); Ball(p + new Vector3(.8f, h + .1f, .4f), Vector3.One * 1.1f, c, 6);
             }
         }
@@ -201,12 +228,13 @@ namespace MarlowBay
                 var a = new Godot.Collections.Array(); a.Resize((int)Mesh.ArrayType.Max); a[(int)Mesh.ArrayType.Vertex] = v; a[(int)Mesh.ArrayType.Normal] = n; a[(int)Mesh.ArrayType.TexUV] = q.U.ToArray(); a[(int)Mesh.ArrayType.Index] = q.I.ToArray(); var f = (Mesh.ArrayFormat)0;
                 if (Rich) { a[(int)Mesh.ArrayType.Color] = q.C.ToArray(); a[(int)Mesh.ArrayType.Custom0] = q.D.ToArray(); f = Extra; if (q.W.Count == v.Length) a[(int)Mesh.ArrayType.TexUV2] = q.W.ToArray(); }
                 if (q.B.Count == v.Length) { var b = new int[v.Length * 4]; var w = new float[v.Length * 4]; for (int i = 0; i < v.Length; i++) { b[i * 4] = q.B[i]; w[i * 4] = 1; } a[(int)Mesh.ArrayType.Bones] = b; a[(int)Mesh.ArrayType.Weights] = w; }
-                m.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, a, null, null, f); m.SurfaceSetMaterial(m.GetSurfaceCount() - 1, Paint((Kind)s));
+                Godot.Collections.Dictionary far = null; if (Rich && q.B.Count == 0 && q.J.Count > 0 && q.J.Count < q.I.Count * .85f) { far = new Godot.Collections.Dictionary { [.035f] = q.J.ToArray() }; if (q.K.Count > 0 && q.K.Count < q.J.Count * .9f) far[.13f] = q.K.ToArray(); }
+                m.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, a, null, far, f); m.SurfaceSetMaterial(m.GetSurfaceCount() - 1, Paint((Kind)s));
             }
             return m;
         }
         public ArrayMesh Build() { var m = Bake(0) ?? new ArrayMesh(); if (!Rich) Art.Flush(); return m; }
-        static readonly float[] Reach = { 0, 130, 55 };
+        static readonly float[] Reach = { 0, 130, 80, 80, 80, 80 };
         public MeshInstance3D Spawn(string name, Node parent, bool shadows = true)
         {
             var cast = shadows ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off; var g = new MeshInstance3D { Name = name, Mesh = Build(), CastShadow = cast }; parent.AddChild(g);

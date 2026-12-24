@@ -1,5 +1,6 @@
 shader_type spatial;
 #include "res://game/shaders/color.gdshaderinc"
+#include "res://game/shaders/street.gdshaderinc"
 // Toutes les surfaces solides du jeu. Couleur, matière, brillance et métal viennent des sommets : un seul matériau, donc peu d'appels de dessin.
 // COLOR = teinte (rgb) + occlusion (a) ; CUSTOM0.x = couche + 32 × lueur + 64 × rugosité + 8192 × métal ; UV = mètres / côté du carreau.
 global uniform float wet;
@@ -41,7 +42,10 @@ void fragment() {
 		tint = mix(vec3(0.052, 0.055, 0.058), tint * 0.82, keep); c = mix(c, vec3(0.45 + 0.55 * c.g), keep); r.xy = mix(r.xy, vec2(0.5), keep * 0.4); metal = 0.0; rough = mix(rough, 0.6, keep);
 	}
 	vec3 col = tint * c * mix(0.85, macro * 0.85, 0.35 * (1.0 - metal)); // 0,85 : les teintes de la palette sont plus claires que de vraies peintures
+	// Herbe : zones sèches et zones grasses, à deux échelles.
+	if (v_layer == 29.0 || v_layer == 18.0) { float p = lin1(texture(tex_color, vec3(v_world.xz * 0.0113, 19.0)).g) * 2.6 + lin1(texture(tex_color, vec3(v_world.zx * 0.071, 20.0)).g) * 1.4; col *= mix(vec3(0.62, 0.72, 0.62), vec3(1.42, 1.16, 0.92), smoothstep(0.55, 1.5, p)); }
 	vec2 t = r.xy * 2.0 - 1.0;
+	if (v_layer == 21.0) { t *= 0.6; col = mix(tint * 0.85, col, 0.7); }
 	float ao = COLOR.a;
 	// Pied des murs et du mobilier : poussière et ombre de contact.
 	float low = ground * (1.0 - smoothstep(0.1, 1.1, v_world.y + macro * 0.25)) * (1.0 - up);
@@ -55,7 +59,10 @@ void fragment() {
 	ALBEDO = to_srgb(min(col, vec3(0.92)));
 	ROUGHNESS = clamp(rough, 0.045, 1.0);
 	METALLIC = metal;
-	SPECULAR = 0.5;
+	// Herbe, terre, sable, roche : presque pas de reflet.
+	float soft = step(17.5, v_layer) * step(v_layer, 21.5) + step(27.5, v_layer) * step(v_layer, 30.5);
+	ROUGHNESS = max(ROUGHNESS, soft * (0.85 - 0.5 * wet)); SPECULAR = mix(0.5, 0.18, soft);
 	AO = ao; AO_LIGHT_AFFECT = 0.25;
-	EMISSION = to_srgb(tint * glow * mix(0.35, 3.2, night));
+	vec3 gloss, wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), lamp = street_light(v_world, wn, normalize(CAMERA_POSITION_WORLD - v_world), ROUGHNESS, night, gloss);
+	EMISSION = to_srgb(tint * glow * mix(0.35, 2.6, night) + col * (1.0 - metal) * lamp * ao + gloss * mix(vec3(1.0), col * 12.0, metal) * (1.0 - glow));
 }

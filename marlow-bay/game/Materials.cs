@@ -9,7 +9,7 @@ namespace MarlowBay
     public static class Materials
     {
         static readonly Dictionary<int, Ink> known = new();
-        static void Add(Surf s, float natural, float rough, float metal, params int[] colors) { foreach (int c in colors) known[c] = new Ink(natural > 0 ? Art.Mix(c, SurfTable.Natural[(int)s], natural) : c, s, rough, metal); }
+        static void Add(Surf s, float natural, float rough, float metal, params int[] colors) { foreach (int c in colors) { int t = natural > 0 ? Art.Mix(c, SurfTable.Natural[(int)s], natural) : c; if (s is Surf.Lawn or Surf.Grass) t = Art.Mix(t, 0x23260F, .34f); known[c] = new Ink(t, s, rough, metal); } }
         static Materials()
         {
             // Chaussées et sols.

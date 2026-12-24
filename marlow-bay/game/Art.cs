@@ -42,7 +42,7 @@ namespace MarlowBay
             {
                 var color = GD.Load<TextureLayered>("res://assets/surf_color.jpg"); var relief = GD.Load<TextureLayered>("res://assets/surf_relief.jpg");
                 ShaderMaterial M(string file) { var m = new ShaderMaterial { Shader = GD.Load<Shader>("res://game/shaders/" + file + ".gdshader") }; m.SetShaderParameter("tex_color", color); m.SetShaderParameter("tex_relief", relief); return m; }
-                Surface = M("surface"); City = M("surface"); City.SetShaderParameter("ground", 1f); Walls = M("facade"); Walls.SetShaderParameter("tile", SurfTable.Size); Shade = M("shade"); Shade.RenderPriority = 1;
+                Surface = M("surface"); City = M("surface"); City.SetShaderParameter("ground", 1f); Walls = M("facade"); Walls.SetShaderParameter("tile", SurfTable.Size); Shade = M("shade"); Shade.RenderPriority = 1; Glass = M("glass"); Leaves = M("leaves"); Leaves.SetShaderParameter("atlas", GD.Load<Texture2D>("res://assets/leaves.png"));
             }
             if (on == Rich) return false; Rich = on; return true;
         }
