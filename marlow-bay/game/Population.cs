@@ -66,7 +66,7 @@ namespace MarlowBay
         }
         bool Free(P2 p) { foreach (var v in near) if (P2.Distance(v.Pos, p) < 10) return false; return P2.Distance(g.Player.Pos, p) > 12; }
         static readonly string[] Common = { "minnow", "minnow", "ridgeback", "kestrel", "minnow", "cab", "wasp", "drover", "regent", "moth", "porter", "liner", "minnow", "ridgeback", "vesper", "cab" };
-        Vehicle NewCar(RouteFollower r, int look, string id = null) { var v = Spawn(id ?? Common[look % 16], look / 16 % 8, r.Pos, U.Yaw(r.Dir)); v.BrakeInput = 0; v.SetRail(r); Traffic.Add(v); if (v.Spec.Class == VehicleClass.Motorcycle) { var h = Human.Create(v.Seat); h.WearRandom(look); h.Pose = Pose.Sit; h.Name = "Rider"; } return v; }
+        Vehicle NewCar(RouteFollower r, int look, string id = null) { var v = Spawn(id ?? Common[look % 16], look / 16 % 8, r.Pos, U.Yaw(r.Dir)); v.BrakeInput = 0; v.SetRail(r); Traffic.Add(v); v.Crew(look); return v; }
         public float RailSpeed(Vehicle v, bool urgent)
         {
             var r = v.Rail; float want = Routes.SpeedLimit(r.Pos, r.Dir) * (urgent ? 1.5f : 1); if (r.NextTurn() > .5f) want = Mathf.Min(want, 4 + r.ToNext * .45f); if (!urgent && Routes.MustStop(r.Pos, r.Dir, g.LightTime)) return 0;
@@ -113,7 +113,7 @@ namespace MarlowBay
         }
         void Add(P2 me)
         {
-            for (int t = 0; t < 10; t++) { var r = new RouteFollower(Routes.Drive(rng.Pick(g.City.Lots).Curb, rng.Pick(g.City.Lots).Curb)); for (int s = 0; s < 50 && !r.Done; s++) { float d = P2.Distance(r.Pos, me); if (d > 95 && d < 180) { var v = g.Population.Spawn("warden", 0, r.Pos, U.Yaw(r.Dir)); v.BrakeInput = 0; v.SetRail(r); Cars.Add(new Unit { V = v }); return; } r.Advance(25); } }
+            for (int t = 0; t < 10; t++) { var r = new RouteFollower(Routes.Drive(rng.Pick(g.City.Lots).Curb, rng.Pick(g.City.Lots).Curb)); for (int s = 0; s < 50 && !r.Done; s++) { float d = P2.Distance(r.Pos, me); if (d > 95 && d < 180) { var v = g.Population.Spawn("warden", 0, r.Pos, U.Yaw(r.Dir)); v.BrakeInput = 0; v.SetRail(r); v.Crew(v.Id); Cars.Add(new Unit { V = v }); return; } r.Advance(25); } }
         }
         void Patrol(Unit c, float dt)
         {
@@ -128,11 +128,11 @@ namespace MarlowBay
             float ang = U.Delta(U.Yaw(v.Dir), U.Yaw(c.Goal - v.Pos)); if (c.Reverse > 0) { c.Reverse -= dt; v.Throttle = -1; v.Steer = -Mathf.Sign(ang); v.BrakeInput = 0; v.Handbrake = false; return; }
             v.Steer = Mathf.Clamp(ang / 28, -1, 1); float cap = Mathf.Lerp(34, 8, Mathf.Clamp(Mathf.Abs(ang) / 60, 0, 1)); bool foot = g.Player.Car == null || g.Player.Speed < 2; if (foot && d < 22) cap = Mathf.Min(cap, d * .5f); v.Throttle = v.Forward < cap ? .95f : 0; v.BrakeInput = v.Forward > cap + 3 ? .8f : 0; v.Handbrake = Mathf.Abs(ang) > 70 && v.Speed > 9;
             c.Stuck = v.Speed < 1.2f && d > 10 ? c.Stuck + dt : 0; if (c.Stuck > 1.6f) { c.Stuck = 0; c.Reverse = 1.4f; c.Pilot.Reset(); }
-            if (foot && d < 13 && v.Speed < 3 && !v.Wrecked) { c.Foot = true; v.Throttle = v.Steer = 0; v.BrakeInput = 1; c.Officer = Human.Create(this); c.Officer.WearRandom(v.Id, true); c.Officer.GlobalPosition = v.GlobalPosition - v.GlobalBasis.X * 1.6f; c.Officer.ResetPhysicsInterpolation(); }
+            if (foot && d < 13 && v.Speed < 3 && !v.Wrecked) { c.Foot = true; v.Throttle = v.Steer = 0; v.BrakeInput = 1; v.Aboard(false); c.Officer = Human.Create(this); c.Officer.WearRandom(v.Id, true); c.Officer.GlobalPosition = v.GlobalPosition - v.GlobalBasis.X * 1.6f; c.Officer.ResetPhysicsInterpolation(); }
         }
         void OnFoot(Unit c, float dt, bool chase)
         {
-            var o = c.Officer; bool back = !chase || g.Player.Speed > 7.5f || P2.Distance(U.P(o.GlobalPosition), g.Player.Pos) > 45; Vector3 goal = back ? c.V.GlobalPosition - c.V.GlobalBasis.X * 1.5f : g.Player.GlobalPosition, dir = goal - o.GlobalPosition; dir.Y = 0; float d = dir.Length(); if (back && d < 1.3f) { o.QueueFree(); c.Officer = null; c.Foot = false; c.Stuck = 0; return; }
+            var o = c.Officer; bool back = !chase || g.Player.Speed > 7.5f || P2.Distance(U.P(o.GlobalPosition), g.Player.Pos) > 45; Vector3 goal = back ? c.V.GlobalPosition - c.V.GlobalBasis.X * 1.5f : g.Player.GlobalPosition, dir = goal - o.GlobalPosition; dir.Y = 0; float d = dir.Length(); if (back && d < 1.3f) { c.V.Aboard(true); o.QueueFree(); c.Officer = null; c.Foot = false; c.Stuck = 0; return; }
             dir /= Mathf.Max(d, .01f); var e = o.GlobalPosition + Vector3.Up; if (d > 2 && U.Ray(this, e, e + dir * 1.5f, U.World | U.Vehicles, out _)) dir = dir.Rotated(Vector3.Up, -1.3f); float s = d > 1.6f ? (back ? 3.5f : 5.6f) : 0; var p = o.GlobalPosition + dir * s * dt; p.Y = U.GroundY(U.P(p)); o.GlobalPosition = p; if (s > 0) o.GlobalBasis = o.GlobalBasis.Orthonormalized().Slerp(new Basis(Vector3.Up, -Mathf.DegToRad(U.Yaw(U.P(dir)))), Mathf.Min(1, dt * 9)).Orthonormalized(); o.Speed = s; o.Pose = s > 0 ? Pose.Move : Pose.Talk;
         }
         public void StandDown() { for (int i = Cars.Count - 1; i >= 0; i--) Drop(i, true); }

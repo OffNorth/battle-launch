@@ -27,6 +27,11 @@ namespace MarlowBay
                 g.Save.Quality = int.Parse(p[5]); g.ApplySettings(); g.Quality.MaxCars = g.Quality.MaxPeople = 0; string extra = p.Length > 7 ? p[7] : ""; if (extra == "people") { g.Quality.MaxPeople = 30; g.Quality.MaxCars = 14; }
                 g.Clock.Hour = F(p[3]); for (int i = 0; i < 60; i++) { g.Weather.Force(System.Enum.Parse<Weather>(p[4])); g.Weather.Tick(.05f); } var me = U.P(to); g.World.LoadAround(me, 220); g.World.LoadAround(U.P(from), 170); g.Player.Teleport(U.V(me, U.GroundY(me) + .05f)); g.Player.Look.Visible = extra == "player"; g.Player.Hurt(-100);
                 if (extra != "" && Catalog.Vehicle(extra) is { } spec) { var v = g.Population.Spawn(extra, p.Length > 8 ? int.Parse(p[8]) : 1, me, p.Length > 9 ? F(p[9]) : 30); props.Add(v); g.Population.Adopt(v); g.Player.Look.Visible = false; }
+                // Parc : « cars:id,id… » ; écart ; cap. Des véhicules côte à côte, couleurs successives.
+                if (extra.StartsWith("cars:"))
+                {
+                    var ids = extra[5..].Split(','); float gap = p.Length > 8 ? F(p[8]) : 3, yaw = p.Length > 9 ? F(p[9]) : 30; var side = (to - from).Cross(Vector3.Up); side.Y = 0; side = side.Normalized(); g.Player.Look.Visible = false; for (int i = 0; i < ids.Length; i++) { var q = ids[i].Split('/'); var at = U.P(to + side * (i - (ids.Length - 1) * .5f) * gap); int hue = q.Length > 1 ? int.Parse(q[1]) : i + 1; var v = Catalog.Vehicle(q[0]).Class == VehicleClass.Boat ? g.Population.Boat(hue, at, q[0]) : g.Population.Spawn(q[0], hue, at, yaw); if (v.IsBoat) v.Basis = new Basis(Vector3.Up, -Mathf.DegToRad(yaw)); props.Add(v); g.Population.Adopt(v); if (q.Length > 2) v.Crew(int.Parse(q[2])); } g.Player.Teleport(from + (from - to).Normalized() * 8);
+                }
                 // Troupe : « cast » ; geste ; premier numéro ; rangée(s). Des habitants alignés face à la caméra.
                 if (extra == "cast")
                 {

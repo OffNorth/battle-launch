@@ -140,11 +140,11 @@ namespace MarlowBay
         }
 
         /// <summary>Ombre douce au pied d'un volume rectangulaire.</summary>
-        public void Contact(float x0, float z0, float x1, float z1, float y, float spread, float dark)
+        public void Contact(float x0, float z0, float x1, float z1, float y, float spread, float dark, bool full = false)
         {
             if (!Rich) return; float[] xs = { x0 - spread, x0, x1, x1 + spread }, zs = { z0 - spread, z0, z1, z1 + spread }; var s = Of(Kind.Shade); int o = s.V.Count; var u = new Ink(0xFFFFFF);
             for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) { Add(new Vector3(xs[i], y, zs[j]), Vector3.Up, u, Vector2.Zero, Kind.Shade, i is 1 or 2 && j is 1 or 2 ? dark : 0); }
-            for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) if (i != 1 || j != 1) { int a = o + i * 4 + j, b = a + 1, c = a + 5, d = a + 4; if ((i == 0) == (j == 0) || i == 1 || j == 1) Two(s.I, a, b, c, d); else Two(s.I, b, c, d, a); }
+            for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) if (full || i != 1 || j != 1) { int a = o + i * 4 + j, b = a + 1, c = a + 5, d = a + 4; if ((i == 0) == (j == 0) || i == 1 || j == 1) Two(s.I, a, b, c, d); else Two(s.I, b, c, d, a); }
         }
         /// <summary>Ombre douce ronde ou ovale, plus foncée au centre.</summary>
         public void Blob(Vector3 c, float rx, float rz, float dark)
@@ -217,7 +217,7 @@ namespace MarlowBay
             }
         }
 
-        Material Paint(Kind k) => k switch { Kind.Solid => Rich ? Skin ?? Art.Surface : Art.Palette, Kind.Wall => Art.Walls, Kind.Leaf => Art.Leaves, Kind.Shade => Art.Shade, Kind.Glass => Art.Glass, _ => Art.Facades[(int)k - 1] };
+        Material Paint(Kind k) => k switch { Kind.Solid => Rich ? Skin ?? Art.Surface : Art.Palette, Kind.Wall => Art.Walls, Kind.Leaf => Art.Leaves, Kind.Shade => Art.Shade, Kind.Glass => Glaze ?? Art.Glass, _ => Art.Facades[(int)k - 1] };
         const Mesh.ArrayFormat Extra = (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.RFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift);
         ArrayMesh Bake(int lod)
         {

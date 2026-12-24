@@ -1,0 +1,59 @@
+shader_type spatial;
+#include "res://game/shaders/color.gdshaderinc"
+#include "res://game/shaders/street.gdshaderinc"
+#include "res://game/shaders/car.gdshaderinc"
+// Toutes les pièces d'un véhicule, sans texture. La « couche » des sommets donne la famille de matière :
+// 0 mat, 1 peinture du véhicule, 2 laque de couleur fixe, 3 métal, 4 vitre opaque (vue lointaine), 5 phare, 6 feu arrière, 7 clignotant, 8 calandre,
+// 9 plaque, 10 tissu et cuir, 11-12 gyrophares, 13 enseigne lumineuse, 14 pneu, 15 girouette d'autobus.
+global uniform float wet;
+global uniform float night;
+// Valeurs propres à chaque véhicule : un matériau par véhicule (les valeurs « par instance » de Godot sont limitées à 64 objets sur certains téléphones).
+uniform vec3 paint = vec3(0.5, 0.04, 0.03); // lumière linéaire
+uniform vec4 lamps = vec4(0.0);             // freins, clignotant (-1 gauche, 1 droite, 2 les deux), phares, gyrophare
+uniform float tag = 0.0;                    // numéro du véhicule : plaque et saleté
+varying flat float v_kind;
+varying vec2 v_info;
+varying vec3 v_world;
+varying vec3 v_local;
+
+void vertex() {
+	float m = CUSTOM0.x, me = floor(m / 8192.0); m -= me * 8192.0; float ro = floor(m / 64.0); m -= ro * 64.0; v_kind = m - step(31.5, m) * 32.0; v_info = vec2(ro / 63.5, me / 15.0);
+	COLOR.rgb = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, COLOR.rgb));
+	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; v_local = VERTEX;
+}
+
+const int FONT[30] = int[30](31599, 11415, 29671, 29647, 23497, 31183, 31215, 29330, 31727, 31695, 11245, 27566, 31015, 27502, 31143, 31140, 23533, 4719, 23469, 18727, 24557, 31597, 31716, 27565, 31183, 29842, 23402, 23213, 23186, 29351);
+vec3 plate(vec2 p) {
+	vec3 back = mix(vec3(0.74, 0.76, 0.74), vec3(0.10, 0.27, 0.40), step(0.86, p.y)); vec2 edge = min(p, 1.0 - p); back *= mix(0.25, 1.0, step(0.022, edge.x) * step(0.045, edge.y));
+	vec2 q = vec2((p.x - 0.07) / 0.86 * 7.0, (0.76 - p.y) / 0.56 * 5.0); if (q.x < 0.0 || q.x >= 7.0 || q.y < 0.0 || q.y >= 5.0) return back;
+	int cell = int(q.x), col = int(fract(q.x) * 4.0), row = int(q.y); if (col > 2) return back; float h = h11(tag * 3.7 + float(cell) * 11.3); int g = cell < 3 ? 10 + int(h * 19.99) : int(h * 9.99);
+	return (FONT[g] >> (14 - row * 3 - col) & 1) == 1 ? vec3(0.02, 0.03, 0.05) : back;
+}
+
+void fragment() {
+	vec3 n = normalize(NORMAL), c = COLOR.rgb, glow = vec3(0.0); float nv = clamp(dot(n, VIEW), 0.0, 1.0), rough = v_info.x, metal = v_info.y, ao = COLOR.a, f0 = 0.04, k = v_kind;
+	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(n, 0.0)).xyz), wv = normalize(CAMERA_POSITION_WORLD - v_world), r = reflect(-wv, wn); float blink = step(0.45, fract(TIME * 1.35));
+	if (k == 1.0 || k == 2.0) { // laque : teinte profonde, vernis, poussière au bas de caisse
+		if (k == 1.0) c *= paint; c *= mix(0.55, 0.92, nv); f0 = 0.055;
+		float d = (1.0 - smoothstep(0.12, 0.85, v_local.y)) * (0.12 + 0.30 * h11(tag + 5.0)) * (1.0 - 0.7 * wet) * step(0.0, v_local.y); c = mix(c, vec3(0.17, 0.15, 0.125), d * 0.6); rough = mix(rough, 0.6, d);
+	} else if (k == 4.0) { c = vec3(0.012, 0.016, 0.018); rough = 0.06; f0 = 0.05; }
+	else if (k == 5.0) { glow = c * lamps.z * 6.0; c = mix(c, vec3(0.8), 0.5); rough = 0.08; }
+	else if (k == 6.0) { float rib = 0.72 + 0.28 * step(0.3, fract(v_local.x * 34.0)); glow = vec3(1.0, 0.045, 0.02) * (lamps.z * 0.55 + lamps.x * 3.4) * rib; c = vec3(0.24, 0.008, 0.008) * rib; rough = 0.1; f0 = 0.05; }
+	else if (k == 7.0) { float on = lamps.y == 2.0 ? 1.0 : step(0.5, lamps.y * sign(v_local.x)); glow = vec3(1.0, 0.36, 0.03) * on * blink * 4.0; c = vec3(0.55, 0.19, 0.02); rough = 0.1; f0 = 0.05; }
+	else if (k == 8.0) { float s = abs(fract(v_local.y * 31.0) - 0.5) * 2.0, v = smoothstep(0.86, 0.95, abs(fract(v_local.x * 5.5) - 0.5) * 2.0); c = mix(vec3(0.006), c, max(smoothstep(0.35, 0.65, s), v)); f0 = 0.04 * smoothstep(0.35, 0.65, s); rough = 0.35; }
+	else if (k == 9.0) { c = plate(UV); rough = 0.4; glow = c * lamps.z * 0.10; }
+	else if (k == 11.0) glow = c * lamps.w * step(0.5, fract(TIME * 3.1)) * 7.0;
+	else if (k == 12.0) glow = c * lamps.w * step(fract(TIME * 3.1), 0.5) * 7.0;
+	else if (k == 13.0) glow = c * mix(0.3, 2.2, night);
+	else if (k == 15.0) { // ligne et destination en diodes
+		vec2 q = vec2((0.96 - UV.x) / 0.92 * 13.0, (0.86 - UV.y) / 0.72 * 5.0); c = vec3(0.008); if (q.x >= 0.0 && q.x < 13.0 && q.y >= 0.0 && q.y < 5.0) { int cell = int(q.x), col = int(fract(q.x) * 4.0), row = int(q.y); if (col < 3 && cell != 2 && cell != 3) { float h = h11(tag * 1.9 + float(cell) * 7.7); int g = cell < 2 ? int(h * 9.99) : 10 + int(h * 19.99); if ((FONT[g] >> (14 - row * 3 - col) & 1) == 1) glow = vec3(1.0, 0.42, 0.05) * mix(1.6, 2.4, night); } }
+	}
+	else if (k == 14.0) { float a = abs(v_local.x); if (UV.y > 0.30 && UV.y < 0.70) { float g = max(smoothstep(0.80, 0.9, abs(fract(a * 22.0 + 0.5) - 0.5) * 2.0), step(0.80, fract(UV.x * 44.0 + a * 5.0)) * step(0.03, a)); c *= 1.0 - 0.75 * g; } rough = mix(rough, 0.35, wet * 0.6); }
+	if (k == 0.0 || k == 10.0) rough = mix(rough, rough * 0.6, wet * step(k, 0.5));
+	// Reflets : la part cachée par les immeubles est retirée au ciel et rendue par la ville.
+	float gloss = 1.0 - smoothstep(0.35, 0.7, rough); vec4 t = city(r, v_world, rough, night); t.w *= gloss; float fr = f0 + (1.0 - f0) * pow(1.0 - nv, 5.0) * (1.0 - rough);
+	vec3 seen = t.rgb * t.w * mix(vec3(fr), c, metal) * ao;
+	ALBEDO = to_srgb(min(c * mix(1.0, 1.0 - t.w * 0.9, metal), vec3(0.92))); METALLIC = metal; ROUGHNESS = clamp(rough, 0.05, 1.0); SPECULAR = sqrt(f0 / 0.16) * (1.0 - t.w * 0.95 * (1.0 - metal)); AO = ao; AO_LIGHT_AFFECT = 0.35;
+	vec3 shine, lamp = street_light(v_world, wn, wv, max(rough, 0.12), night, shine);
+	EMISSION = to_srgb(glow + seen + c * (1.0 - metal) * lamp * ao + shine * mix(vec3(1.0), c * 12.0, metal));
+}

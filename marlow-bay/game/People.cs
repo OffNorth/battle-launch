@@ -73,9 +73,33 @@ namespace MarlowBay
         /// <summary>Maillage de près (tous les détails) et de loin (allégé).</summary>
         public static (ArrayMesh Near, ArrayMesh Far) Mesh(Look l) { if (cache.TryGetValue(l, out var m)) return m; if (cache.Count > 90) cache.Clear(); return cache[l] = (Merge(l, 0, 2), Merge(l, 2, 4)); }
         /// <summary>Personne figée dans un geste (conducteurs, passagers) : un maillage simple, sans squelette. `at` : déplacement final.</summary>
-        public static ArrayMesh Statue(Look l, string clip, float t, int lod, Vector3 at) { Load(); return Merge(l, lod, lod + 1, (Move(clip), t, at)); }
+        public static ArrayMesh Statue(Look l, string clip, float t, int lod, Vector3 at, float hips = 0, Hold hold = null) { Load(); var c = Move(clip); return Merge(l, lod, lod + 1, (c, t % c.Length, at, hips, hold)); }
+        /// <summary>Mains sur un volant ou un guidon : poignets, dans le repère du corps (zéro : mains libres), buste penché (radians), jambes allongées (0 à 1).</summary>
+        public sealed class Hold { public Vector3 L, R; public float Lean, Stretch; }
+        /// <summary>Penche le buste et amène les mains sur leurs prises, en partant du geste en cours.</summary>
+        public static void Grasp(Quaternion[] q, Frame f, Vector3 hip, Hold h)
+        {
+            if (h.Lean != 0) { q[1] = (new Quaternion(Vector3.Right, -h.Lean * .6f) * q[1]).Normalized(); q[2] = (new Quaternion(Vector3.Right, -h.Lean * .4f) * q[2]).Normalized(); q[Neck] = (new Quaternion(Vector3.Right, h.Lean * .45f) * q[Neck]).Normalized(); q[Head] = (new Quaternion(Vector3.Right, h.Lean * .45f) * q[Head]).Normalized(); }
+            if (h.Stretch > 0) foreach (int leg in stackalloc[] { 13, 17 }) { q[leg] = (new Quaternion(Vector3.Right, h.Stretch * .30f) * q[leg]).Normalized(); q[leg + 1] = q[leg + 1].Slerp(Quaternion.Identity, h.Stretch).Normalized(); } if (h.L == Vector3.Zero) return;
+            Reach(q, f, hip, ArmL, h.L, new Vector3(-.55f, -1, .25f)); Reach(q, f, hip, ArmR, h.R, new Vector3(.55f, -1, .25f));
+        }
+        static Quaternion Arc(Vector3 a, Vector3 b) { a = a.Normalized(); b = b.Normalized(); return a.Dot(b) < -.9999f ? new Quaternion(Vector3.Up, Mathf.Pi) : new Quaternion(a, b); }
+        /// <summary>Deux os : épaule et coude tournés juste ce qu'il faut pour que le poignet arrive en `at`.</summary>
+        static void Reach(Quaternion[] q, Frame f, Vector3 hip, int arm, Vector3 at, Vector3 elbow)
+        {
+            var g = q[0]; var p = f.Joint[0] + hip; foreach (int i in stackalloc[] { 1, 2, arm - 1 }) { p += g * f.Local[i]; g = (g * q[i]).Normalized(); } p += g * f.Local[arm]; float a = f.Local[arm + 1].Length(), b = f.Local[arm + 2].Length(); var d = at - p; float r = Mathf.Clamp(d.Length(), .16f, (a + b) * .993f); d = d.Normalized();
+            float x = (a * a + r * r - b * b) / (2 * r), y = Mathf.Sqrt(Mathf.Max(0, a * a - x * x)); var pole = (elbow - d * elbow.Dot(d)).Normalized(); var up = d * x + pole * y; var low = d * r - up; var A = (g * q[arm]).Normalized(); A = (Arc(A * f.Local[arm + 1], up) * A).Normalized(); var B = (A * q[arm + 1]).Normalized(); B = (Arc(B * f.Local[arm + 2], low) * B).Normalized(); q[arm] = (g.Inverse() * A).Normalized(); q[arm + 1] = (A.Inverse() * B).Normalized();
+        }
+        /// <summary>Réunit plusieurs personnes figées en un seul maillage.</summary>
+        public static ArrayMesh Group(List<ArrayMesh> all)
+        {
+            var v = new List<Vector3>(); var n = new List<Vector3>(); var uv = new List<Vector2>(); var col = new List<Color>(); var c0 = new List<float>(); var c1 = new List<float>(); var ix = new List<int>();
+            foreach (var m in all) { var a = m.SurfaceGetArrays(0); int o = v.Count; v.AddRange((Vector3[])a[(int)Godot.Mesh.ArrayType.Vertex]); n.AddRange((Vector3[])a[(int)Godot.Mesh.ArrayType.Normal]); uv.AddRange((Vector2[])a[(int)Godot.Mesh.ArrayType.TexUV]); col.AddRange((Color[])a[(int)Godot.Mesh.ArrayType.Color]); c0.AddRange((float[])a[(int)Godot.Mesh.ArrayType.Custom0]); c1.AddRange((float[])a[(int)Godot.Mesh.ArrayType.Custom1]); foreach (int i in (int[])a[(int)Godot.Mesh.ArrayType.Index]) ix.Add(i + o); }
+            var arr = new Godot.Collections.Array(); arr.Resize((int)Godot.Mesh.ArrayType.Max); arr[(int)Godot.Mesh.ArrayType.Vertex] = v.ToArray(); arr[(int)Godot.Mesh.ArrayType.Normal] = n.ToArray(); arr[(int)Godot.Mesh.ArrayType.TexUV] = uv.ToArray(); arr[(int)Godot.Mesh.ArrayType.Color] = col.ToArray(); arr[(int)Godot.Mesh.ArrayType.Custom0] = c0.ToArray(); arr[(int)Godot.Mesh.ArrayType.Custom1] = c1.ToArray(); arr[(int)Godot.Mesh.ArrayType.Index] = ix.ToArray();
+            var g = new ArrayMesh(); g.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arr, null, null, Extra); g.SurfaceSetMaterial(0, mat); return g;
+        }
         const Mesh.ArrayFormat Extra = (Mesh.ArrayFormat)((long)Godot.Mesh.ArrayCustomFormat.RFloat << (int)Godot.Mesh.ArrayFormat.FormatCustom0Shift | (long)Godot.Mesh.ArrayCustomFormat.RgbFloat << (int)Godot.Mesh.ArrayFormat.FormatCustom1Shift);
-        static ArrayMesh Merge(Look l, int first, int last, (Clip Clip, float T, Vector3 At)? still = null)
+        static ArrayMesh Merge(Look l, int first, int last, (Clip Clip, float T, Vector3 At, float Hips, Hold Hold)? still = null)
         {
             string t = l.Woman ? "f_" : "m_"; var frame = l.Woman ? Woman : Man; var use = new List<Part>(); void Take(string n) { if (n == null) return; var p = parts[t + n]; p.Decode(data); use.Add(p); } Take(l.Body); Take("head_" + l.Head); Take(l.Hair); Part hair = l.Hair != null ? use[^1] : null; Take(l.Hat); Take(l.Eyes); Take(l.Back);
             float brim = l.Hat != null ? frame.Eye.Y + .042f : 99; var want = Natural(Lin(l.SkinTone)); var tone = tones[l.Skin]; Vector3 skin = new(Mathf.Clamp(want.X / tone.X, .3f, 1.9f), Mathf.Clamp(want.Y / tone.Y, .3f, 1.9f), Mathf.Clamp(want.Z / tone.Z, .3f, 1.9f)); var hairC = Lin(l.HairTint);
@@ -102,7 +126,7 @@ namespace MarlowBay
             }
             if (still is { } st)
             {
-                var q = new Quaternion[Bones]; st.Clip.Sample(st.T, q, out var hip); q[Lids] = q[Jaw] = Quaternion.Identity; var o = new Vector3[Bones]; for (int i = 0; i < Bones; i++) { int u = Up[i]; if (u < 0) o[i] = frame.Joint[i] + hip; else { o[i] = o[u] + q[u] * frame.Local[i]; q[i] = (q[u] * q[i]).Normalized(); } }
+                var q = new Quaternion[Bones]; st.Clip.Sample(st.T, q, out var hip); if (st.Hips > 0) hip = new Vector3(0, st.Hips - frame.Joint[0].Y, 0); if (st.Hold != null) Grasp(q, frame, hip, st.Hold); q[Lids] = q[Jaw] = Quaternion.Identity; var o = new Vector3[Bones]; for (int i = 0; i < Bones; i++) { int u = Up[i]; if (u < 0) o[i] = frame.Joint[i] + hip; else { o[i] = o[u] + q[u] * frame.Local[i]; q[i] = (q[u] * q[i]).Normalized(); } }
                 for (int i = 0; i < total; i++) { Vector3 a = Vector3.Zero, n = Vector3.Zero; for (int b = 0; b < 4; b++) { float w = we[i * 4 + b]; if (w <= 0) continue; int j = bo[i * 4 + b]; a += (o[j] + q[j] * (v[i] - frame.Joint[j])) * w; n += q[j] * nr[i] * w; } v[i] = a + st.At; nr[i] = n.Normalized(); }
             }
             var arr = new Godot.Collections.Array(); arr.Resize((int)Godot.Mesh.ArrayType.Max); arr[(int)Godot.Mesh.ArrayType.Vertex] = v; arr[(int)Godot.Mesh.ArrayType.Normal] = nr; arr[(int)Godot.Mesh.ArrayType.TexUV] = uv; arr[(int)Godot.Mesh.ArrayType.Color] = col; arr[(int)Godot.Mesh.ArrayType.Custom0] = c0; arr[(int)Godot.Mesh.ArrayType.Custom1] = c1; if (still == null) { arr[(int)Godot.Mesh.ArrayType.Bones] = bo; arr[(int)Godot.Mesh.ArrayType.Weights] = we; } arr[(int)Godot.Mesh.ArrayType.Index] = tris[0].ToArray();

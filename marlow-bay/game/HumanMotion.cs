@@ -19,6 +19,8 @@ namespace MarlowBay
         public string Force;
         /// <summary>Geste précis à l'arrêt : mouvement de la bibliothèque. Les gestes courts sont refaits après une pause.</summary>
         public string Act; float rest;
+        /// <summary>Au volant ou au guidon : où poser les mains.</summary>
+        public People.Hold Grip;
 
         static readonly string[] Walks = { "walk0", "walk2", "walk3", "walk4", "walk5", "walk8", "walk2", "walk3" }, WalksF = { "walk6", "walk7", "walk3", "walk8", "walk6", "walk5", "walk0", "walk7" }, Idles = { "idle5", "idle4", "idle6", "idle0", "arms", "idle5", "look", "idle6", "idle4", "idle3", "idle5", "idle2", "idle6" }, Talks = { "talk0", "talk1", "talk2", "talk3", "talk4", "talk0", "arms", "talk2" }, Drills = { "jacks", "squat", "bends", "knees", "twist", "jacks" }, Dances = { "dance1", "dance2", "dance3", "dance0" };
 
@@ -43,7 +45,7 @@ namespace MarlowBay
         }
         static Look Design(int id, bool f, int age, float fat, Job? job, string outfit, int skin, int hair, int top, int legs, int shoes, int hat, int style, Extra e)
         {
-            var r = new Rng(id * 31 + 11); int race = skin is 0x8D5A3B or 0x5E3B28 or 0x7A4A30 ? 0 : skin is 0xE0AC80 or 0xB57B52 && r.Chance(.5f) || skin == 0xC98F65 && outfit == null && r.Chance(.4f) ? 1 : 2, years = age > 60 ? 2 : age > 38 ? 1 : 0; string big = fat > 1.09f ? "_big" : "", body; int deco = 0, roll = r.Range(0, 12); bool pack = (e & Extra.Pack) != 0; if (race == 0 && hair != 0xC9C9C4) hair = r.Chance(.7f) ? 0x17171A : 0x2A1C14; else if (race == 1 && hair is 0xB98A4A or 0x9A4A24) hair = 0x2A1C14;
+            if (top == 0xF2C9A0) top = 0xB9A5CF; /* un haut couleur chair passerait pour de la peau */ var r = new Rng(id * 31 + 11); int race = skin is 0x8D5A3B or 0x5E3B28 or 0x7A4A30 ? 0 : skin is 0xE0AC80 or 0xB57B52 && r.Chance(.5f) || skin == 0xC98F65 && outfit == null && r.Chance(.4f) ? 1 : 2, years = age > 60 ? 2 : age > 38 ? 1 : 0; string big = fat > 1.09f ? "_big" : "", body; int deco = 0, roll = r.Range(0, 12); bool pack = (e & Extra.Pack) != 0; if (race == 0 && hair != 0xC9C9C4) hair = r.Chance(.7f) ? 0x17171A : 0x2A1C14; else if (race == 1 && hair is 0xB98A4A or 0x9A4A24) hair = 0x2A1C14;
             if ((e & Extra.Tie) != 0 || outfit is "suit" or "gala") body = "suit"; else if (outfit == "dock" || job is Job.Docker or Job.Worker or Job.Mechanic) body = "work"; else if ((e & Extra.Coat) != 0 || outfit is "courier" or "leather" or "ranger" || job == Job.Courier) body = "jacket"; else if (outfit == "track" || job == Job.Officer) body = "sweat";
             else if (f) body = (e & Extra.Skirt) != 0 ? "skirt" : (e & Extra.Shorts) != 0 ? "shorts" : job == Job.Trainer ? "sport" : style == 1 ? "sweat" : r.Chance(.3f) ? "shirt" : "tee"; else body = (e & Extra.Shorts) != 0 ? "shorts" : outfit == "linen" ? "stripe" : style == 1 ? r.Chance(.4f) ? "stripe" : "sweat" : r.Chance(.45f) ? "shirt" : "tee";
             if (job == null && outfit == null && body is "tee" or "sweat" or "shorts" or "shirt") deco = roll switch { 0 or 1 => 3, 2 or 3 => 4, 4 => 5, 5 or 6 => 7, _ => 0 };
@@ -86,7 +88,7 @@ namespace MarlowBay
             // Bras droit occupé : téléphone à l'oreille en marchant.
             holdW = Mathf.MoveToward(holdW, Holding == Item.Phone && Pose == Pose.Move ? 1 : 0, dt * 3); if (holdW > 0) { People.Move("phone").Sample(time * .7f, tmp, out _, 9, 13); for (int i = 9; i < 13; i++) tmp[i] = b[i].Slerp(tmp[i], holdW).Normalized(); } if (Pose == Pose.Wave) { tmp[9] = b[9]; tmp[10] = U.Eul(-28, 0, 118).GetRotationQuaternion(); tmp[11] = U.Eul(-18, 0, 34 + Mathf.Sin(time * 7) * 20).GetRotationQuaternion(); tmp[12] = b[12]; }
             bool arm = holdW > 0 || Pose == Pose.Wave; for (int i = 0; i < 21; i++) q[i] = arm && i is >= 9 and < 13 ? tmp[i] : b[i];
-            if (dist < 40) Alive(dt); for (int i = 0; i < 21; i++) sk.SetBonePoseRotation(i, q[i]); sk.SetBonePosePosition(0, sk.GetBoneRest(0).Origin + hip);
+            if (dist < 40) Alive(dt); if (Grip != null && Pose == Pose.Sit) People.Grasp(q, woman ? People.Woman : People.Man, hip, Grip); for (int i = 0; i < 21; i++) sk.SetBonePoseRotation(i, q[i]); sk.SetBonePosePosition(0, sk.GetBoneRest(0).Origin + hip);
         }
         /// <summary>Fait passer du temps sans rien dessiner (banc photo).</summary>
         public void Settle(float seconds) { for (float t = 0; rich && t < seconds; t += .05f) { time += .05f; Animate(.05f, 0); } }

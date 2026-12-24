@@ -30,8 +30,14 @@ namespace MarlowBay
         public void WearRandom(int look, bool police = false)
         {
             var g = new Rng(look % 36 + 1); int skin = g.Pick(Skins), hair = g.Pick(Hairs), style = g.Range(0, 3); int top = g.Pick(Tops), legs = g.Pick(Trousers), hat = g.Chance(.2f) ? g.Pick(Tops) : -1;
-            if (Art.Rich) { if (police) Dress(look, look % 3 == 0, 34, 1, Job.Officer, null, skin, hair, 0x24476B, 0x1C2833, 0x111111, 0x1C2833, 0, Extra.None, 1); else Dress(look % 36, look % 2 == 0, 20 + look % 36, 1, null, null, skin, hair, top, legs, 0x2A2522, hat, style, look % 5 == 0 ? Extra.Shorts : look % 7 == 0 ? Extra.Coat : Extra.None, .96f + look % 9 * .01f); }
+            if (Art.Rich) { if (police) Put(Stranger(look, true), look, 34, 1); else { Put(Stranger(look), look % 36, 20 + look % 36, .96f + look % 9 * .01f); Scale = Vector3.One * (.96f + look % 9 * .01f); } }
             else if (police) Wear(skin, hair, 0x24476B, 0x1C2833, 0x111111, 0x1C2833, 0); else Wear(skin, hair, top, legs, 0x2A2522, hat, style);
+        }
+        /// <summary>Allure d'un inconnu (passant, conducteur, passager) sans lui créer de corps.</summary>
+        public static Look Stranger(int look, bool police = false)
+        {
+            var g = new Rng(look % 36 + 1); int skin = g.Pick(Skins), hair = g.Pick(Hairs), style = g.Range(0, 3), top = g.Pick(Tops), legs = g.Pick(Trousers), hat = g.Chance(.2f) ? g.Pick(Tops) : -1; if (police) return Design(look, look % 3 == 0, 34, 1, Job.Officer, null, skin, hair, 0x24476B, 0x1C2833, 0x111111, 0x1C2833, 0, Extra.None);
+            return Design(look % 36, look % 2 == 0, 20 + look % 36, 1, null, null, skin, hair, top, legs, 0x2A2522, hat, style, look % 5 == 0 ? Extra.Shorts : look % 7 == 0 ? Extra.Coat : Extra.None);
         }
         /// <summary>Habille selon l'âge, le métier en cours et les goûts ; la garde-robe change quand la personne achète des vêtements.</summary>
         public void Wear(Citizen c)
@@ -88,7 +94,7 @@ namespace MarlowBay
         public void Hurt(float d) => Health = Mathf.Max(0, Health - d);
         public void Tick(TouchState input, float camYaw, float dt)
         {
-            if (Car != null) { GlobalTransform = Car.Seat.GlobalTransform.Orthonormalized(); Look.Speed = 0; Look.Pose = Pose.Sit; flat = Vector3.Zero; return; }
+            if (Car != null) { GlobalTransform = Car.Seat.GlobalTransform.Orthonormalized(); Look.Speed = 0; Look.Pose = Pose.Sit; Look.Grip = Car.Hands; flat = Vector3.Zero; return; }
             bool run = input.Run && Stamina > .02f && input.Move.Length() > .3f; Stamina = Mathf.Clamp(Stamina + dt * (run ? -.07f : .16f), 0, 1); var dir = new Basis(Vector3.Up, -Mathf.DegToRad(camYaw)) * new Vector3(input.Move.X, 0, -input.Move.Y); float want = Mathf.Min(1, dir.Length()) * (Swimming ? (run ? 3 : 1.9f) : run ? 6.4f : 2.6f);
             float y = GlobalPosition.Y; Swimming = City.GroundHeight(Pos) < City.SeaLevel - 1.15f && y < City.SeaLevel - .9f; bool floor = IsOnFloor(); flat = flat.MoveToward(dir.Normalized() * want, dt * (floor || Swimming ? 22 : 6));
             if (Swimming) { fall = Mathf.Lerp(fall, (City.SeaLevel - 1.12f - y) * 4, dt * 6); airPeak = y; if (input.TakeJump()) fall = 2; }
