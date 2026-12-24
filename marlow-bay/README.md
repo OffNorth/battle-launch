@@ -8,9 +8,9 @@ sons et modèles sont propres à ce projet. Tous les modèles 3D, textures et so
 | Élément | État |
 | --- | --- |
 | Logique (ville, trajets, 300 PNJ, police, économie, missions, sauvegarde) | **testée** : `dotnet run --project Tools/CoreTests` |
-| Code Unity (rendu, conduite, interface, build) | **types vérifiés** contre UnityEngine 2021.3 et UnityEditor 2021.1 ; uGUI et URP seulement contre des signatures écrites à la main |
+| Code Unity (rendu, conduite, interface, build) | **compile sans erreur** contre les bibliothèques d'Unity 6000.0.23f1 et uGUI 2.0 ; signatures URP 17.0.3 vérifiées dans les sources |
 | Ouverture dans Unity 6, rendu, conduite, prise en main | **jamais essayés** |
-| APK | **jamais compilé**, donc jamais installé ni joué |
+| APK | **pas encore produit** : l'éditeur démarre en ligne de commande mais refuse de compiler sans licence Unity activée |
 | 30 / 60 images par seconde | objectifs, **non mesurés** |
 
 Attendez-vous à des réglages au premier lancement (conduite, caméra, lumière, taille des boutons).
