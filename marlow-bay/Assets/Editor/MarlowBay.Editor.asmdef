@@ -1,0 +1,1 @@
+{ "name": "MarlowBay.Editor", "references": ["MarlowBay.Core", "MarlowBay.Game", "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.Universal.Runtime"], "includePlatforms": ["Editor"] }

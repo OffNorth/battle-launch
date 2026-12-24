@@ -1,0 +1,12 @@
+Library/
+Temp/
+Obj/
+obj/
+bin/
+Logs/
+UserSettings/
+Build/
+*.csproj.user
+*.apk
+*.keystore
+*.jks

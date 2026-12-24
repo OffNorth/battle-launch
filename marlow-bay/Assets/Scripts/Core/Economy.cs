@@ -1,0 +1,130 @@
+using System;
+using System.Collections.Generic;
+
+namespace MarlowBay.Core
+{
+    public enum VehicleClass { Compact, Sports, Super, Motorcycle, Suv, Truck, Boat, Police }
+
+    public sealed class VehicleSpec
+    {
+        public string Id, Name; public VehicleClass Class; public int Price;
+        public float Mass, TopSpeed, Accel, Brake, Grip, Steer, Length, Width, Height, WheelRadius;
+    }
+    public sealed class PropertySpec { public string Id, Name; public int Price, DailyIncome; public LotKind Kind; public District District; }
+    public sealed class OutfitSpec { public string Id, Name; public int Price; public int Top, Legs, Shoes, Hat; }
+
+    public static class Catalog
+    {
+        static VehicleSpec V(string id, string n, VehicleClass c, int price, float mass, float top, float acc, float brake, float grip, float steer, float l, float w, float h, float r) =>
+            new VehicleSpec { Id = id, Name = n, Class = c, Price = price, Mass = mass, TopSpeed = top, Accel = acc, Brake = brake, Grip = grip, Steer = steer, Length = l, Width = w, Height = h, WheelRadius = r };
+
+        // Vitesses en m/s, accélérations en m/s².
+        public static readonly VehicleSpec[] Vehicles =
+        {
+            V("minnow",   "Dorsey Minnow",     VehicleClass.Compact,    4500,  1050, 40, 5.0f, 9,  1.00f, 34, 3.9f, 1.70f, 1.45f, 0.31f),
+            V("kestrel",  "Dorsey Kestrel",    VehicleClass.Sports,     28000, 1350, 58, 8.5f, 12, 1.25f, 33, 4.4f, 1.85f, 1.28f, 0.33f),
+            V("vesper",   "Orlan Vesper",      VehicleClass.Super,      120000,1280, 78, 13f,  15, 1.50f, 31, 4.5f, 1.98f, 1.12f, 0.34f),
+            V("wasp",     "Tanaro Wasp 600",   VehicleClass.Motorcycle, 9000,  230,  62, 11f,  11, 1.15f, 30, 2.1f, 0.75f, 1.15f, 0.32f),
+            V("ridgeback","Holt Ridgeback",    VehicleClass.Suv,        34000, 2100, 48, 6.0f, 10, 1.05f, 34, 4.8f, 2.00f, 1.85f, 0.40f),
+            V("mule",     "Holt Longhaul",     VehicleClass.Truck,      42000, 6200, 33, 3.2f, 7,  0.95f, 36, 7.6f, 2.40f, 3.10f, 0.50f),
+            V("skimmer",  "Pell Skimmer",      VehicleClass.Boat,       26000, 1400, 26, 6.0f, 3,  0.60f, 40, 6.2f, 2.20f, 1.40f, 0f),
+            V("warden",   "Holt Warden",       VehicleClass.Police,     0,     1600, 60, 9.0f, 13, 1.30f, 34, 4.8f, 1.90f, 1.45f, 0.34f),
+        };
+        public static readonly PropertySpec[] Properties =
+        {
+            new PropertySpec { Id = "flat",      Name = "Orchard Rows Bungalow",  Price = 12000,  DailyIncome = 0,    Kind = LotKind.House,      District = District.Residential },
+            new PropertySpec { Id = "diner",     Name = "Lantern Strip Kitchen",  Price = 38000,  DailyIncome = 1900, Kind = LotKind.Restaurant, District = District.Nightlife },
+            new PropertySpec { Id = "warehouse", Name = "Gull Harbor Warehouse",  Price = 65000,  DailyIncome = 3400, Kind = LotKind.Warehouse,  District = District.Port },
+            new PropertySpec { Id = "club",      Name = "Lantern Strip Club",     Price = 140000, DailyIncome = 8200, Kind = LotKind.Nightclub,  District = District.Nightlife },
+            new PropertySpec { Id = "villa",     Name = "Heron Point Villa",      Price = 320000, DailyIncome = 0,    Kind = LotKind.Villa,      District = District.Villas },
+        };
+        public static readonly OutfitSpec[] Outfits =
+        {
+            new OutfitSpec { Id = "courier", Name = "Courier Jacket", Price = 0,    Top = 0xE0A030, Legs = 0x2B3A4A, Shoes = 0x222222, Hat = -1 },
+            new OutfitSpec { Id = "linen",   Name = "Linen Set",      Price = 180,  Top = 0xEDE6D6, Legs = 0xB9A98C, Shoes = 0x7A5230, Hat = 0xE8D9B0 },
+            new OutfitSpec { Id = "dock",    Name = "Dock Overalls",  Price = 240,  Top = 0x2F6F73, Legs = 0x2F6F73, Shoes = 0x3A2A1C, Hat = 0xD9552B },
+            new OutfitSpec { Id = "track",   Name = "Track Suit",     Price = 420,  Top = 0x1E4D8C, Legs = 0x16355F, Shoes = 0xF2F2F2, Hat = -1 },
+            new OutfitSpec { Id = "suit",    Name = "Ledger Suit",    Price = 1600, Top = 0x26282E, Legs = 0x26282E, Shoes = 0x111111, Hat = -1 },
+        };
+        public static readonly int[] Paints = { 0xD8D8D4, 0x1C1F24, 0xC8372D, 0x1F6FA8, 0x2E8B57, 0xE0A030, 0x6A7B87, 0xF07F3C };
+        public const int RepairPrice = 250, PaintPrice = 400, EnginePrice = 3500, MealPrice = 15, MaxEngine = 3;
+
+        public static VehicleSpec Vehicle(string id) { foreach (var v in Vehicles) if (v.Id == id) return v; return null; }
+        public static PropertySpec Property(string id) { foreach (var v in Properties) if (v.Id == id) return v; return null; }
+        public static OutfitSpec Outfit(string id) { foreach (var v in Outfits) if (v.Id == id) return v; return Outfits[0]; }
+    }
+
+    [Serializable] public sealed class OwnedVehicle { public string Id; public int Paint; public int Engine; }
+
+    /// <summary>Progression. Champs publics et listes seulement : format compatible avec JsonUtility.</summary>
+    [Serializable]
+    public sealed class SaveData
+    {
+        public const int CurrentVersion = 1;
+        public int Version = CurrentVersion;
+        public int Money = 500;
+        public float Health = 100;
+        public float X = 356, Z = 306.7f;
+        public int Day = 1; public float Hour = 9;
+        public string Outfit = "courier";
+        public List<string> Outfits = new List<string> { "courier" };
+        public List<OwnedVehicle> Vehicles = new List<OwnedVehicle>();
+        public List<string> Properties = new List<string>();
+        public List<string> MissionsDone = new List<string>();
+        public List<int> Markers = new List<int>();
+        public List<int> KnownIds = new List<int>();
+        public List<float> KnownOpinions = new List<float>();
+        public float LookSensitivity = 1f, SteerSensitivity = 1f, Volume = 0.8f;
+        public int Quality = -1;
+        public bool Fps60;
+
+        /// <summary>Répare un fichier incomplet ou modifié à la main. Faux si la version est inconnue.</summary>
+        public bool Sanitize()
+        {
+            if (Version < 1 || Version > CurrentVersion) return false;
+            Money = Math.Max(0, Money); Health = F(Health, 1, 100, 100); Hour = F(Hour, 0, 23.99f, 9); Day = Math.Max(1, Day);
+            X = F(X, City.LandMinX, City.LandMaxX, 356); Z = F(Z, City.LandMinZ, City.LandMaxZ, 306.7f);
+            LookSensitivity = F(LookSensitivity, 0.2f, 3, 1); SteerSensitivity = F(SteerSensitivity, 0.3f, 2, 1); Volume = F(Volume, 0, 1, 0.8f);
+            Quality = Math.Max(-1, Math.Min(3, Quality));
+            Outfits ??= new List<string>(); if (!Outfits.Contains("courier")) Outfits.Add("courier"); if (!Outfits.Contains(Outfit)) Outfit = "courier";
+            Vehicles ??= new List<OwnedVehicle>(); Vehicles.RemoveAll(v => v == null || Catalog.Vehicle(v.Id) == null);
+            foreach (var v in Vehicles) v.Engine = City.Clamp(v.Engine, 0, Catalog.MaxEngine);
+            Properties ??= new List<string>(); Properties.RemoveAll(p => Catalog.Property(p) == null);
+            MissionsDone ??= new List<string>(); Markers ??= new List<int>(); KnownIds ??= new List<int>(); KnownOpinions ??= new List<float>();
+            return true;
+        }
+        static float F(float v, float a, float b, float d) => float.IsNaN(v) || float.IsInfinity(v) ? d : Math.Max(a, Math.Min(b, v));
+    }
+
+    /// <summary>Toutes les dépenses passent ici : un achat réussit entièrement ou pas du tout.</summary>
+    public sealed class Economy
+    {
+        public readonly SaveData S;
+        public event Action<int, string> MoneyChanged;
+        public Economy(SaveData s) { S = s; }
+        public void Earn(int amount, string why) { if (amount <= 0) return; S.Money += amount; MoneyChanged?.Invoke(amount, why); }
+        public bool Spend(int amount, string why) { if (amount < 0 || S.Money < amount) return false; S.Money -= amount; if (amount > 0) MoneyChanged?.Invoke(-amount, why); return true; }
+        public int Fine(int amount, string why) { int a = Math.Min(S.Money, amount); Spend(a, why); return a; }
+        public bool BuyVehicle(string id, int paint)
+        {
+            var v = Catalog.Vehicle(id); if (v == null || v.Price <= 0 || !Spend(v.Price, v.Name)) return false;
+            S.Vehicles.Add(new OwnedVehicle { Id = id, Paint = paint }); return true;
+        }
+        public bool BuyProperty(string id)
+        {
+            var p = Catalog.Property(id); if (p == null || S.Properties.Contains(id) || !Spend(p.Price, p.Name)) return false;
+            S.Properties.Add(id); return true;
+        }
+        public bool BuyOutfit(string id)
+        {
+            if (!S.Outfits.Contains(id)) { var o = Catalog.Outfit(id); if (o.Id != id || !Spend(o.Price, o.Name)) return false; S.Outfits.Add(id); }
+            S.Outfit = id; return true;
+        }
+        public bool UpgradeEngine(OwnedVehicle v) { if (v.Engine >= Catalog.MaxEngine || !Spend(Catalog.EnginePrice * (v.Engine + 1), "Engine tuning")) return false; v.Engine++; return true; }
+        public int CollectIncome(int days)
+        {
+            int t = 0; foreach (var id in S.Properties) t += Catalog.Property(id).DailyIncome;
+            t *= days; Earn(t, "Business income"); return t;
+        }
+    }
+}
