@@ -1,6 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <!-- Vérifie syntaxe et types sans l'éditeur. UnityRef = dossier des UnityEngine.*Module.dll ; EditorRef = UnityEditor.dll -->
-  <PropertyGroup><TargetFramework>netstandard2.1</TargetFramework><LangVersion>9.0</LangVersion><DefineConstants>UNITY_EDITOR;UNITY_ANDROID</DefineConstants><NoWarn>CS0618;CS1701;CS1702;CS0649</NoWarn><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup>
-  <ItemGroup><Compile Include="Stubs.cs" /><Compile Include="../../Assets/**/*.cs" /></ItemGroup>
-  <ItemGroup><Reference Include="$(UnityRef)/UnityEngine*.dll" /><Reference Include="$(EditorRef)/UnityEditor.dll" /></ItemGroup>
-</Project>

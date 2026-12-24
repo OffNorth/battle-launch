@@ -1,0 +1,69 @@
+using System;
+using Godot;
+using MarlowBay.Core;
+
+namespace MarlowBay
+{
+    /// <summary>Soleil, ciel, brouillard, pluie, éclairs.</summary>
+    public sealed partial class Env : Node3D
+    {
+        public DirectionalLight3D Sun; public Godot.Environment E; ProceduralSkyMaterial sky; CpuParticles3D rain; AudioStreamPlayer rainSound, sea; float flash, flashWait = 9; readonly Random rnd = new();
+        public static Env Create(Node parent)
+        {
+            var e = new Env { Name = "Environment", PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off }; parent.AddChild(e); e.Sun = new DirectionalLight3D { ShadowEnabled = true, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits, ShadowBias = .1f, ShadowNormalBias = 2.2f }; e.AddChild(e.Sun);
+            e.sky = new ProceduralSkyMaterial { SunAngleMax = 6, SunCurve = .12f }; e.E = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Sky, Sky = new Sky { SkyMaterial = e.sky, RadianceSize = Sky.RadianceSizeEnum.Size64 }, AmbientLightSource = Godot.Environment.AmbientSource.Color, TonemapMode = Godot.Environment.ToneMapper.Aces, TonemapWhite = 6, TonemapExposure = .66f, FogEnabled = true, FogMode = Godot.Environment.FogModeEnum.Exponential, FogSkyAffect = 0, ReflectedLightSource = Godot.Environment.ReflectionSource.Sky }; e.AddChild(new WorldEnvironment { Environment = e.E });
+            e.rain = new CpuParticles3D { Emitting = false, Amount = 500, Lifetime = .7, LocalCoords = false, EmissionShape = CpuParticles3D.EmissionShapeEnum.Box, EmissionBoxExtents = new Vector3(14, 1, 14), Direction = Vector3.Down, Spread = 2, InitialVelocityMin = 22, InitialVelocityMax = 26, Gravity = Vector3.Zero, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Mesh = new BoxMesh { Size = new Vector3(.012f, .7f, .012f), Material = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, AlbedoColor = new Color(.8f, .88f, .95f, .35f) } } }; e.AddChild(e.rain);
+            e.rainSound = Sfx.Loop(e, Sfx.Noise(.35f)); e.sea = Sfx.Loop(e, Sfx.Noise(.04f)); return e;
+        }
+        public void Refresh(GameClock c, WeatherSystem w, Vector3 cam, float dt)
+        {
+            float a = (c.Hour - 6) / 24 * 360, up = Mathf.Sin(Mathf.DegToRad(a)), day = Mathf.Clamp(up * 4 + .25f, 0, 1), dusk = Mathf.Clamp(1 - Mathf.Abs(up) * 4, 0, 1); bool moon = up < -.05f; float gloom = w.Current switch { Weather.Clear => 0, Weather.Cloudy => .35f, Weather.Fog => .45f, _ => .65f };
+            Sun.Basis = Basis.FromEuler(new Vector3(-Mathf.DegToRad(moon ? 50 : Mathf.Max(6, Mathf.RadToDeg(Mathf.Asin(Mathf.Clamp(up, 0, 1))) * .8f)), Mathf.DegToRad(-60 - a * .5f), 0));
+            Sun.LightColor = moon ? new Color(.55f, .68f, .95f) : new Color(1, .95f, .86f).Lerp(new Color(1, .6f, .34f), dusk); if (w.Current == Weather.Storm && (flashWait -= dt) <= 0) { flash = 1; flashWait = 5 + (float)rnd.NextDouble() * 9; } flash = Mathf.MoveToward(flash, 0, dt * 4);
+            Sun.LightEnergy = (moon ? .75f : 1.25f * day) * (1 - gloom * .75f) + flash * 2;
+            var top = new Color(.07f, .12f, .26f).Lerp(new Color(.16f, .4f, .74f), day).Lerp(new Color(.36f, .4f, .45f) * (day + .1f), gloom); var hor = new Color(.2f, .28f, .44f).Lerp(new Color(.62f, .76f, .86f), day).Lerp(new Color(.98f, .6f, .38f), dusk * .7f).Lerp(new Color(.5f, .54f, .58f) * (day + .12f), gloom); top.A = hor.A = 1;
+            sky.SkyTopColor = top; sky.SkyHorizonColor = hor; sky.GroundHorizonColor = hor; sky.GroundBottomColor = hor * .5f; E.AmbientLightColor = new Color(.5f, .6f, .85f).Lerp(new Color(.86f, .9f, .95f), day).Lerp(new Color(.95f, .78f, .72f), dusk * .8f); E.AmbientLightEnergy = Mathf.Lerp(.75f, .8f, day) + dusk * .1f + flash * .5f; E.FogLightColor = hor; E.FogDensity = w.Current == Weather.Fog ? .013f : Mathf.Lerp(.0011f, .004f, w.Rain);
+            Art.SetNight(Mathf.Clamp(1.15f - day * 1.2f, 0, 1)); Art.SetWet(w.Wetness); rain.Position = cam + Vector3.Up * 9; rain.Emitting = w.Rain > .05f; Sfx.Volume(rainSound, w.Rain * .5f); Sfx.Volume(sea, Mathf.Clamp((cam.X - 1080) / 90, 0, 1) * .35f);
+        }
+    }
+
+    /// <summary>Quatre niveaux de graphismes et résolution dynamique.</summary>
+    public sealed class Quality
+    {
+        public static readonly string[] Names = { "Low", "Medium", "High", "Ultra" }; public int Level { get; private set; } public int MaxPeople, MaxCars; float scale = 1, top = 1, smooth = 1 / 30f, next;
+        public static int Suggest() { double ram = (double)OS.GetMemoryInfo()["physical"] / 1e9; int c = OS.GetProcessorCount(); return ram > 7 && c >= 8 ? 2 : ram > 3.6 ? 1 : 0; }
+        public void Apply(int level, bool fps60, World3D w, Env e, Camera3D cam, Viewport vp)
+        {
+            Level = Mathf.Clamp(level, 0, 3); Engine.MaxFps = fps60 ? 60 : 30; w.Radius = new[] { 150f, 210f, 280f, 380f }[Level]; MaxPeople = new[] { 10, 16, 24, 34 }[Level]; MaxCars = new[] { 6, 10, 14, 20 }[Level]; cam.Far = new[] { 700f, 1000f, 1500f, 2200f }[Level]; top = new[] { .7f, .85f, 1f, 1f }[Level]; scale = top; vp.Scaling3DScale = scale;
+            vp.Msaa3D = Level >= 2 ? Viewport.Msaa.Msaa2X : Viewport.Msaa.Disabled; e.Sun.ShadowEnabled = Level > 0; e.Sun.DirectionalShadowMaxDistance = new[] { 30f, 50f, 90f, 150f }[Level]; RenderingServer.DirectionalShadowAtlasSetSize(new[] { 512, 1024, 2048, 4096 }[Level], true); RenderingServer.DirectionalSoftShadowFilterSetQuality(Level >= 2 ? RenderingServer.ShadowQuality.SoftLow : RenderingServer.ShadowQuality.Hard); e.E.GlowEnabled = Level >= 2; e.E.GlowIntensity = .5f; e.E.GlowHdrThreshold = 1.1f;
+        }
+        /// <summary>Baisse la résolution interne quand une image dépasse son budget, la remonte lentement sinon.</summary>
+        public void Tick(float dt, Viewport vp)
+        {
+            smooth = Mathf.Lerp(smooth, dt, .08f); if ((next -= dt) > 0) return; next = .5f; float budget = 1f / Mathf.Max(30, Engine.MaxFps), s = scale; if (smooth > budget * 1.12f) s -= .06f; else if (smooth < budget * 1.03f) s += .02f; s = Mathf.Clamp(s, .5f, top); if (Mathf.Abs(s - scale) > .001f) { scale = s; vp.Scaling3DScale = s; }
+        }
+        public float Fps => 1 / Mathf.Max(.001f, smooth); public float Scale => scale;
+    }
+
+    /// <summary>Sons synthétisés : aucun fichier audio.</summary>
+    public static class Sfx
+    {
+        const int Rate = 22050; static AudioStreamWav hit, coin, engine, siren;
+        static AudioStreamWav Wav(float[] d, bool loop) { var b = new byte[d.Length * 2]; for (int i = 0; i < d.Length; i++) { short s = (short)(Mathf.Clamp(d[i], -1, 1) * 32000); b[i * 2] = (byte)s; b[i * 2 + 1] = (byte)(s >> 8); } return new AudioStreamWav { Format = AudioStreamWav.FormatEnum.Format16Bits, MixRate = Rate, Data = b, LoopMode = loop ? AudioStreamWav.LoopModeEnum.Forward : AudioStreamWav.LoopModeEnum.Disabled, LoopEnd = d.Length }; }
+        static AudioStreamWav Make(float sec, bool loop, Func<float, float> f) { var d = new float[(int)(sec * Rate)]; for (int i = 0; i < d.Length; i++) d[i] = f(i / (float)Rate); return Wav(d, loop); }
+        public static AudioStreamWav Noise(float cut)
+        {
+            var r = new Rng(3); float y = 0; int c = Rate * 3, fade = Rate / 4; var d = new float[c]; for (int i = 0; i < c; i++) { y += (r.Range(-1f, 1f) - y) * cut; d[i] = y * Mathf.Min(1.5f / Mathf.Sqrt(cut), 5) * .4f; }
+            for (int i = 0; i < fade; i++) { float t = i / (float)fade; d[c - fade + i] = d[c - fade + i] * (1 - t) + d[i] * t; } return Wav(d[fade..], true); // boucle sans clic
+        }
+        public static AudioStreamWav EngineLoop => engine ??= Make(.5f, true, t => { float p = t * 60 * Mathf.Tau; return .35f * Mathf.Sin(p) + .25f * Mathf.Sin(p * 2 + .4f) + .15f * Mathf.Sin(p * 3) + .1f * Mathf.Sin(p * .5f) + .06f * Mathf.Sign(Mathf.Sin(p * 1.5f)); });
+        public static AudioStreamWav Siren => siren ??= Make(1.2f, true, t => { bool hi = t < .6f; float s = hi ? t : t - .6f; return .3f * Mathf.Sin(Mathf.Tau * (hi ? 700 : 520) * s) * Mathf.Clamp(s * 80, 0, 1) * Mathf.Clamp((.6f - s) * 80, 0, 1); });
+        static AudioStreamWav Hit => hit ??= Make(.35f, false, t => (Mathf.PosMod(Mathf.Sin(Mathf.Floor(t * 9000) * 12.9898f) * 437.5f, 2) - 1) * Mathf.Exp(-t * 16) * .8f + Mathf.Sin(t * 420) * Mathf.Exp(-t * 11) * .6f);
+        static AudioStreamWav Coin => coin ??= Make(.3f, false, t => Mathf.Sin(Mathf.Tau * (t < .08f ? 784 : 1175) * t) * Mathf.Exp(-t * 9) * .4f);
+        public static AudioStreamPlayer Loop(Node p, AudioStream s) { var a = new AudioStreamPlayer { Stream = s, VolumeDb = -80 }; p.AddChild(a); a.Play(); return a; }
+        public static void Volume(AudioStreamPlayer a, float v) => a.VolumeDb = v < .001f ? -80 : Mathf.LinearToDb(v);
+        static void Once(AudioStream s, float v) { var g = Game.I; if (g == null || v <= .02f) return; var a = new AudioStreamPlayer { Stream = s, VolumeDb = Mathf.LinearToDb(Mathf.Min(1, v)) }; g.AddChild(a); a.Finished += a.QueueFree; a.Play(); }
+        public static void Crash(Vector3 at, float v) { if (Game.I != null) Once(Hit, v * Mathf.Clamp(1 - at.DistanceTo(Game.I.Player.GlobalPosition) / 80, 0, 1)); }
+        public static void Chime() => Once(Coin, .7f);
+    }
+}
