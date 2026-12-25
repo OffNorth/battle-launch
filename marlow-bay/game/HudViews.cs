@@ -144,7 +144,7 @@ namespace MarlowBay
         {
             var t = G.Runner.Target; tone = Ui.Teal; if (t == null && G.Runner.Active == null && G.Save.MissionsDone.Count == 0 && G.NextMain() is { } first) { t = first.Start; tone = Hud.Amber; } var cam = GetViewport().GetCamera3D(); on = t != null && cam != null && P2.Distance(t.Value, G.Player.Pos) > 14; if (!on) return "";
             float d = P2.Distance(t.Value, G.Player.Pos); far = d < 1000 ? $"{(int)d} m" : $"{d / 1000:0.0} km"; var w = U.V(t.Value, U.GroundY(t.Value) + 2.6f); var local = cam.GlobalTransform.AffineInverse() * w; bool back = local.Z > -.5f; var mid = Size / 2; Vector2 p = back ? mid + new Vector2(local.X, 0).Normalized() * Size.X : cam.UnprojectPosition(w) - GlobalPosition;
-            var lo = new Vector2(400, 200); var hi = Size - new Vector2(460, 330); spot = p.Clamp(lo, hi); edge = spot != p; return $"{(int)spot.X}|{(int)spot.Y}|{far}|{edge}";
+            var lo = new Vector2(400, 200); var hi = Size - new Vector2(570, 330); spot = p.Clamp(lo, hi); edge = spot != p; return $"{(int)spot.X}|{(int)spot.Y}|{far}|{edge}";
         }
         protected override void Paint()
         {
