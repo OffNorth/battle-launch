@@ -1,0 +1,12 @@
+# Serveur Internet de Marlow Bay chez Render (offre gratuite). Rien n'est créé tant que quelqu'un ne le demande pas sur render.com.
+# Le jeu sur le même Wi-Fi n'en a pas besoin. Détails : marlow-bay/server/README.md
+services:
+  - type: web
+    name: marlow-bay-relay
+    runtime: docker
+    plan: free
+    region: frankfurt
+    rootDir: marlow-bay
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health

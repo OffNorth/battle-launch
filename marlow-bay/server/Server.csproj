@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup><TargetFramework>net8.0</TargetFramework><RootNamespace>MarlowBay.Server</RootNamespace><AssemblyName>MarlowServer</AssemblyName><InvariantGlobalization>true</InvariantGlobalization><ServerGarbageCollection>false</ServerGarbageCollection><ImplicitUsings>disable</ImplicitUsings></PropertyGroup>
+  <!-- Le même relais que dans le téléphone hôte. -->
+  <ItemGroup><Compile Include="../core/Relay.cs" /></ItemGroup>
+</Project>

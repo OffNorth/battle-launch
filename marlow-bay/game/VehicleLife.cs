@@ -55,8 +55,8 @@ namespace MarlowBay
         public static bool Dark => Game.I != null && (Art.Night > .45f || Game.I.Weather.Rain > .25f || Game.I.Weather.Current == Weather.Fog);
         void Lights()
         {
-            if (coat == null) return; bool manned = (PlayerDriven || Rail != null || crew >= 0 && aboard) && !IsBoat, on = manned && Dark; float brake = 0, turn = 0;
-            if (Rail != null) { brake = slowing ? 1 : 0; turn = -Rail.Signal(32); } else if (PlayerDriven) { brake = BrakeInput > .05f || Handbrake ? 1 : 0; turn = Mathf.Abs(Steer) > .55f && Speed is > 1 and < 14 ? Mathf.Sign(Steer) : 0; } else if (Lost != null) turn = 2;
+            if (coat == null) return; bool manned = (PlayerDriven || Remote != null || Rail != null || crew >= 0 && aboard) && !IsBoat, on = manned && Dark; float brake = 0, turn = 0;
+            if (Rail != null) { brake = slowing ? 1 : 0; turn = -Rail.Signal(32); } else if (PlayerDriven) { brake = BrakeInput > .05f || Handbrake ? 1 : 0; turn = Mathf.Abs(Steer) > .55f && Speed is > 1 and < 14 ? Mathf.Sign(Steer) : 0; } else if (Remote != null) { brake = slowing ? 1 : 0; turn = Mathf.Abs(steerNow) > 14 && Speed is > 1 and < 14 ? Mathf.Sign(steerNow) : 0; } else if (Lost != null) turn = 2;
             if (Health <= 0) { brake = turn = 0; on = false; } Signal(brake, turn, on ? 1 : 0, siren != null && siren.Playing ? 1 : 0);
             if (on && glow == null) { glow = new MeshInstance3D { Mesh = Beam(Spec), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = 240 }; visual.AddChild(glow); } if (glow != null) glow.Visible = on;
         }

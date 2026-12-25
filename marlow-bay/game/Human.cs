@@ -53,7 +53,10 @@ namespace MarlowBay
             }
             float h = (woman ? .94f : 1) * b.Range(.94f, 1.06f) * (c.Age > 70 ? .96f : 1), f = b.Range(.9f, 1.18f); if (Art.Rich) Dress(c.Id, woman, c.Age, f, c.Now == Activity.Work ? c.Job : c.Now == Activity.Exercise ? Job.Trainer : null, null, skin, hair, top, legs, shoes, hat, style, e, h); else { Wear(skin, hair, top, legs, shoes, hat, style, e); Scale = new Vector3(h * f, h, h * f); }
         }
-        public void WearOutfit(OutfitSpec o) { if (Art.Rich) Dress(4, false, 30, 1, null, o.Id, 0xC98F65, 0x2A1C14, o.Top, o.Legs, o.Shoes, o.Hat, 1, Extra.None, 1); else Wear(0xC98F65, 0x2A1C14, o.Top, o.Legs, o.Shoes, o.Hat, 1); }
+        /// <summary>Allures au choix du joueur ; la première est celle d'origine.</summary>
+        static readonly (bool F, int Age, float Fat, int Skin, int Hair, int Style, Extra E, float H)[] Personas = { (false, 30, 1, 0xC98F65, 0x2A1C14, 1, Extra.None, 1), (true, 29, 1, 0x8D5A3B, 0x17171A, 2, Extra.None, .96f), (false, 34, 1.06f, 0x5E3B28, 0x17171A, 0, Extra.Beard, 1.02f), (true, 26, 1, 0xE0AC80, 0x17171A, 1, Extra.None, .93f), (false, 45, 1.12f, 0xF0C8A4, 0x9A4A24, 0, Extra.Beard | Extra.Glasses, 1), (true, 41, 1.04f, 0xF0C8A4, 0xB98A4A, 2, Extra.Bun, .97f), (false, 27, .95f, 0xE0AC80, 0x17171A, 1, Extra.Glasses, .98f), (true, 66, 1, 0xB57B52, 0xC9C9C4, 1, Extra.Glasses, .94f) };
+        public static int PersonaCount => Personas.Length;
+        public void WearOutfit(OutfitSpec o, int persona = 0) { int n = Mathf.Abs(persona) % Personas.Length; var p = Personas[n]; if (Art.Rich) Dress(n == 0 ? 4 : 40 + n, p.F, p.Age, p.Fat, null, o.Id, p.Skin, p.Hair, o.Top, o.Legs, o.Shoes, o.Hat, p.Style, p.E, p.H); else { Wear(p.Skin, p.Hair, o.Top, o.Legs, o.Shoes, o.Hat, p.Style, p.E); Scale = Vector3.One * p.H; } }
 
         void Rot(int i, float x, float y = 0, float z = 0) { q[i] = q[i].Slerp(U.Eul(x, y, z).GetRotationQuaternion(), U.Exp(14, delta)).Normalized(); sk.SetBonePoseRotation(i, q[i]); }
         public override void _Process(double d)
@@ -85,18 +88,18 @@ namespace MarlowBay
     public sealed partial class Player : CharacterBody3D
     {
         public Human Look; public Vehicle Car; CollisionShape3D shape; float fall, airPeak; Vector3 flat; public float Health = 100, Stamina = 1; public bool Swimming { get; private set; } public bool Scripted { get; private set; }
-        public P2 Pos => U.P(GlobalPosition); public float Speed => Car != null ? Car.Speed : flat.Length(); public float Heading => U.Yaw(Car != null ? Car.GlobalBasis : GlobalBasis);
+        public P2 Pos => U.P(GlobalPosition); public float Speed => Aboard != null ? Aboard.Speed : flat.Length(); public float Heading => U.Yaw(Aboard != null ? Aboard.GlobalBasis : GlobalBasis);
         public static Player Create(Node parent)
         {
             var p = new Player { Name = "Player", CollisionLayer = U.PlayerBit, CollisionMask = U.World | U.Vehicles, FloorSnapLength = .4f, FloorMaxAngle = Mathf.DegToRad(50) }; p.shape = new CollisionShape3D { Shape = new CapsuleShape3D { Radius = .3f, Height = 1.78f }, Position = new Vector3(0, .9f, 0) }; p.AddChild(p.shape); parent.AddChild(p); p.Look = Human.Create(p); return p;
         }
-        public void Teleport(Vector3 at) { GlobalPosition = at; flat = Velocity = Vector3.Zero; fall = 0; airPeak = at.Y; Fold(); shape.Disabled = Car != null; ResetPhysicsInterpolation(); }
+        public void Teleport(Vector3 at) { GlobalPosition = at; flat = Velocity = Vector3.Zero; fall = 0; airPeak = at.Y; Fold(); shape.Disabled = Aboard != null; ResetPhysicsInterpolation(); }
         /// <summary>Le joueur est mené par une scène (monter, descendre) : plus de commandes ni de collisions.</summary>
-        public void Script(bool on) { Scripted = on; shape.Disabled = on || Car != null; flat = Velocity = Vector3.Zero; fall = 0; airPeak = GlobalPosition.Y; }
+        public void Script(bool on) { Scripted = on; shape.Disabled = on || Aboard != null; flat = Velocity = Vector3.Zero; fall = 0; airPeak = GlobalPosition.Y; }
         public void Hurt(float d) => Health = Mathf.Max(0, Health - d);
         public void Tick(TouchState input, float camYaw, float dt)
         {
-            if (Car != null) { GlobalTransform = Car.Seat.GlobalTransform.Orthonormalized(); Look.Speed = 0; Look.Pose = Pose.Sit; Look.Grip = Car.Hands; flat = Vector3.Zero; return; }
+            if (Car != null) { GlobalTransform = Car.Seat.GlobalTransform.Orthonormalized(); Look.Speed = 0; Look.Pose = Pose.Sit; Look.Grip = Car.Hands; flat = Vector3.Zero; return; } if (Riding()) { input.TakeJump(); return; }
             if (Scripted) { input.TakeJump(); return; } bool run = input.Run && Stamina > .02f && input.Move.Length() > .3f; Stamina = Mathf.Clamp(Stamina + dt * (run ? -.07f : .16f), 0, 1); var dir = new Basis(Vector3.Up, -Mathf.DegToRad(camYaw)) * new Vector3(input.Move.X, 0, -input.Move.Y); float want = Mathf.Min(1, dir.Length()) * (Swimming ? (run ? 3 : 1.9f) : Game.I.Guns.Ready ? (run ? 3.4f : 2.1f) : run ? 6.4f : 2.6f);
             if (Falling && (IsOnFloor() && drop > .3f || Swimming)) { Fold(); airPeak = GlobalPosition.Y; }
             float y = GlobalPosition.Y; float water = Map.WaterLevel(Pos); Swimming = U.GroundY(GlobalPosition) < water - 1.15f && y < water - .9f; bool floor = IsOnFloor(); flat = flat.MoveToward(dir.Normalized() * want, dt * (floor || Swimming ? 22 : Falling ? 0 : 6)); bool air = Drift(dir.LimitLength(1), dt);
@@ -104,7 +107,7 @@ namespace MarlowBay
             else if (air) input.TakeJump(); else if (floor) { float high = airPeak - y; if (high > 4.5f) { Hurt((high - 4.5f) * 14); Sfx.Crash(GlobalPosition, .5f); } airPeak = y; fall = 0; if (input.TakeJump()) fall = 5.4f; else Climb(dt); }
             else { fall -= 14 * dt; airPeak = Mathf.Max(airPeak, y); }
             Velocity = flat + Vector3.Up * fall; MoveAndSlide(); if (aim) { GlobalBasis = GlobalBasis.Orthonormalized().Slerp(new Basis(Vector3.Up, -Mathf.DegToRad(camYaw)), U.Exp(18, dt)).Orthonormalized(); float off = Mathf.DegToRad(U.Delta(camYaw, U.Yaw(U.P(flat)))); Look.Backward = Mathf.Abs(off) > 1.75f; if (Look.Backward) off -= Mathf.Pi * Mathf.Sign(off); Look.Stride = -off; } else if (flat.LengthSquared() > .1f) GlobalBasis = GlobalBasis.Orthonormalized().Slerp(new Basis(Vector3.Up, -Mathf.DegToRad(U.Yaw(U.P(flat)))), U.Exp(11, dt)).Orthonormalized();
-            Look.Speed = Falling ? 0 : flat.Length(); Look.Pose = Swimming ? Pose.Swim : Pose.Move; Health = Mathf.Min(100, Health + dt * .4f); float under = U.GroundY(GlobalPosition); if (GlobalPosition.Y < under - 3) Teleport(new Vector3(GlobalPosition.X, under + .5f, GlobalPosition.Z)); /* passé sous le sol : on le remonte */
+            Look.Speed = Falling ? 0 : flat.Length(); Look.Pose = Swimming ? Pose.Swim : Pose.Move; if (Health > 0) Health = Mathf.Min(100, Health + dt * .4f); float under = U.GroundY(GlobalPosition); if (GlobalPosition.Y < under - 3) Teleport(new Vector3(GlobalPosition.X, under + .5f, GlobalPosition.Z)); /* passé sous le sol : on le remonte */
         }
         /// <summary>Monte les trottoirs : le sol est connu par calcul, on se cale dessus.</summary>
         void Climb(float dt) { if (flat.LengthSquared() < .01f) return; var ahead = GlobalPosition + flat.Normalized() * .45f; float g = U.GroundY(ahead), dy = g - GlobalPosition.Y; if (dy > .02f && dy < .35f) GlobalPosition += Vector3.Up * dy; }

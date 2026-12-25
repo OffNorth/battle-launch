@@ -28,7 +28,7 @@ namespace MarlowBay
         /// <summary>Avance jusqu'à une heure : le temps ne recule jamais.</summary>
         void To(float h) { g.Clock.Advance((h - g.Clock.Hour + 24) % 24); g.Society.Tick(g.Clock.Total, g.Society.People.Count); for (int i = 0; i < 120; i++) { g.Clock.Advance(.002f); g.Society.Tick(g.Clock.Total, 1000); } }
         void NoTraffic() { g.Quality.MaxCars = 0; foreach (var v in g.Population.Traffic) { if (v.Driver != null) v.Driver.Embodied = false; v.QueueFree(); } g.Population.Traffic.Clear(); }
-        IEnumerator<double> Chain(string parts) { foreach (char c in parts) { var p = c == '1' ? Part1() : c == '2' ? Part2() : c == '3' ? Part3() : c == '4' ? Part4() : c == '5' ? Part5() : c == '6' ? Part6() : c == '7' ? Part7() : c == '8' ? Part8() : c == '9' ? Part9() : Part10(); while (p.MoveNext()) yield return p.Current; } }
+        IEnumerator<double> Chain(string parts) { foreach (char c in parts) { var p = c == '1' ? Part1() : c == '2' ? Part2() : c == '3' ? Part3() : c == '4' ? Part4() : c == '5' ? Part5() : c == '6' ? Part6() : c == '7' ? Part7() : c == '8' ? Part8() : c == '9' ? Part9() : c == '0' ? Part10() : c is 'h' or 'g' ? Duo(c == 'h') : Part11(); while (p.MoveNext()) yield return p.Current; } }
 
         // ---- Repères sur la carte : rien n'est écrit en dur, tout se déduit du réseau ----
         /// <summary>Tronçon le plus droit d'une catégorie de rue, sans pont ni carrefour, sur `len` mètres.</summary>

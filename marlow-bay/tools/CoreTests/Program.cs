@@ -17,8 +17,10 @@ static class Program
     /// <summary>Durée d'un trajet conduit normalement, sans arrêt.</summary>
     static float Seconds(RouteFollower f) { float t = 0; while (!f.Done) { float v = Math.Max(2, f.Cap); f.Advance(v * .1f); t += .1f; } return t; }
 
-    static int Main()
+    static int Main(string[] args)
     {
+        if (args.Length > 1 && args[0] == "load") return Load.Run(args[1], args.Length > 2 ? int.Parse(args[2]) : 8).Result;
+        if (Array.IndexOf(args, "net") >= 0) { NetTests.All(Test); Console.WriteLine($"\n{passed} réussis, {failed} en échec"); return failed == 0 ? 0 : 1; }
         var city = new City();
         Test("ville déterministe", () => { var o = new City(); Is(o.Lots.Count == city.Lots.Count && o.Lots.Zip(city.Lots).All(t => t.First.Kind == t.Second.Kind && t.First.H == t.Second.H), "différente"); });
         Test("tous les types de lieux existent", () => { foreach (LotKind k in Enum.GetValues(typeof(LotKind))) Is(city.Lots.Any(l => l.Kind == k) || city.Terminal.Kind == k, "manque " + k); });
@@ -222,6 +224,7 @@ static class Program
         Test("marqueurs accessibles", () => { foreach (var p in city.TideMarkers) Is(!Inside(city, p) && (City.OnLand(p) || Map.Look(p).Y > Map.WaterLevel(p) - 9), "inaccessible " + p); });
         Test("itinéraire depuis n'importe où : montagne, mer, lac, en l'air", () => { double worst = 0; int n = 0; var goal = city.Lots[40].Curb; for (float x = Map.MinX + 60; x < Map.MaxX; x += 210) for (float z = Map.MinZ + 60; z < Map.MaxZ; z += 210) foreach (float y in new[] { float.NaN, 0f, 60f }) { var w = System.Diagnostics.Stopwatch.StartNew(); var r = Routes.Drive(new P2(x, z), goal, null, y); worst = Math.Max(worst, w.Elapsed.TotalMilliseconds); n++; Is(r != null && r.Points.Count > 1 && P2.Distance(r.Target, goal) < 40, $"raté depuis {x},{z},{y}"); } Console.WriteLine($"      {n} trajets, le plus long à calculer : {worst:0.0} ms"); });
 
+        NetTests.All(Test);
         Console.WriteLine($"\n{passed} réussis, {failed} en échec"); return failed == 0 ? 0 : 1;
     }
 }

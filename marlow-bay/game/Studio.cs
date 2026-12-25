@@ -71,7 +71,7 @@ namespace MarlowBay
                     int first = p.Length > 9 ? int.Parse(p[9]) : 0, count = p.Length > 10 ? int.Parse(p[10]) : 8, per = p.Length > 11 ? int.Parse(p[11]) : 8; float gap = p.Length > 12 ? F(p[12]) : .95f, turn = p.Length > 13 ? F(p[13]) : 0; var back = from - to; back.Y = 0; back = back.Normalized(); var side = Vector3.Up.Cross(back); var moves = p[8].StartsWith("clip:") ? p[8][5..].Split(',') : null;
                     g.Player.Teleport(from + back * 6); for (int i = 0; i < count; i++)
                     {
-                        var h = Human.Create(this); props.Add(h); if (first < 0) h.WearOutfit(Catalog.Outfits[i % Catalog.Outfits.Length]); else h.Wear(g.Society.People[first + i]); if (moves != null) h.Force = moves[i % moves.Length]; else { h.Pose = System.Enum.Parse<Pose>(p[8].Split('@')[0]); if (p[8].Contains('@')) h.Speed = F(p[8].Split('@')[1]); if (turn == 0) h.Watch = from; }
+                        var h = Human.Create(this); props.Add(h); if (first < 0) h.WearOutfit(Catalog.Outfits[i % Catalog.Outfits.Length], first < -1 ? i : 0); else h.Wear(g.Society.People[first + i]); if (moves != null) h.Force = moves[i % moves.Length]; else { h.Pose = System.Enum.Parse<Pose>(p[8].Split('@')[0]); if (p[8].Contains('@')) h.Speed = F(p[8].Split('@')[1]); if (turn == 0) h.Watch = from; }
                         var at = to + side * ((i % per) - (per - 1) * .5f) * gap - back * (i / per) * 1.6f; at.Y = U.GroundY(U.P(at)); h.GlobalPosition = at; h.GlobalBasis = new Basis(Vector3.Up, Mathf.Atan2(-back.X, -back.Z) + Mathf.DegToRad(turn)); h.ResetPhysicsInterpolation(); h.Settle(1.3f + i * .37f);
                     }
                 }

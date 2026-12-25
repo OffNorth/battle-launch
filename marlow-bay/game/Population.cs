@@ -10,7 +10,7 @@ namespace MarlowBay
         Game g; readonly Stack<Body> pool = new(); public readonly List<Body> Bodies = new(); public readonly List<Vehicle> Traffic = new(), Loose = new(); readonly Dictionary<int, List<Vehicle>> parked = new(); float scan, spawn; readonly List<(float d, Citizen c)> queue = new(); readonly Rng rng = new(77); readonly List<Vehicle> near = new();
         public static Population Create(Game g) { var p = new Population { g = g, Name = "Population" }; g.AddChild(p); g.World.BlockLoaded += p.Park; g.World.BlockUnloaded += p.Unpark; return p; }
         static bool Ok(Vehicle v) => v != null && IsInstanceValid(v) && !v.IsQueuedForDeletion();
-        public IEnumerable<Vehicle> All { get { foreach (var v in Traffic) if (Ok(v)) yield return v; foreach (var l in parked.Values) foreach (var v in l) if (Ok(v)) yield return v; foreach (var v in Loose) if (Ok(v)) yield return v; foreach (var v in sky) if (Ok(v)) yield return v; foreach (var c in g.Police.Cars) if (Ok(c.V)) yield return c.V; } }
+        public IEnumerable<Vehicle> All { get { foreach (var v in Traffic) if (Ok(v)) yield return v; foreach (var l in parked.Values) foreach (var v in l) if (Ok(v)) yield return v; foreach (var v in Loose) if (Ok(v)) yield return v; foreach (var v in sky) if (Ok(v)) yield return v; foreach (var c in g.Police.Cars) if (Ok(c.V)) yield return c.V; if (g.Online != null) foreach (var f in g.Online.Friends) if (Ok(f.Car)) yield return f.Car; } }
 
         void Park(Block b)
         {
@@ -51,7 +51,7 @@ namespace MarlowBay
         public void Tick(float dt)
         {
             for (int i = Actors.Count - 1; i >= 0; i--) { var a = Actors[i]; a.Tick(dt); if (a.Finished) { if (a.Who != null) a.Who.Embodied = false; Actors.RemoveAt(i); a.QueueFree(); } }
-            var me = g.Player.Pos; near.Clear(); foreach (var v in All) if (P2.Distance(v.Pos, me) < 220 && !(v.IsAir && v.Alt > 3)) near.Add(v); Sky(dt); bool high = g.Player.Car is { IsAir: true } craft && craft.Alt > 70;
+            var me = g.Player.Pos; near.Clear(); foreach (var v in All) if (P2.Distance(v.Pos, me) < 220 && !(v.IsAir && v.Alt > 3)) near.Add(v); Sky(dt); bool high = g.Player.Aboard is { IsAir: true } craft && craft.Alt > 70;
             if ((scan -= dt) <= 0)
             {
                 scan = .4f; for (int i = Bodies.Count - 1; i >= 0; i--) { var b = Bodies[i]; if (P2.Distance(b.Pos, me) < 112 && (b.Busy || Seen(b.Who))) continue; b.Unbind(); Bodies.RemoveAt(i); pool.Push(b); }
@@ -148,7 +148,7 @@ namespace MarlowBay
         public Body Closest(P2 p, float max) { Body best = null; foreach (var b in Bodies) { float d = P2.Distance(b.Pos, p); if (d < max && !b.Busy) { max = d; best = b; } } return best; }
         public Vehicle ClosestVehicle(Vector3 at, float max)
         {
-            Vehicle best = null; var p = U.P(at); foreach (var v in near) { if (!Ok(v) || v.Wrecked || Mathf.Abs(v.GlobalPosition.Y - at.Y) > 2.5f) continue; var d = p - v.Pos; var f = v.Dir; float a = Mathf.Max(0, Mathf.Abs(d.X * f.X + d.Z * f.Z) - v.Spec.Length * .5f), s = Mathf.Max(0, Mathf.Abs(d.X * f.Z - d.Z * f.X) - v.Spec.Width * .5f), q = Mathf.Sqrt(a * a + s * s); if (q < max) { max = q; best = v; } } return best;
+            Vehicle best = null; var p = U.P(at); foreach (var v in near) { if (!Ok(v) || v.Wrecked || !v.Usable || Mathf.Abs(v.GlobalPosition.Y - at.Y) > 2.5f) continue; var d = p - v.Pos; var f = v.Dir; float a = Mathf.Max(0, Mathf.Abs(d.X * f.X + d.Z * f.Z) - v.Spec.Length * .5f), s = Mathf.Max(0, Mathf.Abs(d.X * f.Z - d.Z * f.X) - v.Spec.Width * .5f), q = Mathf.Sqrt(a * a + s * s); if (q < max) { max = q; best = v; } } return best;
         }
         public void Panic(Vector3 at, float r, float t) { foreach (var b in Bodies) if (b.GlobalPosition.DistanceTo(at) < r) b.Scare(at, t); foreach (var a in Actors) if (a.GlobalPosition.DistanceTo(at) < r) a.Scare(at, t); }
     }

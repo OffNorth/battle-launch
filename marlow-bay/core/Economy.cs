@@ -108,6 +108,8 @@ namespace MarlowBay.Core
         public int Quality = -1;
         public bool Fps60;
         public List<OwnedWeapon> Weapons = new List<OwnedWeapon>(); public string Weapon = "";
+        /// <summary>Jeu en ligne : surnom (rang), allure, adresse du serveur choisi.</summary>
+        public int Nick = -1, Persona; public string Server = "";
 
         /// <summary>Répare un fichier incomplet ou modifié à la main. Faux si la version est inconnue.</summary>
         public bool Sanitize()
@@ -117,7 +119,7 @@ namespace MarlowBay.Core
             X = F(X, Map.MinX, Map.MaxX, City.Start.X); Z = F(Z, Map.MinZ, Map.MaxZ, City.Start.Z);
             LookSensitivity = F(LookSensitivity, 0.2f, 3, 1); SteerSensitivity = F(SteerSensitivity, 0.3f, 2, 1); Volume = F(Volume, 0, 1, 0.8f);
             if (Version < CurrentVersion) { Version = CurrentVersion; X = City.Start.X; Z = City.Start.Z; KnownIds = null; KnownOpinions = null; Markers = null; } // la ville a été redessinée : on garde argent, véhicules et missions
-            Quality = Math.Max(-1, Math.Min(3, Quality));
+            Quality = Math.Max(-1, Math.Min(3, Quality)); Persona = Math.Max(0, Math.Min(7, Persona)); Server ??= ""; if (Server.Length > 120) Server = "";
             Outfits ??= new List<string>(); if (!Outfits.Contains("courier")) Outfits.Add("courier"); if (!Outfits.Contains(Outfit)) Outfit = "courier";
             Vehicles ??= new List<OwnedVehicle>(); Vehicles.RemoveAll(v => v == null || Catalog.Vehicle(v.Id) == null);
             foreach (var v in Vehicles) v.Engine = City.Clamp(v.Engine, 0, Catalog.MaxEngine);

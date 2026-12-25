@@ -5,7 +5,7 @@
 Jeu mobile 3D en monde ouvert pour **Android** et **iOS** : une ville en bord de mer où l'on se promène, conduit, vole,
 travaille et s'attire des ennuis. Tout est original : ville, personnages, véhicules, marques, histoire et sons.
 
-Version 0.5.0 · Godot 4.5 .NET (C#) · hors ligne, sans compte, sans publicité, sans aucune permission.
+Version 0.6.0 · Godot 4.5 .NET (C#) · seul hors ligne ou jusqu'à 8 joueurs, sans compte, sans publicité.
 
 ![Jet sur la piste de Fort Petrel](docs/jet.jpg)
 
@@ -21,6 +21,7 @@ Version 0.5.0 · Godot 4.5 .NET (C#) · hors ligne, sans compte, sans publicité
 - **3 200 habitants autonomes** : chacun a un métier, des besoins, des souvenirs et des relations, et décide seul de ses journées.
 - **Voitures, motos, camions, bus, bateau, avions et hélicoptères**, avec dégâts, circulation, aérodrome et parachute.
 - **Vol de voiture animé** : le conducteur est sorti du véhicule, les passagers s'enfuient.
+- **À plusieurs, jusqu'à 8** : on rejoint une partie avec un code, sur le même Wi-Fi ou par Internet avec un petit serveur.
 - **Fort Petrel**, base militaire gardée : jet, hélicoptères armés, véhicules et caisse d'armes.
 - **Quatre armes à feu**, vendues en armurerie. La police enquête, poursuit et riposte.
 - **Missions, petits boulots, magasins, logements, jour, nuit et météo.**
@@ -47,6 +48,17 @@ Sideloadly ou AltStore (gratuit, à refaire tous les 7 jours). Les étapes sont 
 | En hélicoptère | UP et DOWN pour l'altitude, rond de gauche pour avancer et tourner. |
 | En avion | GAS, puis rond vers l'arrière pour décoller. Vers l'avant pour piquer, sur les côtés pour virer. |
 
+## Jouer à plusieurs
+
+MENU, puis **Play online**.
+
+- **Même Wi-Fi ou partage de connexion** : un joueur choisit *Host on Wi-Fi* et lit son code, les autres le tapent dans *Join with a code*. Aucun serveur.
+- **Par Internet** : il faut mettre en ligne le petit [serveur](marlow-bay/server/README.md), puis donner son adresse au jeu.
+
+On se voit à pied, au volant et en vol. On peut monter avec un ami, prendre sa voiture, le rejoindre d'une touche, lui parler avec des phrases
+toutes faites, et se tirer dessus si l'hôte l'autorise. Les passants, la circulation, la police et les missions restent propres à chaque téléphone.
+Le jeu n'utilise le réseau que dans ce menu.
+
 ## Fabriquer le jeu
 
 Il faut Godot 4.5 .NET avec ses modèles d'export, et le SDK .NET 8 (9 ou plus pour Android).
@@ -55,6 +67,7 @@ Il faut Godot 4.5 .NET avec ses modèles d'export, et le SDK .NET 8 (9 ou plus p
 cd marlow-bay
 (cd tools/CoreTests && dotnet run)   # vérifie les règles du jeu
 tools/autotest.sh /tmp/essai         # le jeu se joue tout seul et contrôle le résultat
+tools/online.sh /tmp/essai wifi       # deux jeux complets jouent ensemble
 tools/apk.sh                         # APK Android signé, avec sa propre clé
 tools/ipa.sh                         # IPA iOS non signé, sur un Mac avec Xcode
 ```
@@ -66,10 +79,12 @@ Sans Mac, l'IPA est fabriqué par GitHub Actions ([`ios.yml`](.github/workflows/
 - [`marlow-bay/core`](marlow-bay/core) : règles du jeu (ville, habitants, police, économie, missions), sans moteur.
 - [`marlow-bay/game`](marlow-bay/game) : partie Godot (monde, véhicules, personnages, interface, tests).
 - [`marlow-bay/tools`](marlow-bay/tools) : essais et fabrication.
+- [`marlow-bay/server`](marlow-bay/server) : serveur facultatif pour jouer par Internet.
 - [`marlow-bay/README.md`](marlow-bay/README.md) : guide complet, IA des habitants, sources et licences des ressources.
 
 ## Limites connues
 
+- Le jeu à plusieurs a été essayé entre deux jeux sur une même machine, pas encore entre deux vrais téléphones.
 - La version iOS n'a pas encore été essayée sur un vrai iPhone.
 - Les tests automatiques ne jouent en entier que la première des 22 missions.
 - Certaines ombres sont en escalier, et quelques visages tirent sur l'orange.

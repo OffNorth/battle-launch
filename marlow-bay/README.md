@@ -7,7 +7,7 @@ Moteur : Godot 4.5 .NET (C#). Cible : Android 7 ou plus, processeur 64 bits (arm
 
 1. Copier `MarlowBay.apk` sur le téléphone (ou l'ouvrir depuis le téléchargement).
 2. Toucher le fichier. Android demande d'autoriser l'installation depuis cette source : accepter.
-3. Lancer « Marlow Bay ». Le jeu est hors ligne et ne demande aucune permission.
+3. Lancer « Marlow Bay ». Il n'y a rien à autoriser. L'accès au réseau ne sert qu'au menu « Play online ».
 
 L'APK n'est pas dans Git (`*.apk` est ignoré).
 
@@ -20,6 +20,29 @@ Apple n'accepte que des applications signées, et cet IPA ne l'est pas. Il faut 
 
 - avec un ordinateur et Sideloadly ou AltStore : gratuit, à refaire tous les 7 jours ;
 - ou avec Xcode sur un Mac et un compte développeur Apple payant : valable un an, et nécessaire pour l'App Store ou TestFlight.
+
+## Jouer à plusieurs (8 au plus)
+
+**Sur le même Wi-Fi, ou sur le partage de connexion d'un des téléphones :**
+
+1. Le premier joueur ouvre **MENU → Play online → Host on Wi-Fi → Create the game**. Un code de 4 ou 6 signes s'affiche.
+2. Les autres ouvrent **MENU → Play online → Join with a code** et le tapent. Sur iPhone, accepter l'accès au réseau local.
+3. Le jeu de l'hôte doit rester ouvert à l'écran. S'il s'interrompt un moment, les autres tentent de revenir tout seuls.
+
+Certains Wi-Fi publics (hôtel, école) empêchent les appareils de se parler : passer alors par un partage de connexion.
+
+**Par Internet :** voir [`server/README.md`](server/README.md).
+
+Bouton **SAY** : phrases toutes faites. **RIDE** : monter avec un ami. Dans le menu : *Go to…* pour le rejoindre, *Name* pour tirer un autre surnom,
+*Look* pour changer d'allure. L'hôte choisit si les joueurs peuvent se blesser.
+
+| Partagé entre les joueurs | Propre à chaque téléphone |
+|---|---|
+| Joueurs, tenues, véhicules conduits ou laissés, avions, tirs, explosions | Passants, circulation, police, missions |
+| Heure, météo, feux de circulation (ceux de l'hôte) | Argent, achats, sauvegarde |
+
+`core/Relay.cs` met les joueurs en relation, `core/Snap.cs` décrit et lisse les mouvements, `game/Online.cs` fait le lien avec la ville. Les messages
+reçus sont vérifiés (taille, bornes, débit). Aucun texte libre ne circule : ni nom réel, ni discussion, ni donnée personnelle.
 
 ## Commandes
 
@@ -107,6 +130,7 @@ La résolution baisse d'elle-même si le téléphone peine.
 cd tools/CoreTests && dotnet run     # règles du jeu
 tools/autotest.sh /tmp/essai         # le jeu se joue tout seul, sans image
 tools/autotest.sh /tmp/essai render  # idem avec captures d'écran (Xvfb)
+tools/online.sh /tmp/essai wifi      # deux jeux complets jouent ensemble (net : par le serveur)
 tools/apk.sh                         # APK signé dans build/
 tools/ipa.sh                         # IPA non signé dans build/ (sur un Mac avec Xcode)
 ```
