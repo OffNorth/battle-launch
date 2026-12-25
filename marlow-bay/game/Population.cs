@@ -27,7 +27,9 @@ namespace MarlowBay
         /// <summary>Refait les maillages des véhicules et des passants après un changement de jeu de matériaux.</summary>
         public void Redress() { Vehicle.Forget(); Human.Forget(); Body.Forget(); foreach (var v in All) v.Repaint(v.Paint); foreach (var b in Bodies) b.Redress(); }
         public Vehicle Boat(int paint, P2 d, string id = "skimmer", float yaw = 0) { var v = Vehicle.Create(this, Catalog.Vehicle(id), paint, U.V(d, City.SeaLevel + .1f), yaw); v.BrakeInput = 1; v.Crashed = g.OnCrash; return v; }
-        void Unpark(Block b) { if (!parked.TryGetValue(b.Id, out var l)) return; foreach (var v in l) if (Ok(v)) { if (v.PlayerDriven || v.Owned != null || P2.Distance(v.Pos, g.Player.Pos) < 90) Loose.Add(v); else v.QueueFree(); } parked.Remove(b.Id); }
+        /// <summary>Vrai quand la ville est refaite sur place : les voitures garées reviendront avec leur rue, même sous les yeux du joueur.</summary>
+        public bool Emptying;
+        void Unpark(Block b) { if (!parked.TryGetValue(b.Id, out var l)) return; foreach (var v in l) if (Ok(v)) { if (v.PlayerDriven || v.Owned != null || !Emptying && P2.Distance(v.Pos, g.Player.Pos) < 90) Loose.Add(v); else v.QueueFree(); } parked.Remove(b.Id); }
         /// <summary>Pose un véhicule à plat sur la chaussée ; `y` : niveau voulu, quand un pont passe là.</summary>
         public Vehicle Spawn(string id, int paint, P2 at, float yaw, float y = float.NaN) { var s = Catalog.Vehicle(id); var v = Vehicle.Create(this, s, paint, U.V(at, U.GroundY(at, y) + .02f), yaw); v.GlobalBasis = U.Lay(at, yaw, s.Length * .31f, s.Width * .4f, y); v.ResetPhysicsInterpolation(); v.BrakeInput = 1; v.Crashed = g.OnCrash; return v; }
         public void Adopt(Vehicle v) { Traffic.Remove(v); foreach (var l in parked.Values) l.Remove(v); if (!Loose.Contains(v)) Loose.Add(v); if (v.Driver != null) { v.Driver.Embodied = false; v.Driver = null; } }

@@ -39,8 +39,10 @@ namespace MarlowBay
             Saplings(); yield return 1; Waters(); BuildDocks(); BuildSignals(); Mast(); BayBridge(); yield return 2; int n = 0, per = areas.Count / (Steps - 3) + 1; foreach (var a in areas) { Horizon(a); if (++n % per == 0) yield return 2 + n / per; } kits = null;
         }
         static ImageTexture Map3(byte[] d, int w, int h, Image.Format f) => ImageTexture.CreateFromImage(Image.CreateFromData(w, h, false, f, d));
-        /// <summary>Reconstruit tout le décor quand on change de jeu de matériaux dans les réglages.</summary>
-        public void Rebuild() { foreach (var c in chunks) { if (c.Near != null) BlockUnloaded?.Invoke(c.B); try { c.Job?.Wait(); } catch (AggregateException e) { GD.PushError(e.InnerException?.ToString()); } } chunks.Clear(); areas.Clear(); foreach (var n in GetChildren()) { RemoveChild(n); n.QueueFree(); } Reckon(); foreach (var _ in Raise()) { } }
+        /// <summary>Calculs de carreaux encore en cours.</summary>
+        public Task Settle() { var l = new List<Task>(); foreach (var c in chunks) if (c.Job != null) l.Add(c.Job); return Task.WhenAll(l); }
+        /// <summary>Retire tout le décor, avant de le refaire avec l'autre jeu de matériaux. À appeler une fois les calculs finis.</summary>
+        public void Clear() { foreach (var c in chunks) if (c.Near != null) BlockUnloaded?.Invoke(c.B); chunks.Clear(); areas.Clear(); foreach (var n in GetChildren()) { RemoveChild(n); n.QueueFree(); } }
         /// <summary>Assembleur pour le décor posé sur le sol.</summary>
         static MeshKit Kit() => new() { Skin = Art.City };
 

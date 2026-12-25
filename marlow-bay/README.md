@@ -70,6 +70,10 @@ libres, préparées par `tools/assets/` et rangées dans `assets/` :
 - **Medium, High, Ultra** : matières photographiées, éclairage calculé, personnages détaillés ; la distance de vue, les ombres
   et le nombre d'habitants et de voitures augmentent avec le niveau.
 
+Passer de Low à un autre niveau refait la ville derrière un écran de chargement. Un niveau est à l'essai pendant deux minutes :
+si le jeu s'arrête brutalement, il repart avec un niveau plus léger (`Trial`). Ni MSAA ni lueur : sur Android, le rendu OpenGL de
+Godot 4.5 peut alors remplir la mémoire. `tools/crash.sh <dossier>` tue le jeu pendant l'essai et vérifie la reprise.
+
 La résolution baisse d'elle-même si le téléphone peine.
 
 ## Vérifier et fabriquer

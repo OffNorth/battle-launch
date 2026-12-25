@@ -15,7 +15,8 @@ namespace MarlowBay
         public static bool Driving; Game g; int fail, pass; IEnumerator<double> run; double wait;
         void Check(string n, bool ok, string info = "") { if (ok) pass++; else fail++; GD.Print((ok ? "ok    " : "ECHEC ") + n + (info != "" ? "  [" + info + "]" : "")); }
         void Shot(string n) { if (DisplayServer.GetName() == "headless") return; DirAccess.MakeDirRecursiveAbsolute("user://shots"); GetViewport().GetTexture().GetImage().SavePng("user://shots/" + n + ".png"); }
-        public override void _Ready() { ProcessMode = ProcessModeEnum.Always; g = Game.I; Driving = true; string part = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--part="))?[7..] ?? "123456"; run = Chain(part); }
+        public override void _Ready() { ProcessMode = ProcessModeEnum.Always; g = Game.I; Driving = true; string part = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--part="))?[7..] ?? "1234567"; run = Chain(part); }
+        long seen; double stall; public override void _Process(double d) { long t = System.Diagnostics.Stopwatch.GetTimestamp(); if (seen != 0) stall = Math.Max(stall, (t - seen) * 1000.0 / System.Diagnostics.Stopwatch.Frequency); seen = t; }
         public override void _PhysicsProcess(double d)
         {
             if ((wait -= d) > 0) return; bool more; try { more = run.MoveNext(); wait = more ? run.Current : 0; } catch (Exception e) { GD.Print("ECHEC exception : " + e); fail++; more = false; }
@@ -27,7 +28,7 @@ namespace MarlowBay
         /// <summary>Avance jusqu'à une heure : le temps ne recule jamais.</summary>
         void To(float h) { g.Clock.Advance((h - g.Clock.Hour + 24) % 24); g.Society.Tick(g.Clock.Total, g.Society.People.Count); for (int i = 0; i < 120; i++) { g.Clock.Advance(.002f); g.Society.Tick(g.Clock.Total, 1000); } }
         void NoTraffic() { g.Quality.MaxCars = 0; foreach (var v in g.Population.Traffic) { if (v.Driver != null) v.Driver.Embodied = false; v.QueueFree(); } g.Population.Traffic.Clear(); }
-        IEnumerator<double> Chain(string parts) { foreach (char c in parts) { var p = c == '1' ? Part1() : c == '2' ? Part2() : c == '3' ? Part3() : c == '4' ? Part4() : c == '5' ? Part5() : Part6(); while (p.MoveNext()) yield return p.Current; } }
+        IEnumerator<double> Chain(string parts) { foreach (char c in parts) { var p = c == '1' ? Part1() : c == '2' ? Part2() : c == '3' ? Part3() : c == '4' ? Part4() : c == '5' ? Part5() : c == '6' ? Part6() : Part7(); while (p.MoveNext()) yield return p.Current; } }
 
         // ---- Repères sur la carte : rien n'est écrit en dur, tout se déduit du réseau ----
         /// <summary>Tronçon le plus droit d'une catégorie de rue, sans pont ni carrefour, sur `len` mètres.</summary>
@@ -139,6 +140,23 @@ namespace MarlowBay
         // ---- Doigts simulés sur l'écran (repère de l'interface, 1920 x 1080 environ) ----
         void Finger(int id, Vector2 at, bool down) => Input.ParseInputEvent(new InputEventScreenTouch { Index = id, Position = GetViewport().GetFinalTransform() * at, Pressed = down });
         void Slide(int id, Vector2 to, Vector2 by) { var t = GetViewport().GetFinalTransform(); Input.ParseInputEvent(new InputEventScreenDrag { Index = id, Position = t * to, Relative = t.BasisXform(by) }); }
+        /// <summary>Réglages graphiques : passe d'un niveau à l'autre par le menu, en pleine mission et en voiture, plusieurs fois.</summary>
+        IEnumerator<double> Part7()
+        {
+            static double Mo() { foreach (var l in System.IO.File.ReadLines("/proc/self/status")) if (l.StartsWith("VmRSS")) return double.Parse(l.Split(' ', StringSplitOptions.RemoveEmptyEntries)[1]) / 1024; return 0; }
+            Button Find(string t) => g.Hud.FindChildren("*", "Button", true, false).OfType<Button>().FirstOrDefault(b => b.Text == t && !b.IsQueuedForDeletion()); void Press(string t) => Find(t).EmitSignal(BaseButton.SignalName.Pressed);
+            // tools/crash.sh : « --die=N » passe au niveau N puis tue le jeu ; « --expect=N » vérifie le niveau au redémarrage.
+            string Arg(string n) => OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith(n))?[n.Length..]; if (Arg("--die=") is { } die) { g.SetQuality(int.Parse(die)); while (g.Busy) yield return 0; yield return 1; GD.Print("TUÉ en " + Quality.Names[g.Quality.Level]); OS.Kill(OS.GetProcessId()); yield return 5; }
+            if (Arg("--expect=") is { } want) { Check("reprise au niveau attendu après un arrêt brutal", g.Quality.Level == int.Parse(want) && g.Save.Quality == int.Parse(want), Quality.Names[g.Quality.Level]); yield break; }
+            g.Police.Enabled = false; Check("essai du réglage en cours au démarrage", Trial.Running && Trial.Failed() >= 0); var st = Straight(RoadClass.Street, 60, District.Residential); Go(Walk(st), Cap(st)); var car = Take("minnow", st.r.At(st.s + 20, st.r.Lane(0)), Cap(st, 20)); car.BrakeInput = 1; yield return 1; g.Runner.Begin(g.Missions[0]); yield return .5; var job = g.Runner.Active; Check("mission en cours", job != null);
+            var mem = new List<double>(); foreach (int q in new[] { 0, 1, 0, 2, 3, 0, 3, 1, 0, 2, 1 })
+            {
+                if (q == g.Save.Quality) continue; int old = g.Save.Quality; var at = g.Player.Pos; g.Hud.Settings(); yield return .1; Press("Graphics"); yield return .1; stall = 0; var w = System.Diagnostics.Stopwatch.StartNew(); Press(Quality.Names[q]); bool rebuilt = g.Busy; while (g.Busy && w.ElapsedMilliseconds < 90000) yield return 0; double took = w.ElapsedMilliseconds, worst = stall; if (g.Hud.MenuOpen) g.Hud.Close(); yield return 1.5;
+                bool ok = !g.Busy && !GetTree().Paused && g.Hud.Visible && g.Save.Quality == q && g.Quality.Level == q && Art.Rich == q > 0 && rebuilt == (old > 0 != q > 0) && g.Player.Car == car && P2.Distance(g.Player.Pos, at) < 1.5f && Mathf.Abs(car.GlobalPosition.Y - U.GroundY(car.Pos)) < .6f && g.Runner.Active == job && GetViewport().Msaa3D == Viewport.Msaa.Disabled && !g.Env.E.GlowEnabled && Trial.Failed() == Mathf.Min(old, q); GC.Collect(); mem.Add(Mo());
+                Check($"graphismes {Quality.Names[old]} -> {Quality.Names[q]}", ok, $"{took:0} ms, image la plus longue {worst:0} ms, {mem[^1]:0} Mo"); if (q is 1 or 3) Shot("50_" + Quality.Names[q]);
+            }
+            Check("la mémoire ne gonfle pas d'un changement à l'autre", mem[^1] < mem[..5].Max() * 1.15 + 40, string.Join(", ", mem.Select(m => m.ToString("0"))) + " Mo"); Trial.Tick(200); Check("réglage validé après deux minutes", !Trial.Running && Trial.Failed() < 0);
+        }
         IEnumerator<double> Part5()
         {
             Driving = false; g.Police.Enabled = false; NoTraffic(); yield return .5; var size = GetViewport().GetVisibleRect().Size; var stick = new Vector2(250, size.Y - 240); Vector2 Key(float x, float y) => size - new Vector2(x, y);
