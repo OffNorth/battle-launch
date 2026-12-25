@@ -11,6 +11,16 @@ Moteur : Godot 4.5 .NET (C#). Cible : Android 7 ou plus, processeur 64 bits (arm
 
 L'APK n'est pas dans Git (`*.apk` est ignoré).
 
+## Installer sur un iPhone ou un iPad
+
+La version iOS (iOS 15 ou plus) est fabriquée par GitHub sur un Mac, à chaque changement du jeu : page **Actions** du dépôt, dernier passage
+« iOS » réussi, fichier **MarlowBay-iOS** en bas de page (il faut être connecté à GitHub). C'est un zip qui contient `MarlowBay.ipa`.
+
+Apple n'accepte que des applications signées, et cet IPA ne l'est pas. Il faut le signer avec son propre identifiant Apple :
+
+- avec un ordinateur et Sideloadly ou AltStore : gratuit, à refaire tous les 7 jours ;
+- ou avec Xcode sur un Mac et un compte développeur Apple payant : valable un an, et nécessaire pour l'App Store ou TestFlight.
+
 ## Commandes
 
 | À pied | En véhicule |
@@ -98,6 +108,7 @@ cd tools/CoreTests && dotnet run     # règles du jeu
 tools/autotest.sh /tmp/essai         # le jeu se joue tout seul, sans image
 tools/autotest.sh /tmp/essai render  # idem avec captures d'écran (Xvfb)
 tools/apk.sh                         # APK signé dans build/
+tools/ipa.sh                         # IPA non signé dans build/ (sur un Mac avec Xcode)
 ```
 
 `tools/apk.sh` attend une clé de signature dans `~/.android/` (jamais dans Git). Pour mettre à jour le jeu

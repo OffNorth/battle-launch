@@ -20,7 +20,7 @@ namespace MarlowBay
         {
             if (!d.Net.Fine) y += .16f; var n = Vector3.Up; d.Sheet(ink, new(new Vector3(x0, y, z0), n, ink.Rgb), new(new Vector3(x0, y, z1), n, ink.Rgb), new(new Vector3(x1, y, z1), n, ink.Rgb), new(new Vector3(x1, y, z0), n, ink.Rgb), true, false);
         }
-        static Ink Bitume => new(0x3A3B3F, Surf.Asphalt, 1.1f); static Ink Ciment => new(0x67665F, Surf.Concrete, 1); static Ink Olive => new(0x5A6145, Surf.PaintMetal, 1.2f); static Ink Sheds => new(0x7E8674, Surf.Corrugated, 1.1f); static Ink Posts => new(0x7C8488, Surf.Steel, 1.4f, .5f);
+        static Ink Bitume => new(0x3A3B3F, Surf.Asphalt, 1.1f); static Ink Ciment => new(0x56554F, Surf.Concrete, 1); static Ink Olive => new(0x5A6145, Surf.PaintMetal, 1.2f); static Ink Sheds => new(0x7E8674, Surf.Corrugated, 1.1f); static Ink Posts => new(0x7C8488, Surf.Steel, 1.4f, .5f);
         /// <summary>Chemin de service, du bout de la route à l'entrée.</summary>
         void Path(Draft d, Field f)
         {
