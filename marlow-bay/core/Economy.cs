@@ -11,6 +11,8 @@ namespace MarlowBay.Core
         public float Mass, TopSpeed, Accel, Brake, Grip, Steer, Length, Width, Height, WheelRadius;
         /// <summary>Couleur imposée (véhicules militaires), sinon -1.</summary>
         public int Livery = -1;
+        /// <summary>Pneus à crampons : à l'aise dans la terre.</summary>
+        public bool Rough;
         /// <summary>Vol : vitesse de décrochage, montée (m/s), virage (rad/s), demi-voie du train, demi-envergure ; canon de bord.</summary>
         public float Stall, Climb, Turn, Track, Span; public bool Armed;
         public bool Heli => Class == VehicleClass.Helicopter; public bool Flies => Heli || Class == VehicleClass.Plane;
@@ -23,6 +25,7 @@ namespace MarlowBay.Core
         static VehicleSpec V(string id, string n, VehicleClass c, int price, float mass, float top, float acc, float brake, float grip, float steer, float l, float w, float h, float r) =>
             new VehicleSpec { Id = id, Name = n, Class = c, Price = price, Mass = mass, TopSpeed = top, Accel = acc, Brake = brake, Grip = grip, Steer = steer, Length = l, Width = w, Height = h, WheelRadius = r };
 
+        static VehicleSpec Dirt(VehicleSpec s) { s.Rough = true; return s; }
         static VehicleSpec Paint(VehicleSpec s, int rgb = 0x5A6145) { s.Livery = rgb; return s; }
         static VehicleSpec Air(VehicleSpec s, float stall, float climb, float turn, float track, float span, bool armed = false) { s.Stall = stall; s.Climb = climb; s.Turn = turn; s.Track = track; s.Span = span; s.Armed = armed; return s; }
         // Vitesses en m/s, accélérations en m/s².
@@ -52,6 +55,8 @@ namespace MarlowBay.Core
             Air(V("heron",   "Pell Heron",        VehicleClass.Helicopter, 185000,1300, 52, 9.0f, 4,  1, 0, 7.6f, 1.60f, 2.4f, 0), 0, 9, 1, .98f, 0),
             Paint(Air(V("bulwark","Holt Bulwark", VehicleClass.Helicopter, 0,     5200, 58, 9.0f, 4,  1, 0, 12f,  2.25f, 3.3f, 0), 0, 10, 1, 1.35f, 0, true)),
             Paint(Air(V("vandal", "Orlan Vandal", VehicleClass.Plane,      0,     8200, 92, 17f,  9,  1, 0, 13.6f,1.90f, 2.6f, 0), 42, 0, .72f, 1.5f, 4.7f, true), 0x7C868B),
+            // Ajouts : toujours à la fin, le jeu en ligne désigne un modèle par son rang.
+            Dirt(V("burr", "Tanaro Burr 450",  VehicleClass.Motorcycle, 7400,  125,  39, 9.5f, 10, 1.12f, 36, 2.12f, 0.80f, 1.25f, 0.35f)),
         };
         public static readonly PropertySpec[] Properties =
         {
@@ -90,7 +95,7 @@ namespace MarlowBay.Core
     [Serializable]
     public sealed class SaveData
     {
-        public const int CurrentVersion = 3;
+        public const int CurrentVersion = 4;
         public int Version = CurrentVersion;
         public int Money = 500;
         public float Health = 100;
@@ -110,6 +115,8 @@ namespace MarlowBay.Core
         public List<OwnedWeapon> Weapons = new List<OwnedWeapon>(); public string Weapon = "";
         /// <summary>Jeu en ligne : surnom (rang), allure, adresse du serveur choisi.</summary>
         public int Nick = -1, Persona; public string Server = "";
+        /// <summary>Meilleurs tours (secondes, 0 si aucun) et victoires.</summary>
+        public float BestLap, BestDirt; public int RacesWon, TalkedOut;
 
         /// <summary>Répare un fichier incomplet ou modifié à la main. Faux si la version est inconnue.</summary>
         public bool Sanitize()
@@ -118,6 +125,7 @@ namespace MarlowBay.Core
             Money = Math.Max(0, Money); Health = F(Health, 1, 100, 100); Hour = F(Hour, 0, 23.99f, 9); Day = Math.Max(1, Day);
             X = F(X, Map.MinX, Map.MaxX, City.Start.X); Z = F(Z, Map.MinZ, Map.MaxZ, City.Start.Z);
             LookSensitivity = F(LookSensitivity, 0.2f, 3, 1); SteerSensitivity = F(SteerSensitivity, 0.3f, 2, 1); Volume = F(Volume, 0, 1, 0.8f);
+            if (Version == 3) { Version = CurrentVersion; KnownIds = null; KnownOpinions = null; } // nouveaux quartiers : les habitants ont changé, tout le reste est gardé
             if (Version < CurrentVersion) { Version = CurrentVersion; X = City.Start.X; Z = City.Start.Z; KnownIds = null; KnownOpinions = null; Markers = null; } // la ville a été redessinée : on garde argent, véhicules et missions
             Quality = Math.Max(-1, Math.Min(3, Quality)); Persona = Math.Max(0, Math.Min(7, Persona)); Server ??= ""; if (Server.Length > 120) Server = "";
             Outfits ??= new List<string>(); if (!Outfits.Contains("courier")) Outfits.Add("courier"); if (!Outfits.Contains(Outfit)) Outfit = "courier";

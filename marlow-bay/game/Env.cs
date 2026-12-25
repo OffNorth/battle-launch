@@ -80,7 +80,7 @@ namespace MarlowBay
     }
 
     /// <summary>Sons synthétisés : aucun fichier audio.</summary>
-    public static class Sfx
+    public static partial class Sfx
     {
         const int Rate = 22050; static AudioStreamWav hit, coin, engine, siren;
         static AudioStreamWav Wav(float[] d, bool loop) { var b = new byte[d.Length * 2]; for (int i = 0; i < d.Length; i++) { short s = (short)(Mathf.Clamp(d[i], -1, 1) * 32000); b[i * 2] = (byte)s; b[i * 2 + 1] = (byte)(s >> 8); } return new AudioStreamWav { Format = AudioStreamWav.FormatEnum.Format16Bits, MixRate = Rate, Data = b, LoopMode = loop ? AudioStreamWav.LoopModeEnum.Forward : AudioStreamWav.LoopModeEnum.Disabled, LoopEnd = d.Length }; }

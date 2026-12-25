@@ -119,6 +119,8 @@ namespace MarlowBay
         }
         /// <summary>On est à terre : le dit aux autres. Rend le nom du joueur responsable, null si ce n'est la faute de personne.</summary>
         public string Fallen() { if (!On) return null; var f = now - foeAt < 9 ? Find(foe) : null; Tell(new Packer().U8(Talk.Down).U8(f?.Id ?? 0).Done()); foeAt = -99; safe = now + 5; return f?.Title; }
+        /// <summary>De nouveau debout : quelques secondes sans pouvoir être touché.</summary>
+        public void Risen() => safe = now + 5;
         /// <summary>Renversé par la voiture d'un autre joueur.</summary>
         public void Trample() { var p = g.Player; if (!On || !Fire || now < safe || p.Aboard != null || p.Scripted) return; foreach (var f in Friends) if (f.Car != null && f.Here && f.Car.Speed > 6 && Mathf.Abs(f.Car.GlobalPosition.Y - p.GlobalPosition.Y) < 1.6f && Population.Touches(f.Car, p.Pos, .25f)) { Blame(f); p.Hurt(Mathf.Min(60, f.Car.Speed * 2.2f)); Sfx.Crash(p.GlobalPosition, .5f); safe = now + 1; return; } }
 

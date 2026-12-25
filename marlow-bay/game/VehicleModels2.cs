@@ -73,13 +73,13 @@ namespace MarlowBay
         // ---- Deux-roues --------------------------------------------------------
         static Model Cycle(VehicleSpec s)
         {
-            var k = new Kit(s); float L = k.L, R = k.R, q = L / 2.1f, za = L * .36f; bool race = s.Id == "wasp"; k.Col = Coat; var fork = race ? Tone(0xC79A3A, 3, .25f, 1) : Bright; var hide = Tone(0x1C1D1F, 10, .55f); Vector3 P(float x, float y, float z) => V(x, y * (race ? 1 : .955f), z * q);
+            var k = new Kit(s); float L = k.L, R = k.R, q = L / 2.1f, za = L * .36f; bool race = s.Id == "wasp", dirt = s.Rough; float lift = dirt ? .19f : 0; k.Col = Coat; var fork = race ? Tone(0xC79A3A, 3, .25f, 1) : Bright; var hide = Tone(0x1C1D1F, 10, .55f); Vector3 P(float x, float y, float z) => V(x, y * (race ? 1 : .955f), z * q);
             foreach (var m in new[] { k.B, k.F })
             {
                 bool f = m == k.B; int nu = f ? 14 : 6, nv = f ? 10 : 5; Pod(m, P(0, .865f, .14f), V(.150f, .135f, .275f * q), Coat, .8f, .85f, .10f, nu, nv); Pod(m, P(0, .795f, -.26f), V(.135f, .055f, .27f * q), hide, .7f, .75f, .05f, nu, nv); Pod(m, P(0, .855f, -.55f), V(.105f, .05f, .19f * q), hide, .7f, .75f, -.14f, nu, nv); Pod(m, P(0, .81f, -.62f), V(.095f, .055f, .26f * q), Coat, .8f, .8f, -.22f, nu, nv);
                 m.Box(P(0, .40f, .02f), V(.30f, .26f, .38f * q), Gun); m.Box(P(0, .60f, .10f), V(.25f, .20f, .22f * q), Raw); foreach (int e in Kit.Both) { m.Tube(V(e * .105f, 1.0f, .43f * q), V(e * .105f, R, za), .027f, .030f, fork, f ? 10 : 5); m.Tube(V(e * .12f, .46f, -.18f * q), V(e * .115f, R, -za), .034f, .024f, race ? Alloy : Matte, f ? 8 : 4); m.Tube(V(e * .10f, .93f, .40f * q), V(e * .13f, .52f, -.20f * q), .028f, .028f, race ? Alloy : Matte, f ? 8 : 4); }
                 // Garde-boue avant.
-                float mr = R + .035f; m.Sheet((u, v) => { float g = Mathf.Lerp(.20f, .82f, u) * Mathf.Pi, a = (v - .5f) * 2; return V(a * .078f, R + Mathf.Sin(g) * (mr - a * a * .02f), za + Mathf.Cos(g) * (mr - a * a * .02f)); }, f ? new[] { 0, .1f, .2f, .3f, .4f, .5f, .6f, .7f, .8f, .9f, 1 } : new[] { 0, .33f, .66f, 1 }, f ? new[] { 1, .75f, .5f, .25f, 0 } : new[] { 1f, 0 }, Coat, 0, false, 0);
+                float mr = R + .035f; m.Sheet((u, v) => { float g = Mathf.Lerp(.20f, .82f, u) * Mathf.Pi, a = (v - .5f) * 2; return dirt ? V(a * .07f, R * 2 + lift - .06f + Mathf.Sin(g) * .10f - a * a * .02f, za + .03f + Mathf.Cos(g) * .42f) : V(a * .078f, R + Mathf.Sin(g) * (mr - a * a * .02f), za + Mathf.Cos(g) * (mr - a * a * .02f)); }, f ? new[] { 0, .1f, .2f, .3f, .4f, .5f, .6f, .7f, .8f, .9f, 1 } : new[] { 0, .33f, .66f, 1 }, f ? new[] { 1, .75f, .5f, .25f, 0 } : new[] { 1f, 0 }, Coat, 0, false, 0);
                 if (race)
                 {   // Carénage : tête de fourche, bulle, flancs.
                     Pod(m, P(0, .915f, .52f), V(.205f, .150f, .24f), Coat, .8f, .75f, .28f, nu, nv); foreach (int e in Kit.Both) { Vector3 S(float u, float v) { float z = Mathf.Lerp(.60f, -.10f, u), top = Mathf.Lerp(.88f, .70f, u), low = Mathf.Lerp(.60f, .27f, Mathf.SmoothStep(0, .45f, u)) + Mathf.Max(0, u - .7f) * .55f, y = Mathf.Lerp(low, top, v), x = (.165f + .05f * Mathf.Sin(u * Mathf.Pi * .9f) * Mathf.Sin(v * Mathf.Pi * .9f)) * (.72f + .28f * v); return V(x, y, z); } if (e > 0) { var us = f ? new[] { 0, .12f, .25f, .4f, .55f, .7f, .85f, 1 } : new[] { 0, .4f, 1 }; var vs = f ? new[] { 0, .2f, .4f, .6f, .8f, 1 } : new[] { 0, .5f, 1 }; m.Sheet(S, us, vs, Coat, 0, true, 0); m.Sheet(S, us, vs, Matte, -.006f, true, 1, null, null, true); } }
@@ -89,6 +89,10 @@ namespace MarlowBay
             var b = k.B; if (race)
             {
                 b.Sheet((u, v) => { float g = (u - .5f) * 2.2f; return V(Mathf.Sin(g) * (.165f - .03f * v), 1.02f + v * .135f, .52f + Mathf.Cos(g) * .17f - .10f - v * .13f); }, new[] { 1, .8f, .6f, .4f, .2f, 0 }, new[] { 0, .5f, 1 }, Tone(0xFFFFFF, 0), 0, false, 1, null, null, false, true, null, null, (_, _) => .42f); foreach (int e in Kit.Both) { var c = V(e * .085f, .895f, .715f); b.Ball(c, V(.058f, .030f, .035f), Gloss, 12); b.Ball(c + V(0, .002f, .016f), V(.036f, .020f, .028f), HeadK, 10); k.F.Box(c, V(.1f, .06f, .08f), HeadK); }
+            }
+            else if (dirt)
+            {   // Plaque de course à la place du phare, ouïes de radiateur, protège-mains, garde-boue arrière relevé.
+                foreach (var m in new[] { b, k.F }) { m.Box(P(0, .95f, .53f), V(.21f, .24f, .03f), Tone(0xF2EFE4, 6)); m.Box(P(0, .95f, .547f), V(.07f, .15f, .004f), Tone(0x17181A, 0)); foreach (int e in Kit.Both) m.Box(P(e * .175f, .80f, .26f), V(.035f, .23f, .30f * q), Coat); m.Box(P(0, .90f, -.86f), V(.17f, .025f, .34f * q), Coat); } b.Ball(P(0, .80f, .555f), V(.035f, .03f, .015f), HeadK, 8); foreach (int e in Kit.Both) b.Box(P(e * .31f, 1.04f, .39f), V(.13f, .09f, .03f), Coat);
             }
             else { var c = P(0, .93f, .53f); foreach (var m in new[] { b, k.F }) m.Tube(c, c + V(0, 0, .10f), .085f, .088f, Bright, m == b ? 20 : 8); b.Ball(c + V(0, 0, .098f), V(.076f, .076f, .028f), HeadK, 16); k.F.Box(c + V(0, 0, .1f), V(.13f, .13f, .03f), HeadK); }
             // Moteur : cylindre à ailettes, carters, échappement, chaîne.

@@ -30,13 +30,13 @@ namespace MarlowBay
         public void Reckon()
         {
             var w = System.Diagnostics.Stopwatch.StartNew(); long last = 0; void Lap(string n) { if (OS.HasEnvironment("STUDIO_TIME")) GD.Print($"  décor, {n} : {w.ElapsedMilliseconds - last} ms"); last = w.ElapsedMilliseconds; }
-            Map.Ready(); if (fine == null) Parallel.Invoke(() => fine = new Net(true), () => coarse = new Net(false)); Lap("réseaux"); if (lamps.Count == 0) { PlaceLamps(); PlaceCranes(); } Lap("lampadaires"); Parallel.Invoke(() => { if (Art.Rich && glare == null) Lighting(); }, Survey); Lap("lumière et horizon");
+            Map.Ready(); if (fine == null) Parallel.Invoke(() => fine = new Net(true), () => coarse = new Net(false)); Lap("réseaux"); if (lamps.Count == 0) { PlaceLamps(); PlaceCranes(); } Lap("lampadaires"); Parallel.Invoke(() => { if (Art.Rich && glare == null) Lighting(); }, Survey, DraftSites); Lap("lumière et horizon");
         }
         /// <summary>Pose du décor calculé, étape par étape.</summary>
         public IEnumerable<int> Raise()
         {
             if (Art.Rich && glare != null && !lampsLit) { lampsLit = true; Art.Light(Map3(glare[0], 1050, 785, Image.Format.Rgba8), Map3(glare[1], 1050, 785, Image.Format.Rgh), Map3(glare[2], 525, 393, Image.Format.Rgh)); } yield return 0;
-            Saplings(); yield return 1; Waters(); BuildDocks(); BuildSignals(); Mast(); BayBridge(); yield return 2; int n = 0, per = areas.Count / (Steps - 3) + 1; foreach (var a in areas) { Horizon(a); if (++n % per == 0) yield return 2 + n / per; } kits = null;
+            Saplings(); yield return 1; Waters(); BuildDocks(); BuildSignals(); Mast(); BayBridge(); RaiseSites(); yield return 2; int n = 0, per = areas.Count / (Steps - 3) + 1; foreach (var a in areas) { Horizon(a); if (++n % per == 0) yield return 2 + n / per; } kits = null;
         }
         static ImageTexture Map3(byte[] d, int w, int h, Image.Format f) => ImageTexture.CreateFromImage(Image.CreateFromData(w, h, false, f, d));
         /// <summary>Calculs de carreaux encore en cours.</summary>
@@ -103,11 +103,11 @@ namespace MarlowBay
             });
             var all = new List<(float gap, P2 at, string road)>(bad); all.Sort((a, b) => Math.Abs(b.gap).CompareTo(Math.Abs(a.gap))); return all;
         }
-        Node3D Place(Draft d)
+        Node3D Place(Draft d, string name = null)
         {
-            var g = d.K.Spawn("Near" + d.B.Id, this); d.G.Spawn("Ground", g, false); var body = new StaticBody3D { CollisionLayer = U.World, CollisionMask = 0 };
+            var g = d.K.Spawn(name ?? "Near" + d.B.Id, this); d.G.Spawn("Ground", g, false); var body = new StaticBody3D { CollisionLayer = U.World, CollisionMask = 0 };
             if (d.Faces.Count > 0) { var f = d.Faces.ToArray(); for (int i = 0; i < f.Length; i++) f[i].Z = -f[i].Z; var s = new ConcavePolygonShape3D { BackfaceCollision = true }; s.SetFaces(f); body.AddChild(new CollisionShape3D { Shape = s }); }
-            Solids(body, d.Boxes); g.AddChild(body); Plant(g, d.K.Grove, d.B, true); foreach (var (text, at, dir, width, dark) in d.Signs) g.AddChild(new Label3D { Text = text, Font = Hud.Bold, FontSize = 64, PixelSize = Mathf.Min(.011f, width / (text.Length * 44f)), Modulate = dark ? new Color(1, .95f, .82f) : new Color(.08f, .12f, .15f), OutlineSize = dark ? 12 : 0, OutlineModulate = new Color(.08f, .12f, .15f), VisibilityRangeEnd = 70, DoubleSided = false, Transform = new Transform3D(Mirror(new Basis(Vector3.Up.Cross(dir), Vector3.Up, dir)) * new Basis(Vector3.Up, Mathf.Pi), new Vector3(at.X, at.Y, -at.Z)), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+            Solids(body, d.Boxes); g.AddChild(body); if (d.K.Grove is { Count: > 0 }) Plant(g, d.K.Grove, d.B, true); foreach (var (text, at, dir, width, dark) in d.Signs) g.AddChild(new Label3D { Text = text, Font = Hud.Bold, FontSize = 64, PixelSize = Mathf.Min(.011f, width / (text.Length * 44f)), Modulate = dark ? new Color(1, .95f, .82f) : new Color(.08f, .12f, .15f), OutlineSize = dark ? 12 : 0, OutlineModulate = new Color(.08f, .12f, .15f), VisibilityRangeEnd = 70, DoubleSided = false, Transform = new Transform3D(Mirror(new Basis(Vector3.Up.Cross(dir), Vector3.Up, dir)) * new Basis(Vector3.Up, Mathf.Pi), new Vector3(at.X, at.Y, -at.Z)), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
             return g;
         }
         /// <summary>Même rotation, du repère de dessin (z nord) au repère du moteur (z sud).</summary>

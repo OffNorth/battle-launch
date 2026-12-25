@@ -55,7 +55,7 @@ namespace MarlowBay
         /// <summary>Vide les modèles gardés en mémoire.</summary>
         public static void Forget() { meshes.Clear(); crews.Clear(); helms.Clear(); cuts.Clear(); posts.Clear(); whirls.Clear(); }
         public void Repaint(int paint) { Paint = paint; if (Owned != null) Owned.Paint = paint; parts.QueueFree(); own = null; BuildVisual(); Board(); }
-        public void Repair() { Health = 100; Wrecked = Charred = false; Burn = 0; Repaint(Paint); if (smoke != null) smoke.Emitting = false; }
+        public void Repair() { Punctured = false; Health = 100; Wrecked = Charred = false; Burn = 0; Repaint(Paint); if (smoke != null) smoke.Emitting = false; }
         public void SetInterior(bool on)
         {
             if (painted.Count > 0) return; /* habitacle réel : rien à remplacer */ if (cabin != null) cabin.Visible = !on; if (!on) { if (dash != null) dash.Visible = false; return; }
@@ -70,10 +70,14 @@ namespace MarlowBay
 
         // ---- Conduite --------------------------------------------------------
         /// <summary>Libre : la physique décide. Sinon le véhicule est figé (trafic, stationnement).</summary>
+        /// <summary>Pneus crevés par une herse, jusqu'à la prochaine réparation.</summary>
+        public bool Punctured;
+        /// <summary>Garde la physique active : adversaire de course, voiture de police à l'arrêt.</summary>
+        public void Rouse() { idle = 0; if (Freeze && Remote == null && Rail == null) Loose(true); }
         void Loose(bool free, float speed = 0) { idle = 0; Freeze = !free; if (free) { LinearVelocity = -GlobalBasis.Z * speed; AngularVelocity = Vector3.Zero; before = LinearVelocity; } }
         public void SetRail(RouteFollower r) { if (Rail == null) railSpeed = 0; Rail = r; Loose(r == null); }
         public void TakeWheel() { float s = Rail != null ? railSpeed : 0; Rail = Lost = null; Loose(true, s); PlayerDriven = true; Throttle = Steer = BrakeInput = 0; Crew(-1); Stick = Lift = 0; Trigger = false; if (!IsAir) engine ??= Sfx.Loop(this, Sfx.EngineLoop); }
-        public void Release() { PlayerDriven = false; Throttle = Steer = Stick = Lift = 0; Trigger = false; Handbrake = false; BrakeInput = 1; if (engine != null) Sfx.Volume(engine, 0); SetInterior(false); }
+        public void Release() { PlayerDriven = false; Throttle = Steer = Stick = Lift = 0; Trigger = false; Handbrake = false; BrakeInput = 1; gas = 0; if (engine != null) Sfx.Volume(engine, 0); SetInterior(false); }
         /// <summary>Peur du conducteur (s) : il file. Feu à bord : compte à rebours avant l'explosion.</summary>
         public float Scared, Burn; public bool Charred;
         /// <summary>Touché par une balle ou par un souffle. À bout, il prend feu puis explose.</summary>
@@ -97,26 +101,7 @@ namespace MarlowBay
         public override void _IntegrateForces(PhysicsDirectBodyState3D s)
         {
             float dt = s.Step; if (Freeze || dt <= 0) return; /* premier état, avant tout pas de physique : durée nulle */ Impacts(s); before = s.LinearVelocity; if (IsBoat) { Float(s); return; } if (IsAir) { Fly(s); return; }
-            var t = s.Transform; Vector3 up = t.Basis.Y, fwd3 = -t.Basis.Z, vel = s.LinearVelocity; float fwd = vel.Dot(fwd3), speed = Mathf.Abs(fwd), max = Spec.TopSpeed * Boost, k = Mass * 9.81f / 4 / .11f, damp = 2 * .42f * Mathf.Sqrt(k * Mass / 4), rest = .3f; bool alive = Health > 0;
-            // Garé et immobile : on coupe la physique jusqu'au prochain choc ou conducteur.
-            if (!PlayerDriven && Spec.Class != VehicleClass.Police && Throttle == 0 && vel.Length() < .2f && up.Y > .9f) idle += dt; else idle = 0;
-            steerNow = Mathf.MoveToward(steerNow, Steer * Mathf.Lerp(Spec.Steer, 5, Mathf.Clamp(speed / 42, 0, 1)), dt * 130); grounded = 0; var com = t * CenterOfMass; float wet = Game.I != null ? 1 - .28f * Game.I.Weather.Wetness : 1;
-            for (int i = 0; i < 4; i++)
-            {
-                bool front = i < 2; var local = Bike ? new Vector3((i % 2 == 0 ? -1 : 1) * .16f, 0, (front ? -.36f : .36f) * Spec.Length) : WheelPos(i); local.Y = Spec.WheelRadius + rest * .65f; var top = t * local; if (up.Y < .3f) { compress[i] = 0; continue; }
-                // Sol connu par calcul : pas de lancer de rayon.
-                var foot = top - up * (rest + Spec.WheelRadius); var gp = U.P(foot); float gy = U.City.Height(gp, top.Y, out var spot), dist = (top.Y - gy) / up.Y; if (dist > rest + Spec.WheelRadius || dist < -.6f) { compress[i] = 0; continue; } grounded++; compress[i] = Mathf.Min(rest, rest + Spec.WheelRadius - dist);
-                bool paved = spot.Zone is Zone.Road or Zone.Walk; var n = new Vector3((gy - U.GroundY(gp + new P2(.5f, 0), top.Y)) * 2, 1, (U.GroundY(gp + new P2(0, .5f), top.Y) - gy) * 2); if ((Mathf.Abs(n.X) > .2f || Mathf.Abs(n.Z) > .2f) && (paved || spot.Edge < 1)) n = up; /* bord de trottoir */ n = n.Normalized();
-                var v = vel + s.AngularVelocity.Cross(top - com); float load = Mathf.Clamp(k * compress[i] - damp * v.Dot(up), 0, Mass * 9.81f); var dir = front ? fwd3.Rotated(up.Normalized(), -Mathf.DegToRad(steerNow)) : fwd3; dir = (dir - n * dir.Dot(n)).Normalized(); var side = dir.Cross(n); float along = v.Dot(dir);
-                float grip = Spec.Grip * wet * (paved || Spec.Class == VehicleClass.Buggy ? 1 : .78f) * (Handbrake && !front ? .38f : 1), lat = -v.Dot(side) * Mass / 4 / dt * .55f, lon = 0; if (alive && Throttle > 0) lon += Throttle * Spec.Accel * Boost * Mass / 4 * Mathf.Clamp(1 - Mathf.Pow(Mathf.Max(0, fwd) / max, 3), 0, 1); else if (alive && Throttle < 0 && fwd > -9) lon += Throttle * Spec.Accel * .6f * Mass / 4;
-                float brake = (Mathf.Max(BrakeInput, Handbrake && !front ? .8f : 0) * Spec.Brake + (Mathf.Abs(Throttle) < .05f ? .7f : 0)) * Mass / 4; lon -= Mathf.Clamp(along * Mass / 4 / dt * .6f, -brake, brake);
-                // Cercle d'adhérence : freiner fort en virage fait glisser.
-                var f = new Vector2(lat, lon).LimitLength(load * grip * 1.25f); var at = foot.Lerp(top, .45f); s.ApplyForce(n * load + side * f.X + dir * f.Y, at - t.Origin);
-            }
-            s.ApplyCentralForce(-vel * (vel.Length() * .35f)); if (grounded > 2) s.ApplyCentralForce(-up * speed * speed * .25f * (Mass / 1300));
-            if (Bike || grounded == 0) { var fix = up.Cross(Vector3.Up) * (Bike ? 38 : 2); if (Bike) fix -= fwd3 * s.AngularVelocity.Dot(fwd3) * 9; Twist(s, fix); }
-            if (PlayerDriven && up.Y < .3f && vel.Length() < 2) { s.Transform = new Transform3D(new Basis(Vector3.Up, -Mathf.DegToRad(U.Yaw(t.Basis))), t.Origin + Vector3.Up * .8f); s.AngularVelocity = Vector3.Zero; }
-            if (t.Origin.Y < Map.WaterLevel(U.P(t.Origin)) - .8f) { Damage(dt * 25); s.ApplyCentralForce(-vel * 1.5f * Mass); }
+            Roll4(s, dt);
         }
         /// <summary>Accélération angulaire (rad/s²), indépendante de la forme du véhicule.</summary>
         static void Twist(PhysicsDirectBodyState3D s, Vector3 acc) => s.AngularVelocity += acc * s.Step;
@@ -147,7 +132,7 @@ namespace MarlowBay
         public void Damage(float d)
         {
             Health = Mathf.Max(0, Health - d); if (Health <= 0) Wrecked = true; if (Health > 45) return;
-            if (smoke == null) { smoke = new CpuParticles3D { Amount = 22, Lifetime = 1.6, LocalCoords = false, Direction = Vector3.Up, Spread = 16, InitialVelocityMin = 1, InitialVelocityMax = 1.8f, Gravity = Vector3.Up * .6f, ScaleAmountMin = .5f, ScaleAmountMax = 1.2f, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Position = new Vector3(0, Spec.Height * .6f, -Spec.Length * .38f), Mesh = new SphereMesh { Radius = .3f, Height = .6f, RadialSegments = 8, Rings = 4, Material = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, AlbedoColor = new Color(.22f, .22f, .22f, .28f) } } }; visual.CallDeferred(Node.MethodName.AddChild, smoke); } smoke.Emitting = true;
+            if (smoke == null) { smoke = new CpuParticles3D { Amount = 22, Lifetime = 1.6, LocalCoords = false, Direction = Vector3.Up, Spread = 16, InitialVelocityMin = 1, InitialVelocityMax = 1.8f, Gravity = Vector3.Up * .6f, ScaleAmountMin = .5f, ScaleAmountMax = 1.2f, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Position = new Vector3(0, Spec.Height * .6f, -Spec.Length * .38f), Mesh = Fx.Flake(), ColorRamp = new Gradient { Offsets = new[] { 0f, .3f, 1f }, Colors = new[] { new Color(.16f, .16f, .17f, 0), new Color(.2f, .2f, .21f, .42f), new Color(.36f, .36f, .37f, 0) } } }; visual.CallDeferred(Node.MethodName.AddChild, smoke); } smoke.Emitting = true;
         }
         /// <summary>Enfonce la tôle autour du choc, sur une copie du maillage propre à ce véhicule.</summary>
         void Dent(Vector3 at, Vector3 normal, float depth)
@@ -160,19 +145,19 @@ namespace MarlowBay
             }
             own = bent; body.Mesh = own;
         }
-        public void SetSiren(bool on)
+        public void SetSiren(bool on, bool loud = true)
         {
             if (on && siren == null) { siren = new AudioStreamPlayer3D { Stream = Sfx.Siren, MaxDistance = 140, UnitSize = 14, VolumeDb = -6 }; AddChild(siren); OmniLight3D L(float x, Color c) { var l = new OmniLight3D { LightColor = c, OmniRange = 11, LightEnergy = 4, Position = new Vector3(x, Spec.Height + .5f, 0) }; visual.AddChild(l); return l; } red = L(-.4f, Colors.Red); blue = L(.4f, new Color(.2f, .4f, 1)); }
-            if (siren == null) return; if (on != siren.Playing) { if (on) siren.Play(); else siren.Stop(); } bool f = Time.GetTicksMsec() / 166 % 2 == 0; red.Visible = on && f; blue.Visible = on && !f;
+            if (siren == null) return; if ((on && loud) != siren.Playing) { if (on && loud) siren.Play(); else siren.Stop(); } bool f = Time.GetTicksMsec() / 166 % 2 == 0; red.Visible = on && f; blue.Visible = on && !f;
         }
         /// <summary>Les jantes ne sont décorées que d'un côté : celles de gauche sont retournées.</summary>
         static readonly Basis Flip = new(Vector3.Up, Mathf.Pi);
         public override void _Process(double dd)
         {
-            float dt = (float)dd, f = Forward; spin = Mathf.PosMod(spin + f / Mathf.Max(.1f, Spec.WheelRadius) * dt, Mathf.Tau); Sway(dt); Lights(); Doors(dt); if (IsAir) Whirling(dt);
+            float dt = (float)dd, f = Forward; spin = Mathf.PosMod(spin + f / Mathf.Max(.1f, Spec.WheelRadius) * dt, Mathf.Tau); Sway(dt); Rubber(dt); Lights(); Doors(dt); if (IsAir) Whirling(dt);
             for (int i = 0; i < 4; i++) if (wheels[i] != null) { var p = WheelPos(i); if (!Freeze) p.Y += Mathf.Clamp(compress[Bike ? i * 2 : i] - .105f, -.12f, .1f); bool front = Bike ? i == 0 : i < 2; var turn = new Basis(Vector3.Up, front ? -Mathf.DegToRad(steerNow) : 0) * new Basis(Vector3.Right, -spin); if (painted.Count > 0 && !Bike && i % 2 == 0) turn *= Flip; wheels[i].Transform = new Transform3D(turn, p); }
             if (rim != null) rim.Basis = painted.Count > 0 ? new Basis(Vector3.Right, -helmTilt) * new Basis(Vector3.Back, -Mathf.DegToRad(steerNow * 4)) : Basis.FromEuler(new Vector3(-.35f, 0, -Mathf.DegToRad(steerNow * 4))); if (!PlayerDriven) { if (lamp != null) lamp.Visible = false; return; }
-            if (engine != null) { float gear = Mathf.PosMod(Mathf.Abs(f) / Spec.TopSpeed * 4.6f, 1); engine.PitchScale = Mathf.Max(.1f, Mathf.Lerp(engine.PitchScale, Health <= 0 ? .1f : .8f + gear * 1.1f + Mathf.Abs(Throttle) * .3f, Mathf.Min(1, dt * 8))); Sfx.Volume(engine, Health <= 0 ? 0 : .22f + Mathf.Abs(Throttle) * .16f); }
+            if (engine != null) { float high = Spec.Class switch { VehicleClass.Motorcycle => 1.55f, VehicleClass.Super or VehicleClass.Sports => 1.25f, VehicleClass.Truck or VehicleClass.Bus => .62f, _ => 1 }; engine.PitchScale = Mathf.Max(.1f, Mathf.Lerp(engine.PitchScale, Health <= 0 ? .1f : (.55f + Revs * 1.55f) * high, U.Exp(14, dt))); Sfx.Volume(engine, Health <= 0 ? 0 : .17f + Mathf.Abs(gas) * .16f + Revs * .07f); }
             bool night = Dark; if (night && lamp == null) { lamp = new SpotLight3D { SpotRange = 48, SpotAngle = 31, LightEnergy = 9, LightColor = new Color(1, .95f, .82f), Position = new Vector3(0, Spec.Height * .5f, -Spec.Length * .5f), RotationDegrees = new Vector3(-6, 0, 0) }; visual.AddChild(lamp); } if (lamp != null) lamp.Visible = night;
         }
     }

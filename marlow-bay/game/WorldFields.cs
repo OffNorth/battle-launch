@@ -12,7 +12,7 @@ namespace MarlowBay
         {
             foreach (var f in Map.Fields)
             {
-                Path(d, f); if (d.B.Center.X + 62 < f.Center.X - f.W * .5f || d.B.Center.X - 62 > f.Center.X + f.W * .5f || d.B.Center.Z + 62 < f.Center.Z - f.D * .5f || d.B.Center.Z - 62 > f.Center.Z + f.D * .5f) continue; float y = City.Bed(f.Center, out _); Runway(d, f, y); if (f.Restricted) Fort(d, f, y); else Aerodrome(d, f, y);
+                Path(d, f); if (d.B.Center.X + 62 < f.Center.X - f.W * .5f || d.B.Center.X - 62 > f.Center.X + f.W * .5f || d.B.Center.Z + 62 < f.Center.Z - f.D * .5f || d.B.Center.Z - 62 > f.Center.Z + f.D * .5f) { if (f.Kind is Grounds.Harbor or Grounds.Marina && d.Away(f.Center) < 260) Seaside(d, f); continue; } float y = City.Bed(f.Center, out _); switch (f.Kind) { case Grounds.Fort: Runway(d, f, y); Fort(d, f, y); break; case Grounds.Aerodrome: Runway(d, f, y); Aerodrome(d, f, y); break; case Grounds.Harbor or Grounds.Marina: Seaside(d, f); break; case Grounds.Circuit: Speedway(d, f, y); break; case Grounds.Cross: Motocross(d, f, y); break; case Grounds.Fair: Fair(d, f, y); break; }
             }
         }
         /// <summary>Dalle au sol, coupée au bord du carreau. `lift` : hauteur au-dessus du terrain.</summary>
@@ -24,7 +24,7 @@ namespace MarlowBay
         /// <summary>Chemin de service, du bout de la route à l'entrée.</summary>
         void Path(Draft d, Field f)
         {
-            var e = f.Gate - f.Road; float len = e.Length; if (d.Away((f.Gate + f.Road) * .5f) > len) return; var u = e * (1 / len); var side = new P2(-u.Z, u.X); var ink = new Ink(f.Restricted ? 0x66676A : 0x9A8E78, f.Restricted ? Surf.Asphalt : Surf.Dirt, 1); float half = 4, lift = d.Net.Fine ? .09f : .3f; int n = Mathf.CeilToInt((len + 6) / 3);
+            var e = f.Gate - f.Road; float len = e.Length; if (d.Away((f.Gate + f.Road) * .5f) > len) return; var u = e * (1 / len); var side = new P2(-u.Z, u.X); var ink = new Ink(f.Kind is Grounds.Aerodrome or Grounds.Cross ? 0x9A8E78 : 0x66676A, f.Kind is Grounds.Aerodrome or Grounds.Cross ? Surf.Dirt : Surf.Asphalt, 1); float half = 4, lift = d.Net.Fine ? .09f : .3f; int n = Mathf.CeilToInt((len + 6) / 3);
             for (int i = 0; i < n; i++) { MeshKit.Pin P(int k, int s) { var p = f.Road + u * (k * 3f - 3) + side * (s * half); return new(V3(p, Math.Max(City.Bed(p, out _), City.Bed(p + side * (-s * half * .5f), out _)) + lift), Vector3.Up, ink.Rgb); } d.Sheet(ink, P(i, -1), P(i, 1), P(i + 1, 1), P(i + 1, -1), true, false); }
         }
         void Runway(Draft d, Field f, float y)

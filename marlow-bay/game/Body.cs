@@ -19,11 +19,11 @@ namespace MarlowBay
         }
         public void Bind(Citizen c, Game g)
         {
-            Who = c; c.Embodied = true; flee = down = talk = call = sayT = 0; helping = null; greeted = false; patience = 0; murmur = 1 + c.Id % 7; reply = c.MetBy >= 0; heard = c.SayId; bubble.Visible = false; look.Wear(c); look.Pose = Pose.Move; var p = Stand(c, g, out _, out _); GlobalPosition = U.V(p, U.GroundY(p)); bubble.Position = Vector3.Up * (1.98f * look.Scale.Y + c.Id % 4 * .2f); ResetPhysicsInterpolation(); Visible = true;
+            Who = c; c.Embodied = true; flee = down = talk = call = sayT = 0; helping = null; greeted = false; patience = 0; murmur = 1 + c.Id % 7; reply = c.MetBy >= 0; heard = c.SayId; bubble.Visible = false; Reset2(); look.Wear(c); look.Pose = Pose.Move; var p = Stand(c, g, out _, out _); GlobalPosition = U.V(p, U.GroundY(p)); bubble.Position = Vector3.Up * (1.98f * look.Scale.Y + c.Id % 4 * .2f); ResetPhysicsInterpolation(); Visible = true;
             bool pet = c.Id % 8 == 3 && c.Now != Activity.Work; if (pet && dog == null) { dog = new MeshInstance3D { TopLevel = true, VisibilityRangeEnd = 90 }; AddChild(dog); } if (dog != null) { dog.Visible = pet; if (pet) { dogs ??= new[] { Dog(0x8A5A34), Dog(0x2A2522), Dog(0xD8C7A0) }; dog.Mesh = dogs[c.Id / 8 % 3]; dog.GlobalPosition = GlobalPosition; dog.ResetPhysicsInterpolation(); } }
         }
-        public static void Forget() => dogs = null;
-        public void Redress() { if (Who == null) return; look.Wear(Who); if (dog != null && dog.Visible) { dogs ??= new[] { Dog(0x8A5A34), Dog(0x2A2522), Dog(0xD8C7A0) }; dog.Mesh = dogs[Who.Id / 8 % 3]; } }
+        public static void Forget() => dogs = brollies = null;
+        public void Redress() { if (Who == null) return; look.Wear(Who); if (shade) { shade = false; Shelter(true); } if (dog != null && dog.Visible) { dogs ??= new[] { Dog(0x8A5A34), Dog(0x2A2522), Dog(0xD8C7A0) }; dog.Mesh = dogs[Who.Id / 8 % 3]; } }
         public void Unbind() { if (Who != null) Who.Embodied = false; Who = null; Visible = false; if (dog != null) dog.Visible = false; }
         static ArrayMesh Dog(int c)
         {
@@ -69,7 +69,7 @@ namespace MarlowBay
         }
         void Face(Vector3 d, float k) { d.Y = 0; if (d.LengthSquared() > .001f) GlobalBasis = GlobalBasis.Orthonormalized().Slerp(new Basis(Vector3.Up, -Mathf.DegToRad(U.Yaw(U.P(d)))), k).Orthonormalized(); }
         public void Chat(Vector3 to) { talk = 4; Face(to - GlobalPosition, 1); }
-        public void KnockDown(string why = "Got hit by a car", float time = 7) { if (down <= 0) { Game.I.Society.Hurt(Who, .45f, why); Say("Argh!"); } down = Mathf.Max(down, time); flee = call = 0; helping = null; }
+        public void KnockDown(string why = "Got hit by a car", float time = 7) { if (down <= 0) { Reset2(); Game.I.Society.Hurt(Who, .45f, why); Say("Argh!"); } down = Mathf.Max(down, time); flee = call = 0; helping = null; }
         /// <summary>Accourt auprès d'une personne à terre.</summary>
         public bool Help(Body b) { if (Busy || helping != null || b == this || Who.Hold != 0) return false; helping = b; Say("Hold on, I'm coming!"); return true; }
         public void Say(string t) { bubble.Text = t; bubble.Visible = true; sayT = 2.2f + t.Length * .045f; }
@@ -85,6 +85,7 @@ namespace MarlowBay
             if (sayT > 0 && (sayT -= dt) <= 0) bubble.Visible = false; if (heard != Who.SayId) { heard = Who.SayId; if (sayT <= 0 && down <= 0) Say(Who.Say); }
             if ((murmur -= dt) <= 0) { bool pair = look.Pose == Pose.Talk; murmur = pair ? 5.5f + Who.Id % 4 : 16 + Who.Id % 13; reply = !reply; if (!Busy && sayT <= 0 && Who.Hold == 0 && GlobalPosition.DistanceTo(g.Player.GlobalPosition) < 14) Say(g.Society.Line(Who, pair && reply)); }
             Vector3 pos = GlobalPosition, dir = Vector3.Zero, me = g.Player.GlobalPosition; float speed = 0; if (down > 0) { down -= dt; look.Pose = Pose.Down; look.Speed = 0; if (down <= 0) { Say("I need a doctor..."); Who.Doing = null; if (!Who.Travelling) g.Society.Think(Who); } return; }
+            if (React(dt, g, pos, me)) return;
             if (call > 0) { call -= dt; look.Pose = Pose.Phone; look.Speed = 0; Face(danger - pos, Mathf.Min(1, dt * 6)); return; }
             var pose = Pose.Move; P2? face = null;
             if (flee > 0)
@@ -100,9 +101,9 @@ namespace MarlowBay
             {
                 var at = Stand(Who, g, out pose, out face); var to = U.V(at, pos.Y) - pos; to.Y = 0; float d = to.Length(), pace = Who.Hold == 1 ? 0 : Who.Doing?.Id == "jog" || Who.Hurry ? 3.3f : 1.25f + Who.Id % 5 * .1f; bool blocked = g.Population.VehicleAhead(U.P(pos), U.P(-GlobalBasis.Z), 1.6f); patience = blocked ? patience + dt : Mathf.Max(0, patience - dt * .5f); if (patience > 2.5f) blocked = false; /* contourne une voiture arrêtée au lieu d'attendre sans fin */ if (Who.Travelling && Kerb(g)) { if ((stand += dt) < 25) blocked = true; } else stand = 0; if (Who.Travelling && d < 1.2f && !blocked) Who.Route.Advance(pace * dt);
                 if (d > .15f && !blocked) { dir = to / d; speed = Mathf.Min(d > 3 ? pace * 1.8f : pace * 1.12f, d / dt); pose = Pose.Move; } else if (Who.Hold == 1) face = g.Player.Pos;
-                if (!greeted && pos.DistanceTo(me) < 4 && g.Player.Car == null) { greeted = true; float o = Who.OpinionOf(Citizen.PlayerId); if (o < -.45f) { Say("Stay away from me!"); if (Who.Traits.Courage < .5f) Scare(me, 4); } else if (o > .3f) Say("Good to see you!"); else if (sayT <= 0 && Who.Traits.Outgoing > .6f) Say(g.Weather.Current == Weather.Rain ? "Some weather, huh?" : g.Clock.Hour < 12 ? "Morning!" : g.Clock.Hour < 18 ? "Afternoon." : "Evening!"); }
+                if (!greeted && pos.DistanceTo(me) < 4 && g.Player.Car == null) { greeted = true; float o = Who.OpinionOf(Citizen.PlayerId); if (o < -.45f) { Say("Stay away from me!"); if (Who.Traits.Courage < .5f) Scare(me, 4); } else if (o > .3f) { Say("Good to see you!"); hail = 2.4f; } else if (sayT <= 0 && Who.Traits.Outgoing > .6f) Say(g.Weather.Current == Weather.Rain ? "Some weather, huh?" : g.Clock.Hour < 12 ? "Morning!" : g.Clock.Hour < 18 ? "Afternoon." : "Evening!"); }
             }
-            pos += dir * speed * dt; float gy = U.GroundY(pos); pos.Y = Mathf.Lerp(pos.Y, gy, Mathf.Min(1, dt * 12)); GlobalPosition = pos; if (speed > .1f) Face(dir, Mathf.Min(1, dt * 8)); else if (face != null) Face(U.V(face.Value) - pos, Mathf.Min(1, dt * 6)); look.Pose = pose; look.Speed = speed; if (Art.Rich) Alive(pose, face, speed, gy, me, g);
+            pos += dir * speed * dt; float gy = U.GroundY(pos); pos.Y = Mathf.Lerp(pos.Y, gy, Mathf.Min(1, dt * 12)); GlobalPosition = pos; if (speed > .1f) Face(dir, Mathf.Min(1, dt * 8)); else if (face != null) Face(U.V(face.Value) - pos, Mathf.Min(1, dt * 6)); look.Pose = pose; look.Speed = speed; if (Art.Rich) Alive(pose, face, speed, gy, me, g); Notice(dt, g, pos, speed);
             if (dog != null && dog.Visible) { var t = pos + GlobalBasis.X * .75f + GlobalBasis.Z * .35f; var q = dog.GlobalPosition.Lerp(t, U.Exp(5, dt)); hop += dt * (4 + speed * 5); q.Y = gy + (speed > .2f ? Mathf.Abs(Mathf.Sin(hop)) * .05f : 0); dog.GlobalPosition = q; dog.GlobalBasis = GlobalBasis; }
         }
     }

@@ -58,6 +58,18 @@ namespace MarlowBay.Core
         public readonly P2[] BoatDocks;
         /// <summary>Bureau de l'aérodrome : on y achète des appareils. Il n'est pas dans la liste des terrains, qui sert à la vie des habitants.</summary>
         public Lot Terminal;
+        /// <summary>Points d'accès des lieux hors de la ville : on peut y repartir à pied.</summary>
+        public readonly List<P2> Havens = new List<P2>();
+        /// <summary>Véhicules laissés sur les lieux de loisirs et au port.</summary>
+        public static readonly (P2 At, float Yaw, string Id)[] Left =
+        {
+            (new P2(-150, -122), 180, "kestrel"), (new P2(-157, -122), 180, "vesper"), (new P2(-164, -122), 180, "minnow"), (new P2(-171, -122), 180, "regent"), (new P2(-300, -98), 0, "drover"), (new P2(-306, -98), 0, "porter"),
+            (new P2(-640, -226), 180, "burr"), (new P2(-644, -226), 180, "burr"), (new P2(-648, -226), 180, "burr"), (new P2(-652, -226), 180, "flea"), (new P2(-735, -222), 90, "drover"),
+            (new P2(2160, -196), 180, "mule"), (new P2(2168, -196), 180, "mule"), (new P2(2176, -196), 180, "porter"), (new P2(2110, -192), 180, "drover"),
+            (new P2(2222, 1800), 90, "ridgeback"), (new P2(2222, 1806), 90, "kestrel"), (new P2(1905, 1896), 0, "minnow"), (new P2(1911, 1896), 0, "porter")
+        };
+        /// <summary>Bateaux prêts à partir de la marina : bout de ponton, cap, modèle.</summary>
+        public static readonly (P2 At, float Yaw, string Id)[] Berths = { (new P2(2409, 1794.5f), 90, "skimmer"), (new P2(2409, 1836), 90, "dart"), (new P2(2409, 1848.5f), 90, "skimmer"), (new P2(2409, 1902.5f), 90, "dart") };
         /// <summary>Places de stationnement des appareils : terrain, lieu, cap (degrés), modèle garé d'office.</summary>
         /// <summary>Véhicules terrestres de la base.</summary>
         public static readonly (P2 At, float Yaw, string Id)[] Motors = { (new P2(402, 1938), 180, "sentry"), (new P2(407, 1938), 180, "sentry"), (new P2(412, 1938), 180, "sentry"), (new P2(421, 1936), 180, "quarter"), (new P2(427, 1936), 180, "quarter") };
@@ -84,8 +96,9 @@ namespace MarlowBay.Core
             Assign(LotKind.Hospital, District.Campus, "Campus Infirmary", 4); Assign(LotKind.Hospital, District.Nightlife, "Lantern Night Clinic", 2); Assign(LotKind.Garage, District.OldTown, "Cobble Lane Garage", 14); Assign(LotKind.Dealership, District.Industrial, "Foundry Motors", 5); Assign(LotKind.Clothes, District.OldTown, "Quayside Vintage", 20);
             Assign(LotKind.Hospital, District.Downtown, "Heron Street Clinic", 5); Assign(LotKind.Dealership, District.Shopping, "Tidewater Motors", 1); Assign(LotKind.Clothes, District.Shopping, "Salt & Thread", 6); Assign(LotKind.Clothes, District.Downtown, "Ledger Tailors", 12); Assign(LotKind.Garage, District.Port, "Rusty Gull Garage", 1); Assign(LotKind.Garage, District.Residential, "Corner Pit Garage", 9); Assign(LotKind.Armory, District.OldTown, "Harrow & Daughters Arms", 24); Assign(LotKind.Armory, District.Industrial, "Foundry Gun Works", 9); Assign(LotKind.Armory, District.Shopping, "Market Mile Outfitters", 11);
             foreach (var b in Blocks) { for (int k = 0; k < 9 && !b.Land; k++) b.Land = Map.Relief(b.Center + new P2((k % 3 - 1) * Size * .5f, (k / 3 - 1) * Size * .5f)) > Map.Sea - 2.5f; }
+            foreach (var k in Map.Decks) for (float x = k.X0; x <= k.X1 + 59; x += 60) for (float z = k.Z0; z <= k.Z1 + 59; z += 60) { var b = BlockAt(new P2(Math.Min(x, k.X1), Math.Min(z, k.Z1))); if (b != null) b.Land = true; }
             foreach (var r in Map.Roads) { for (float s = 0; s <= r.Length; s += 20) { var b = BlockAt(r.At(s)); if (b != null) b.Land = true; } if (r.Class == RoadClass.Street || r.Class == RoadClass.Boulevard) Parking(r); }
-            Markers(new Rng(seed + 5)); var at = Map.Airfield; Terminal = new Lot { Id = -1, Kind = LotKind.Airfield, Name = "Gannet Flying Club", Center = new P2(800, -281), W = 22, D = 11, H = 5.2f, Front = new P2(0, -1), Y = at.Y, District = District.Countryside, Road = Map.Nearest(at.Road, out float ts, out _), S = ts, Side = 1 }; Terminal.Door = Terminal.At(0, 6.6f); Terminal.Curb = Terminal.At(0, 9); Terminal.Stop = Terminal.At(0, 12);
+            Markers(new Rng(seed + 5)); var at = Map.Airfield; Terminal = new Lot { Id = -1, Kind = LotKind.Airfield, Name = "Gannet Flying Club", Center = new P2(800, -281), W = 22, D = 11, H = 5.2f, Front = new P2(0, -1), Y = at.Y, District = District.Countryside, Road = Map.Nearest(at.Road, out float ts, out _), S = ts, Side = 1 }; Terminal.Door = Terminal.At(0, 6.6f); Terminal.Curb = Terminal.At(0, 9); Terminal.Stop = Terminal.At(0, 12); foreach (var f in Map.Fields) if (!f.Restricted) Havens.Add(f.Gate);
         }
 
         public Block BlockAt(P2 p) { int i = (int)Math.Floor((p.X - Map.MinX) / Size), j = (int)Math.Floor((p.Z - Map.MinZ) / Size); return i < 0 || j < 0 || i >= BlocksX || j >= BlocksZ ? null : Blocks[i + j * BlocksX]; }
@@ -129,7 +142,7 @@ namespace MarlowBay.Core
         public float Height(P2 p, float y = float.NaN) => Height(p, y, out _);
         public float Height(P2 p, float y, out Spot k)
         {
-            k = Map.Look(p, y); if (k.Zone != Zone.Ground) return k.Y; foreach (var d in Docks) if (d.On(p)) return Math.Max(k.Y, Dock.Deck); return Pads(p, k);
+            k = Map.Look(p, y); if (k.Zone != Zone.Ground) return k.Y; foreach (var d in Docks) if (d.On(p)) return Math.Max(k.Y, Dock.Deck); if (Map.OnDeck(p, out float deck)) return Math.Max(k.Y, deck); return Pads(p, k) + Map.Bump(p);
         }
         /// <summary>Terrain et terrasses des bâtiments, sous les ponts et les pontons : ce que dessine le maillage du sol.</summary>
         public float Bed(P2 p, out Spot k) { k = Map.Bed(p); return k.Zone == Zone.Ground ? Pads(p, k) : k.Y; }
@@ -187,7 +200,7 @@ namespace MarlowBay.Core
         bool Fits(Lot l)
         {
             float m = l.District == District.OldTown ? 1.6f : 3; foreach (var o in Lots) if (Overlap(l, o, m)) return false; float w = l.W + l.Flank * 2, deep = l.D + l.Yard; int nx = Math.Max(2, (int)Math.Ceiling(w / 6)), nz = Math.Max(2, (int)Math.Ceiling(deep / 6));
-            for (int i = 0; i <= nx; i++) for (int j = 0; j <= nz; j++) { if (i > 0 && j > 0 && i < nx && j < nz && (i + j) % 2 == 1) continue; var p = l.At(w * ((float)i / nx - .5f), l.D * .5f - deep * (1 - (float)j / nz)); if (Map.Clear(p, 2.2f) < 1.4f) return false; var k = Map.Look(p); if (k.Zone != Zone.Ground || k.Y < Map.WaterLevel(p) + 1.3f || Math.Abs(k.Y - l.Y) > 4.2f) return false; } return true;
+            for (int i = 0; i <= nx; i++) for (int j = 0; j <= nz; j++) { if (i > 0 && j > 0 && i < nx && j < nz && (i + j) % 2 == 1) continue; var p = l.At(w * ((float)i / nx - .5f), l.D * .5f - deep * (1 - (float)j / nz)); if (Map.Clear(p, 2.2f) < 1.4f || Map.FieldAt(p, 12) != null) return false; foreach (var f in Map.Fields) if (f.Track(p) < 9) return false; var k = Map.Look(p); if (k.Zone != Zone.Ground || k.Y < Map.WaterLevel(p) + 1.3f || Math.Abs(k.Y - l.Y) > 4.2f) return false; } return true;
         }
 
         /// <summary>Remplit un côté de rue, de carrefour à carrefour.</summary>

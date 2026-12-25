@@ -2,10 +2,13 @@ using System;
 
 namespace MarlowBay.Core
 {
-    /// <summary>Grand terrain aplani hors du réseau de rues : aérodrome, base militaire. Rectangle aligné sur les axes de la carte.</summary>
+    public enum Grounds { Fort, Aerodrome, Harbor, Marina, Circuit, Cross, Fair }
+    /// <summary>Grand terrain aplani hors du réseau de rues : aérodrome, base, ports, circuits. Rectangle aligné sur les axes de la carte.</summary>
     public sealed class Field
     {
-        public string Name; public P2 Center; public float W, D, Y;
+        public string Name; public Grounds Kind; public P2 Center; public float W, D, Y;
+        /// <summary>Largeur gardée plate autour du terrain, puis longueur du raccord au relief. Un quai tombe presque à pic dans l'eau.</summary>
+        public float Flat = 18, Blend = 30;
         /// <summary>Piste d'envol, d'ouest en est : axe, extrémités et largeur.</summary>
         public float RunwayZ, RunwayX0, RunwayX1, RunwayW;
         /// <summary>Bout de route le plus proche, et entrée du terrain.</summary>
@@ -23,11 +26,17 @@ namespace MarlowBay.Core
     public static partial class Map
     {
         public static readonly Field Base = new Field { Name = "Fort Petrel", Center = new P2(235, 1915), W = 650, D = 150, Y = 2.1f, RunwayZ = 1868, RunwayX0 = -78, RunwayX1 = 546, RunwayW = 30, Road = new P2(640, 1965), Gate = new P2(560, 1962), Restricted = true };
-        public static readonly Field Airfield = new Field { Name = "Gannet Airfield", Center = new P2(545, -306), W = 620, D = 66, Y = 2, RunwayZ = -319, RunwayX0 = 244, RunwayX1 = 742, RunwayW = 22, Road = new P2(905, -352), Gate = new P2(856, -326) };
-        public static readonly Field[] Fields = { Base, Airfield };
+        public static readonly Field Airfield = new Field { Name = "Gannet Airfield", Kind = Grounds.Aerodrome, Center = new P2(545, -306), W = 620, D = 66, Y = 2, RunwayZ = -319, RunwayX0 = 244, RunwayX1 = 742, RunwayW = 22, Road = new P2(905, -352), Gate = new P2(856, -326) };
+        /// <summary>Port de commerce gagné sur la mer, port de plaisance, circuit de vitesse, terrain de motocross, fête foraine.</summary>
+        public static readonly Field Harbor = new Field { Name = "Gull Harbor Terminal", Kind = Grounds.Harbor, Center = new P2(2202, -275), W = 232, D = 200, Y = 2.4f, Flat = 0, Blend = 16, Road = new P2(2140, -148), Gate = new P2(2140, -175) };
+        public static readonly Field Marina = new Field { Name = "Seacliff Marina", Kind = Grounds.Marina, Center = new P2(2245, 1855), W = 90, D = 190, Y = 2.2f, Flat = 0, Blend = 16, Road = new P2(2165, 1835), Gate = new P2(2200, 1835) };
+        public static readonly Field Speedway = new Field { Name = "Cape Speedway", Kind = Grounds.Circuit, Center = new P2(-230, -225), W = 500, D = 290, Y = 2.6f, Road = new P2(-218, -45), Gate = new P2(-218, -80) };
+        public static readonly Field Quarry = new Field { Name = "Old Quarry Motocross", Kind = Grounds.Cross, Center = new P2(-690, -285), W = 250, D = 150, Y = 2.6f, Road = new P2(-690, -185), Gate = new P2(-690, -210) };
+        public static readonly Field Fairground = new Field { Name = "Northcape Fair", Kind = Grounds.Fair, Center = new P2(1960, 1945), W = 170, D = 116, Y = 2.4f, Road = new P2(1960, 1858), Gate = new P2(1960, 1887) };
+        public static readonly Field[] Fields = { Base, Airfield, Harbor, Marina, Speedway, Quarry, Fairground };
         /// <summary>Terrain aménagé sous un point, s'il y en a un.</summary>
         public static Field FieldAt(P2 p, float margin = 0) { foreach (var f in Fields) if (f.Has(p, margin)) return f; return null; }
         /// <summary>Aplanit les terrains : plat jusqu'à 18 m autour, puis raccord doux au relief.</summary>
-        static double Level(double x, double z, double y) { foreach (var f in Fields) { float e = f.Edge(new P2((float)x, (float)z)); if (e < 48) y = f.Y + (y - f.Y) * Smooth(18, 48, e); } return y; }
+        static double Level(double x, double z, double y) { foreach (var f in Fields) { float e = f.Edge(new P2((float)x, (float)z)); if (e < f.Flat + f.Blend) y = f.Y + (y - f.Y) * Smooth(f.Flat, f.Flat + f.Blend, e); } return y; }
     }
 }

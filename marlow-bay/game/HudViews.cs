@@ -42,7 +42,7 @@ namespace MarlowBay
         {
             int m = G.Save.Money; if (money < 0) { money = target = m; } if (m != target) { delta = m - target; target = m; flash = 2.2f; } if (flash > 0) flash -= dt; money = Mathf.Abs(money - m) < 1 ? m : Mathf.Lerp(money, m, U.Exp(7, dt));
             if ((placeT -= dt) <= 0) { placeT = .4f; place = City.PlaceName(G.Player.Pos); } int h = (int)G.Clock.Hour, min = (int)((G.Clock.Hour - h) * 60); clock = $"{h:00}:{min:00}"; bool night = G.Clock.Hour < 6.2f || G.Clock.Hour > 19.8f; sky = G.Weather.Current switch { Weather.Rain or Weather.Storm => "rain", Weather.Cloudy or Weather.Fog => "cloud", _ => night ? "moon" : "sun" };
-            bool blink = G.Law.State is LawState.Searching or LawState.Investigating && Time.GetTicksMsec() / 450 % 2 == 0; return $"{(int)money}|{clock}|{sky}|{place}|{G.Clock.Day}|{G.Law.State}|{G.Law.Heat}|{blink}|{(int)(Mathf.Max(0, flash) * 20)}|{Size.X}";
+            bool blink = G.Law.State is LawState.Searching or LawState.Investigating && Time.GetTicksMsec() / 450 % 2 == 0; return $"{(int)money}|{clock}|{sky}|{place}|{G.Clock.Day}|{G.Law.State}|{G.Law.Heat}|{blink}|{(G.Law.State == LawState.Stop ? (int)(G.Law.Evading * 40) + (Time.GetTicksMsec() / 450 % 2 == 0 ? 100 : 0) + (G.Player.Speed < 3 ? 1000 : 0) : 0)}|{(int)(Mathf.Max(0, flash) * 20)}|{Size.X}";
         }
         protected override void Paint()
         {
@@ -51,6 +51,7 @@ namespace MarlowBay
             Pen.Line(new Vector2(20, 70), new Vector2(w - 20, 70), Ui.Edge, 2); Icon.Draw("pin", new Vector2(36, 96), 14, Ui.Teal); Ui.Write(Ui.Regular, new Vector2(60, 105), place.Length > 15 && lit ? place[..13] + "…" : place, 28, Hud.Ink); if (lit) Ui.Write(Ui.Bold, new Vector2(w - 190, 106), $"{(delta > 0 ? "+" : "-")}${Mathf.Abs(delta):N0}", 30, tone, HorizontalAlignment.Right, 170); else Ui.Write(Ui.Regular, new Vector2(w - 140, 105), "Day " + G.Clock.Day, 26, Ui.Dim, HorizontalAlignment.Right, 120);
             var law = G.Law.State; if (law == LawState.Clear) return; bool on = Time.GetTicksMsec() / 450 % 2 == 0; float y = 136;
             if (law == LawState.Investigating) { DrawStyleBox(Ui.Card, new Rect2(w - 236, y, 236, 50)); Icon.Draw("eye", new Vector2(w - 206, y + 25), 17, on ? Ui.Blue : Ui.Dim); Ui.Write(Ui.Regular, new Vector2(w - 178, y + 34), "Investigating", 27, Hud.Ink); return; }
+            if (law == LawState.Stop) { DrawStyleBox(Ui.Box(new Color(.1f, .2f, .42f, .88f), 20, on ? Ui.Blue : Ui.Edge), new Rect2(w - 300, y, 300, 62)); Icon.Draw("star", new Vector2(w - 268, y + 27), 16, on ? Ui.Blue : Hud.Ink); Ui.Write(Ui.Bold, new Vector2(w - 240, y + 37), G.Player.Speed < 3 ? "WAIT HERE" : "PULL OVER", 28, Hud.Ink); Ui.Bar(new Rect2(w - 284, y + 48, 268, 6), G.Law.Evading, Ui.Red); return; }
             bool seek = law == LawState.Searching; float bw = seek ? 316 : 236; DrawStyleBox(Ui.Box(seek ? Ui.Dark : new Color(.42f, .07f, .06f, .8f), 20, seek ? Ui.Edge : Ui.Red), new Rect2(w - bw, y, bw, 56)); for (int i = 0; i < 5; i++) Icon.Draw("star", new Vector2(w - bw + 34 + i * 42, y + 29), 17, i < G.Law.Heat ? seek && on ? new Color(Hud.Amber, .35f) : Hud.Amber : new Color(1, 1, 1, .2f)); if (seek) Ui.Write(Ui.Bold, new Vector2(w - 88, y + 38), "HIDE", 27, Hud.Ink);
         }
     }
@@ -70,13 +71,14 @@ namespace MarlowBay
     /// <summary>Compteur de vitesse en arc, nom et état du véhicule.</summary>
     public sealed partial class SpeedView : HudView
     {
-        protected override string State(float dt) { var v = G.Player.Car; Visible = v != null; return v == null ? "" : $"{(int)(G.Player.Speed * 3.6f)}|{(int)v.Health}|{v.Id}" + (v.IsAir ? $"|{(int)v.Alt}|{(int)(v.Power * 40)}|{Time.GetTicksMsec() / 250 % 2}" : ""); }
+        protected override string State(float dt) { var v = G.Player.Car; Visible = v != null; return v == null ? "" : $"{(int)(G.Player.Speed * 3.6f)}|{(int)v.Health}|{v.Id}|{v.Gear}|{(int)(v.Revs * 30)}" + (v.IsAir ? $"|{(int)v.Alt}|{(int)(v.Power * 40)}|{Time.GetTicksMsec() / 250 % 2}" : ""); }
         protected override void Paint()
         {
             var v = G.Player.Car; if (v == null) return; var c = new Vector2(Size.X / 2, 132); const float R = 112; float a0 = Mathf.DegToRad(160), a1 = Mathf.DegToRad(380), kmh = G.Player.Speed * 3.6f, top = v.Spec.TopSpeed * 3.6f, part = Mathf.Clamp(kmh / top, 0, 1);
             Pen.Circle(c, R + 14, Ui.Dark); Pen.Arc(c, R + 14, 0, Mathf.Tau, Ui.Edge, 2); Pen.Arc(c, R, a0, a1, new Color(1, 1, 1, .16f), 12); if (part > .005f) Pen.Arc(c, R, a0, Mathf.Lerp(a0, a1, part), part > .85f ? Ui.Red : Hud.Amber, 12);
             for (int i = 0; i <= 8; i++) { var d = Vector2.FromAngle(Mathf.Lerp(a0, a1, i / 8f)); Pen.Line(c + d * (R - 13), c + d * (R - (i % 2 == 0 ? 25 : 20)), new Color(1, 1, 1, .5f), 2.5f); }
             Ui.Write(Ui.Bold, c + new Vector2(-R, 18), $"{(int)kmh}", 74, Hud.Ink, HorizontalAlignment.Center, R * 2); bool stall = v.IsAir && !v.Spec.Heli && !v.Landed && v.Alt > 4 && G.Player.Speed < v.Spec.Stall * 1.05f; Ui.Write(Ui.Regular, c + new Vector2(-R, 48), v.IsAir ? $"km/h   {(int)Mathf.Max(0, v.Alt)} m" : "km/h", 25, Ui.Dim, HorizontalAlignment.Center, R * 2);
+            if (!v.IsAir && !v.IsBoat) { Pen.Arc(c, R - 34, a0, a1, new Color(1, 1, 1, .14f), 5); if (v.Revs > .02f) Pen.Arc(c, R - 34, a0, Mathf.Lerp(a0, a1, Mathf.Min(1, v.Revs)), v.Revs > .93f ? Ui.Red : Ui.Teal, 5); Ui.Write(Ui.Bold, c + new Vector2(-R, -40), v.Gear < 0 ? "R" : v.Gear == 0 ? "N" : v.Gear.ToString(), 30, Hud.Amber, HorizontalAlignment.Center, R * 2); }
             if (v.IsAir && !v.Spec.Heli) { Pen.Arc(c, R - 34, a0, a1, new Color(1, 1, 1, .14f), 5); if (v.Power > .01f) Pen.Arc(c, R - 34, a0, Mathf.Lerp(a0, a1, v.Power), Ui.Teal, 5); if (stall && Time.GetTicksMsec() / 250 % 2 == 0) Ui.Write(Ui.Bold, c + new Vector2(-R, -44), "STALL", 28, Ui.Red, HorizontalAlignment.Center, R * 2); }
             var k = v.Health < 30 ? Ui.Red : v.Health < 60 ? Hud.Amber : Ui.Green; Icon.Draw("garage", c + new Vector2(-48, 76), 10, k); Ui.Bar(new Rect2(c.X - 30, c.Y + 71, 82, 10), v.Health / 100, k);
         }
@@ -111,7 +113,7 @@ namespace MarlowBay
         string text = "", head = "", time = ""; float left; readonly TextParagraph par = new();
         protected override string State(float dt)
         {
-            var r = G.Runner; Visible = r.Active != null; if (r.Active == null) { text = ""; return ""; } var s = r.Step; string t = s.Text; if (s.Needs != null && (G.Player.Car == null || G.Player.Car.Spec.Class != s.Needs)) t += $"\nYou need a {s.Needs.ToString().ToLowerInvariant()}.";
+            var r = G.Runner; if (G.Race.Active) { var w = G.Race; Visible = true; string q = w.Hold ? "Get ready" : $"{Racing.Stamp(w.Clock)}    lap {Racing.Stamp(w.Clock - w.Mine.LapAt)}"; head = $"LAP {Mathf.Clamp(w.Mine.Lap + 1, 1, w.On.Laps)} OF {w.On.Laps}" + (w.Trial ? "   TIME TRIAL" : $"   POSITION {w.Place} OF {w.Field.Count}"); time = ""; if (q != text) { text = q; par.Clear(); par.Width = Size.X - 116; par.AddString(q, Ui.Bold, 32); } return head + text; } Visible = r.Active != null; if (r.Active == null) { text = ""; return ""; } var s = r.Step; string t = s.Text; if (s.Needs != null && (G.Player.Car == null || G.Player.Car.Spec.Class != s.Needs)) t += $"\nYou need a {s.Needs.ToString().ToLowerInvariant()}.";
             head = s.Kind == StepKind.Race ? $"GATE {r.GateIndex + 1} OF {s.Gates.Length}" : r.Active.Title.ToUpperInvariant(); if (r.Target is { } to) { float d = P2.Distance(to, G.Player.Pos); head += d < 1000 ? $"   {(int)(d / 10) * 10} m" : $"   {d / 1000:0.0} km"; } left = s.TimeLimit > 0 ? r.TimeLeft / s.TimeLimit : -1; time = s.TimeLimit > 0 ? $"{(int)r.TimeLeft / 60}:{(int)r.TimeLeft % 60:00}" : "";
             if (t != text) { text = t; par.Clear(); par.Width = Size.X - 116; par.AddString(t, Ui.Bold, 32); } return head + text + time + (left is > 0 and < .2f && Time.GetTicksMsec() / 300 % 2 == 0);
         }

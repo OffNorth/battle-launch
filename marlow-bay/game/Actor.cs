@@ -10,7 +10,7 @@ namespace MarlowBay
     /// </summary>
     public sealed partial class Actor : Node3D
     {
-        enum Mode { Wait, Out, Lying, Rising, Flee, Protest, Call, Guard }
+        enum Mode { Wait, Out, Lying, Rising, Flee, Protest, Call, Guard, Stay }
         public Human Look; public Citizen Who; public bool Law, Brave; Game g; Mode mode; float t, age, clear; Vector3 from, to, danger; float yaw0, yaw1, seatY; bool thrown, wall; float probe, gone; Label3D bubble; float sayT; int seed; Vehicle ride; int side; Vector3 seat, land;
         public P2 Pos => U.P(GlobalPosition); public bool Down => mode is Mode.Lying or Mode.Rising || mode == Mode.Out && thrown && t > Haul + .3f; public bool Fled => mode == Mode.Flee; public bool Landed => mode is not (Mode.Wait or Mode.Out); public bool Finished;
         // ---- Blessures -----------------------------------------------------------------------
@@ -21,7 +21,7 @@ namespace MarlowBay
         {
             var a = new Actor { g = g, Name = "Actor", seed = seed, Law = law, Who = who, Brave = who != null ? who.Traits.Courage > .62f : seed % 5 < 2 }; g.Population.AddChild(a); a.Look = Human.Create(a); a.Dress(); return a;
         }
-        public void Dress() { if (Who != null) Look.Wear(Who); else if (soldier) Look.WearSoldier(seed); else Look.WearRandom(seed, Law); }
+        public void Dress() { if (Who != null) Look.Wear(Who); else if (soldier) Look.WearSoldier(seed); else if (spot?.Work is { } job && job != Job.Officer) Look.WearJob(seed, job); else if (spot?.Work == Job.Officer) Look.WearRandom(seed, true); else Look.WearRandom(seed, Law); }
         static readonly string[] Shouts = { "Hey! What are you doing?!", "Let go of me!", "Whoa! Hey!", "Get off!" }, Angry = { "That's my car! Come back here!", "I'm calling the constables!", "You won't get far with it!" }, Afraid = { "Take it! Just take it!", "Please don't hurt me!", "Help! Somebody!" };
         public void Say(string s)
         {
@@ -55,7 +55,7 @@ namespace MarlowBay
         string Pick(string[] l) => l[(seed + (int)(age * 3)) % l.Length];
         /// <summary>Un habitant suivi par Society reprend sa vie à l'endroit où il se trouve.</summary>
         void Drop() { if (Who == null) return; var c = Who; Who = null; g.Population.Resume(c, GlobalTransform, danger, 0); Finished = true; }
-        public void Scare(Vector3 at, float time) { if (mode is Mode.Protest or Mode.Call) { mode = Mode.Flee; t = 0; danger = at; Say(Pick(Afraid)); } }
+        public void Scare(Vector3 at, float time) { if (mode is Mode.Protest or Mode.Call or Mode.Stay) { Look.Act = null; Look.Watch = null; age = 0; mode = Mode.Flee; t = 0; danger = at; Say(Pick(Afraid)); } }
         public void Tick(float dt)
         {
             if (Finished) return; age += dt; t += dt; if (sayT > 0 && (sayT -= dt) <= 0) bubble.Visible = false; Look.Speaking = sayT > .4f; Look.Speed = 0;
@@ -68,9 +68,9 @@ namespace MarlowBay
                 case Mode.Protest: Look.Act = "no"; Look.Watch = g.Player.GlobalPosition + Vector3.Up; Face(g.Player.GlobalPosition - GlobalPosition, dt); if (t > 3.5f) { Look.Act = null; mode = Mode.Call; t = 0; Say("Constables? Someone just stole a car!"); } break;
                 case Mode.Call: Look.Pose = Pose.Phone; if (t > 5) { mode = Mode.Flee; t = 3; Look.Pose = Pose.Move; } break;
                 case Mode.Flee: Run(dt); break;
-                case Mode.Guard: Watch(dt); break;
+                case Mode.Guard: Watch(dt); break; case Mode.Stay: Stay(dt); break;
             }
-            float far = P2.Distance(Pos, g.Player.Pos); if (!soldier && Landed && (far > 95 || age > 14 && far > 45)) Finished = true;
+            float far = P2.Distance(Pos, g.Player.Pos); if (!soldier && Landed && mode != Mode.Stay && (far > 95 || age > 14 && far > 45)) Finished = true;
         }
         void Face(Vector3 d, float dt) { d.Y = 0; if (d.LengthSquared() > .001f) GlobalBasis = GlobalBasis.Orthonormalized().Slerp(new Basis(Vector3.Up, -Mathf.DegToRad(U.Yaw(U.P(d)))), Mathf.Min(1, dt * 7)).Orthonormalized(); }
         void Run(float dt)

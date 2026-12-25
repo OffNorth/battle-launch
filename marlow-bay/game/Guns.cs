@@ -71,7 +71,7 @@ namespace MarlowBay
                 case Friend f: g.Online.Hit(f, dmg, false); break;
                 case Body b: if (b.IsDown) return; b.Who.Remember(MemoryKind.Hurt, Citizen.PlayerId, g.Clock.Total); b.KnockDown("Got shot", 14); Hot = 60; g.Report(b.Who.Job == Job.Officer ? Crime.RammedPolice : Crime.ArmedAssault, b.Who.Name + " was shot"); break;
                 case Actor a: { bool foe = a.Hostile; if (a.Guard) g.Garrison.Provoke(); if (a.Hit(dmg)) { Hot = 60; g.Report(a.Law ? Crime.RammedPolice : Crime.ArmedAssault, a.Guard ? "A guard is down" : "Someone was shot"); } else if (!foe) a.Scare(g.Player.GlobalPosition, 8); break; }
-                case Police.Unit u: u.Life -= dmg; Hot = 60; if (u.Life <= 0 && !u.Down) { g.Police.Fell(u); g.Report(Crime.ArmedAssault, "A constable is down"); } break;
+                case Police.Cop u: u.Life -= dmg; Hot = 60; if (u.Life <= 0 && !u.Down) { g.Police.Fell(u); g.Report(Crime.ArmedAssault, "A constable is down"); } break;
             }
         }
 
@@ -88,7 +88,7 @@ namespace MarlowBay
         public void Blast(Vector3 at, float r, float damage, bool mine, Vehicle self = null)
         {
             g.Fx.Fire(at, r); Sfx.Boom(at); if (mine) g.Online.Boom(at, r); foreach (var v in g.Population.All) { float d = v.GlobalPosition.DistanceTo(at); if (v == self || d > r) continue; float k = 1 - d / r; v.Shot(damage * k * 4); v.Shove(((v.GlobalPosition - at).Normalized() + Vector3.Up * .8f) * k * 6); }
-            foreach (var m in Marks()) { float d = m.Foot.DistanceTo(at); if (d > r) continue; switch (m.Who) { case Body b: b.KnockDown("Caught in an explosion", 14); break; case Actor a: a.Hit(damage * 2 * (1 - d / r)); break; case Police.Unit u: u.Life -= damage * (1 - d / r) * 2; if (u.Life <= 0 && !u.Down) g.Police.Fell(u); break; } }
+            foreach (var m in Marks()) { float d = m.Foot.DistanceTo(at); if (d > r) continue; switch (m.Who) { case Body b: b.KnockDown("Caught in an explosion", 14); break; case Actor a: a.Hit(damage * 2 * (1 - d / r)); break; case Police.Cop u: u.Life -= damage * (1 - d / r) * 2; if (u.Life <= 0 && !u.Down) g.Police.Fell(u); break; } }
             float me = g.Player.GlobalPosition.DistanceTo(at); if (me < r) g.Player.Hurt(damage * (1 - me / r)); g.Population.Panic(at, 90, 10); if (mine && g.Population.Crowd(at, 120) > 0) g.Report(Crime.ArmedAssault, "Explosion reported");
         }
     }

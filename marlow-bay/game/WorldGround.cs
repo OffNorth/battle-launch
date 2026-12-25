@@ -14,7 +14,7 @@ namespace MarlowBay
             /// <summary>Décor qui porte ombre ; sols, sans ombre portée.</summary>
             public Block B; public MeshKit K, G; public Net Net; public readonly List<(Vector3 c, Vector3 s, Basis b)> Boxes = new(); public readonly List<Vector3> Faces = new(); public readonly List<(string text, Vector3 at, Vector3 dir, float width, bool dark)> Signs = new(); public Rng R;
             float x0, z0, x1, z1; readonly List<MeshKit.Pin> a = new(), b = new();
-            public Draft(Block t, Net net) { B = t; Net = net; float h = City.Size * .5f; x0 = t.Center.X - h; x1 = t.Center.X + h; z0 = t.Center.Z - h; z1 = t.Center.Z + h; }
+            public Draft(Block t, Net net, float half = City.Size * .5f) { B = t; Net = net; float h = half; x0 = t.Center.X - h; x1 = t.Center.X + h; z0 = t.Center.Z - h; z1 = t.Center.Z + h; }
             public bool Has(Vector3 p) => p.X >= x0 && p.X < x1 && p.Z >= z0 && p.Z < z1;
             public bool Has(P2 p) => p.X >= x0 && p.X < x1 && p.Z >= z0 && p.Z < z1;
             public float Away(P2 p) => Mathf.Max(Mathf.Max(x0 - p.X, p.X - x1), Mathf.Max(z0 - p.Z, p.Z - z1));
