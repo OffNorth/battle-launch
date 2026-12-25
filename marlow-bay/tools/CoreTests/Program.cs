@@ -171,6 +171,14 @@ static class Program
             float Hide(float x) { var l = new LawSystem(); l.Report(Crime.HitPedestrian, default, true, 0, 4); float t = 0; while (l.State != LawState.Clear && t < 200) { l.Tick(.1f, new P2(x, 0), false, 300, 0, 4); t += .1f; } return t; }
             float near = Hide(20), far = Hide(600); Is(near < 60 && far < near * .7f, $"{near:0} s sur place, {far:0} s au loin");
         });
+        Test("graphismes : monte tant que c'est fluide, redescend et retient sa limite", () =>
+        {
+            // Téléphone simulé : au-dessus de « holds », l'image prend trop de temps et la résolution s'effondre.
+            (int level, int moves, Tuner t) Phone(int from, int holds, float free, float minutes, Tuner t = null) { t ??= new Tuner(); int level = from, moves = 0; for (float s = 0; s < minutes * 60; s += .05f) { bool ok = level <= holds; int to = t.Tick(.05f, level, ok ? .0335f : .05f, 1 / 30f, ok ? 1 : .6f, 1, free); if (to != level) { moves++; level = to; } } return (level, moves, t); }
+            var a = Phone(1, 3, 3000, 10); Is(a.level == 3 && a.moves == 2, $"bon téléphone : {a.level}, {a.moves} changements"); var b = Phone(1, 2, 3000, 30); Is(b.level == 2 && b.moves == 3 && b.t.Ceiling == 2, $"moyen : {b.level}, {b.moves} changements");
+            var c = Phone(3, 1, 3000, 5); Is(c.level == 1 && c.moves == 2, $"modeste : {c.level}, {c.moves}"); var d = Phone(1, 3, 600, 10); Is(d.level == 1 && d.moves == 0, "ne monte pas sans mémoire"); var e = Phone(3, 3, 200, 1); Is(e.level == 1, $"mémoire presque pleine : {e.level}");
+            var f = Phone(0, 0, 100, 5); Is(f.level == 0, "Low ne change jamais tout seul"); var g = Phone(2, 3, 3000, .2f); g.t.Alarm = true; Is(g.t.Tick(.05f, 2, .033f, 1 / 30f, 1, 1, 3000) == 1, "alerte du système");
+        });
         Test("police : arrestation à l'arrêt", () => { var l = new LawSystem(); l.Report(Crime.CarTheft, default, true, 0, 1); bool a = false; for (int i = 0; i < 40 && !a; i++) a = l.Tick(.1f, default, true, 2, 0, -1); Is(a && l.State == LawState.Clear, "pas arrêté"); });
 
         Test("économie : achats tout ou rien", () =>

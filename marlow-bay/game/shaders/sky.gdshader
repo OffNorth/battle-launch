@@ -31,7 +31,7 @@ void sky() {
 		c = mix(c, k, a * smoothstep(0.015, 0.16, d.y) * 0.94);
 	}
 	if (AT_CUBEMAP_PASS) {
-		float a = atan(d.x, d.z) * 7.0, i = floor(a), f = fract(a), tall = 0.06 + 0.30 * pow(h1(vec2(i, 1.0)), 2.2);
+		float a = atan(d.x, d.z) * 7.0, i = floor(a), f = fract(a), tall = 0.05 + 0.11 * pow(h1(vec2(i, 1.0)), 2.2); // plus haut, une tour isolée faisait une tache noire sur la route mouillée
 		if (d.y < tall && d.y > -0.02) { float side = 0.45 + 0.55 * clamp(dot(normalize(vec3(-d.x, 0.0, -d.z)), to_sun) * 0.8 + 0.4, 0.0, 1.0), win = step(0.35, fract(f * 5.0)) * step(0.4, fract(d.y * 38.0)); c = mix(vec3(0.42, 0.39, 0.35), vec3(0.30, 0.34, 0.38), h1(vec2(i, 5.0))) * (street * 1.6 + sun_color * 0.25 * disc) * side * (1.0 - 0.55 * win); }
 		else if (d.y <= -0.02) c = street;
 	} else if (d.y < 0.0) c = mix(horizon, street, smoothstep(0.0, -0.25, d.y));

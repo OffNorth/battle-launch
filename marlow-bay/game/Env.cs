@@ -38,9 +38,9 @@ namespace MarlowBay
         void Daylight(float up, float day, float dusk, bool moon, float gloom, WeatherSystem w, float dt)
         {
             drift += new Vector2(.0021f, .0009f) * dt * (1 + w.Rain * 2); RenderingServer.GlobalShaderParameterSet("drift", drift); RenderingServer.GlobalShaderParameterSet("sun_dir", Sun.Basis.Z); float e = (moon ? .03f : 1.6f * Mathf.Clamp(up * 5 + .12f, 0, 1)) * (1 - gloom * .82f); Sun.LightEnergy = e + flash * 2;
-            var warm = L(1, .94f, .84f).Lerp(L(1, .52f, .24f), dusk); Sun.LightColor = moon ? new Color(.62f, .74f, 1) : new Color(warm.X, warm.Y, warm.Z); E.TonemapExposure = Mathf.Lerp(1.6f, .86f, day) + dusk * .1f;
+            var warm = L(1, .94f, .84f).Lerp(L(1, .52f, .24f), dusk); Sun.LightColor = moon ? new Color(.62f, .74f, 1) : new Color(warm.X, warm.Y, warm.Z); E.TonemapExposure = Mathf.Lerp(1.75f, .78f, day) + dusk * .1f;
             // Moitié ciel, moitié lumière renvoyée par la rue et les murs : les ombres restent lisibles et à peine bleutées.
-            var fill = L(.030f, .040f, .070f).Lerp(L(.60f, .60f, .60f), day).Lerp(L(.50f, .42f, .40f), dusk * .7f).Lerp(L(.40f, .42f, .44f) * (day + .05f), gloom); E.AmbientLightColor = new Color(fill.X, fill.Y, fill.Z).LinearToSrgb();
+            var fill = L(.044f, .054f, .086f).Lerp(L(.60f, .60f, .60f), day).Lerp(L(.50f, .42f, .40f), dusk * .7f).Lerp(L(.40f, .42f, .44f) * (day + .05f), gloom); E.AmbientLightColor = new Color(fill.X, fill.Y, fill.Z).LinearToSrgb();
             Vector3 zen = L(.006f, .010f, .026f).Lerp(L(.12f, .29f, .70f), day).Lerp(L(.10f, .14f, .33f), dusk * .7f), hor = L(.022f, .030f, .052f).Lerp(L(.60f, .78f, .96f), day).Lerp(L(.86f, .46f, .24f), dusk * .75f); float grey = .03f + .42f * day; zen = zen.Lerp(L(.9f, .96f, 1.04f) * grey, gloom); hor = hor.Lerp(L(1.0f, 1.03f, 1.07f) * grey * 1.15f, gloom);
             var fog = hor.Lerp(zen, .15f) * .92f; E.FogLightColor = new Color(fog.X, fog.Y, fog.Z).LinearToSrgb(); E.FogSunScatter = moon ? 0 : .12f * day; E.FogDensity = w.Current == Weather.Fog ? .013f : Mathf.Lerp(.0009f, .0038f, w.Rain);
             // Les reflets se recalculent quand le ciel change : une fois par seconde suffit.
@@ -63,19 +63,23 @@ namespace MarlowBay
     /// <summary>Quatre niveaux de graphismes et résolution dynamique.</summary>
     public sealed class Quality
     {
-        public static readonly string[] Names = { "Low", "Medium", "High", "Ultra" }; public int Level { get; private set; } = -1; public int MaxPeople, MaxCars; public bool Flights = true; float scale = 1, top = 1, smooth = 1 / 30f, next; int good;
+        public static readonly string[] Names = { "Low", "Medium", "High", "Ultra" }; public int Level { get; private set; } = -1; public int MaxPeople, MaxCars; public bool Flights = true; /// <summary>Résolution bloquée au maximum, pour les photos d'essai.</summary>
+        public bool Hold; public readonly Tuner Tuner = new(); Finish finish; float scale = 1, top = 1, smooth = 1 / 30f, next; int good;
         public static int Suggest() { double ram = (double)OS.GetMemoryInfo()["physical"] / 1e9; int c = OS.GetProcessorCount(); return ram > 7 && c >= 8 ? 2 : ram > 3.6 ? 1 : 0; }
-        /// <summary>Applique un niveau. Ni anticrénelage 3D (MSAA) ni lueur : avec une résolution 3D réduite, le rendu OpenGL de Godot 4.5 recrée alors des tampons à chaque image sur certains téléphones, jusqu'à épuiser la mémoire.</summary>
-        public void Apply(int level, bool fps60, World3D w, Env e, Camera3D cam, Viewport vp)
+        /// <summary>Applique un niveau. Ni anticrénelage 3D (MSAA) ni lueur du moteur (voir Finish) : avec une résolution 3D réduite, le rendu OpenGL de Godot 4.5 recrée alors des tampons à chaque image sur certains téléphones, jusqu'à épuiser la mémoire.</summary>
+        public void Apply(int level, bool fps60, World3D w, Env e, Finish f, Camera3D cam, Viewport vp)
         {
-            Engine.MaxFps = fps60 ? 60 : 30; level = Mathf.Clamp(level, 0, 3); if (level == Level) return; Level = level; w.Radius = new[] { 150f, 210f, 280f, 380f }[Level]; MaxPeople = new[] { 14, 24, 36, 56 }[Level]; MaxCars = new[] { 7, 12, 18, 26 }[Level]; cam.Far = new[] { 700f, 1000f, 1500f, 2200f }[Level]; top = new[] { .7f, .85f, 1f, 1f }[Level]; scale = top; good = 0; vp.Scaling3DScale = scale;
-            vp.Msaa3D = Viewport.Msaa.Disabled; e.E.GlowEnabled = false; e.Sun.ShadowEnabled = Level > 0; e.Sun.DirectionalShadowMaxDistance = new[] { 30f, 50f, 90f, 150f }[Level]; RenderingServer.DirectionalShadowAtlasSetSize(new[] { 512, 1024, 2048, 4096 }[Level], true); RenderingServer.DirectionalSoftShadowFilterSetQuality(Level >= 2 ? RenderingServer.ShadowQuality.SoftLow : RenderingServer.ShadowQuality.Hard); e.Dress();
+            Engine.MaxFps = fps60 ? 60 : 30; level = Mathf.Clamp(level, 0, 3); if (level == Level) return; Level = level; w.Radius = new[] { 150f, 220f, 300f, 420f }[Level]; MaxPeople = new[] { 14, 24, 36, 56 }[Level]; MaxCars = new[] { 7, 12, 18, 26 }[Level]; cam.Far = new[] { 700f, 1000f, 1500f, 2200f }[Level]; top = new[] { .7f, .85f, 1f, 1f }[Level]; scale = top; good = 0; finish = f; f.Set(new[] { 0, 1, 2, 2 }[Level], scale); vp.Scaling3DScale = scale;
+            vp.Msaa3D = Viewport.Msaa.Disabled; e.E.GlowEnabled = false; e.Sun.ShadowEnabled = Level > 0; e.Sun.DirectionalShadowMaxDistance = new[] { 30f, 55f, 100f, 190f }[Level]; e.Sun.DirectionalShadowMode = Level == 3 ? DirectionalLight3D.ShadowMode.Parallel4Splits : DirectionalLight3D.ShadowMode.Parallel2Splits; e.Sun.DirectionalShadowSplit1 = Level == 3 ? .06f : .2f; e.Sun.DirectionalShadowSplit2 = .17f; e.Sun.DirectionalShadowSplit3 = .45f; e.Sun.DirectionalShadowBlendSplits = Level >= 2; RenderingServer.DirectionalShadowAtlasSetSize(new[] { 512, 2048, 3072, 4096 }[Level], true); RenderingServer.DirectionalSoftShadowFilterSetQuality(Level == 3 ? RenderingServer.ShadowQuality.SoftHigh : Level > 0 ? RenderingServer.ShadowQuality.SoftLow : RenderingServer.ShadowQuality.Hard); e.Dress();
         }
         /// <summary>Baisse la résolution interne quand une image dépasse son budget, la remonte après quelques secondes de marge. Par grands pas : chaque changement recrée les tampons d'image.</summary>
         public void Tick(float dt, Viewport vp)
         {
-            smooth = Mathf.Lerp(smooth, dt, .08f); if ((next -= dt) > 0) return; next = .5f; float budget = 1f / Mathf.Max(30, Engine.MaxFps), s = scale; good = smooth < budget * 1.03f ? good + 1 : 0; if (smooth > budget * 1.12f) s -= .1f; else if (good >= 8) { s += .1f; good = 0; } s = Mathf.Clamp(s, .5f, top); if (Mathf.Abs(s - scale) > .001f) { scale = s; vp.Scaling3DScale = s; }
+            if (Hold) return; smooth = Mathf.Lerp(smooth, dt, .08f); if ((next -= dt) > 0) return; next = .5f; float budget = 1f / Mathf.Max(30, Engine.MaxFps), s = scale; good = smooth < budget * 1.03f ? good + 1 : 0; if (smooth > budget * 1.12f) s -= .1f; else if (good >= 8) { s += .1f; good = 0; } s = Mathf.Clamp(s, .5f, top); if (Mathf.Abs(s - scale) > .001f) { scale = s; vp.Scaling3DScale = s; finish?.Scale(s); }
         }
+        /// <summary>Le niveau que le réglage automatique conseille maintenant.</summary>
+        public int Advise(float dt) => Tuner.Tick(dt, Level, smooth, 1f / Mathf.Max(30, Engine.MaxFps), scale, top, Free());
+        float free = -1, look; float Free() { if ((look -= .1f) > 0) return free; look = 6; var m = OS.GetMemoryInfo(); long a = (long)m["available"]; return free = a > 0 ? a / 1048576f : -1; }
         public float Fps => 1 / Mathf.Max(.001f, smooth); public float Scale => scale;
     }
 

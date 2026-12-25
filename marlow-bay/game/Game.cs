@@ -85,7 +85,7 @@ namespace MarlowBay
     public sealed partial class Game : Node3D
     {
         public static Game I { get; private set; }
-        public City City; public World3D World; public Env Env; public Player Player; public FollowCamera Cam; public Society Society; public Population Population; public Police Police; public LawSystem Law = new(); public Economy Economy; public SaveData Save; public GameClock Clock = new(); public WeatherSystem Weather; public Quality Quality = new(); public TouchState Input = new(); public MissionRunner Runner = new(); public List<Mission> Missions; public Hud Hud; public Birds Birds; public Boarding Boarding; public Guns Guns; public Garrison Garrison; public Racing Race; public Online Online; public Fx Fx; readonly List<(float t, Action act, Node who)> later = new(); public Mission RandomEvent; public Favor Favor; Human passenger; Vehicle ferry;
+        public City City; public World3D World; public Env Env; public Finish Finish; public Player Player; public FollowCamera Cam; public Society Society; public Population Population; public Police Police; public LawSystem Law = new(); public Economy Economy; public SaveData Save; public GameClock Clock = new(); public WeatherSystem Weather; public Quality Quality = new(); public TouchState Input = new(); public MissionRunner Runner = new(); public List<Mission> Missions; public Hud Hud; public Birds Birds; public Boarding Boarding; public Guns Guns; public Garrison Garrison; public Racing Race; public Online Online; public Fx Fx; readonly List<(float t, Action act, Node who)> later = new(); public Mission RandomEvent; public Favor Favor; Human passenger; Vehicle ferry;
         public double LightTime, StepMs, StepWorst; float autosave = 45, eventIn = 60, reckless; bool ready; int events; readonly Rng rng = new((int)(Time.GetTicksUsec() & 0xFFFF)); Node3D beacon, eventBeacon; readonly Dictionary<string, Node3D> starts = new(); readonly Dictionary<int, Node3D> markers = new();
 
         public override void _Ready() { I = this; GetTree().AutoAcceptQuit = false; GetTree().QuitOnGoBack = false; Boot(); }
@@ -94,22 +94,29 @@ namespace MarlowBay
         {
             GetTree().Paused = true; GetViewport().Disable3D = true; /* pas ProcessMode.Disabled : Jolt donnerait des positions invalides aux corps créés ainsi */ var splash = Splash.Create(this); async Task Frame() => await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); bool Gone() => !IsInstanceValid(this) || !IsInsideTree();
             async Task<bool> Away(Task t) { while (!t.IsCompleted) { await Frame(); if (Gone()) return false; } if (t.IsFaulted) GD.PushError(t.Exception.InnerException?.ToString()); return !Gone(); }
-            await Frame(); await Frame(); if (Gone()) return; Art.Init(); Save = SaveFile.Load(); if (Save.Quality < 0) Save.Quality = Quality.Suggest(); int back = Trial.Failed(); bool eased = back >= 0 && back < Save.Quality; if (eased) Save.Quality = back; Trial.Begin(Mathf.Max(0, Save.Quality - 1)); splash.Show(.05f, "Mixing the paint"); await Frame(); if (Gone()) return; Art.SetRich(Save.Quality > 0); Economy = new Economy(Save); Clock.Day = Save.Day; Clock.Hour = Save.Hour; Weather = new WeatherSystem(Save.Day * 31 + 4);
+            await Frame(); await Frame(); if (Gone()) return; Art.Init(); Save = SaveFile.Load(); if (Save.Quality < 0) Save.Quality = Quality.Suggest(); int back = Trial.Failed(); bool eased = back >= 0 && back < Save.Quality; if (eased) { Save.Quality = back; Save.GfxTop = Mathf.Max(1, back); } Trial.Begin(Mathf.Max(0, Save.Quality - 1)); splash.Show(.05f, "Mixing the paint"); await Frame(); if (Gone()) return; Art.SetRich(Save.Quality > 0); Economy = new Economy(Save); Clock.Day = Save.Day; Clock.Hour = Save.Hour; Weather = new WeatherSystem(Save.Day * 31 + 4);
             splash.Show(.15f, "Drawing the coastline"); if (!await Away(Task.Run(() => City = new City()))) return; Missions = Story.Build(City); World = World3D.Create(City); splash.Show(.3f, "Paving the streets"); var build = Task.Run(World.Reckon);
             if (!await Away(Task.Run(() =>
             {
                 Society = new Society(City, Society.Size, 11); Society.Import(SaveFile.LoadLives()); for (int i = 0; i < Mathf.Min(Save.KnownIds.Count, Save.KnownOpinions.Count); i++) if (Save.KnownIds[i] >= 0 && Save.KnownIds[i] < Society.People.Count) Society.People[Save.KnownIds[i]].Relations[Citizen.PlayerId] = Mathf.Clamp(Save.KnownOpinions[i], -1, 1); Society.Start(Clock.Total);
             })) || !await Away(build)) return;
-            Env = Env.Create(this); AddChild(World); foreach (int n in World.Raise()) { splash.Show(.55f + .3f * n / World3D.Steps, n < 3 ? "Planting the trees" : "Raising the skyline"); await Frame(); if (Gone()) return; }
+            Env = Env.Create(this); Finish = Finish.Create(this); AddChild(World); foreach (int n in World.Raise()) { splash.Show(.55f + .3f * n / World3D.Steps, n < 3 ? "Planting the trees" : "Raising the skyline"); await Frame(); if (Gone()) return; }
             splash.Show(.87f, "Waking everyone up"); await Frame(); if (Gone()) return; Cam = FollowCamera.Create(this); Player = Player.Create(this); Player.Health = Save.Health; Player.Look.WearOutfit(Catalog.Outfit(Save.Outfit), Save.Persona); Police = Police.Create(this); Population = Population.Create(this); Birds = Birds.Create(this); Boarding = new Boarding(this); Fx = Fx.Create(this); Guns = new Guns(this); Garrison = new Garrison(this); Race = new Racing(this); Online = Online.Create(this); var at = new P2(Save.X, Save.Z); Player.Teleport(U.V(at, U.GroundY(at) + .1f));
             splash.Show(.9f, "Parking the cars"); while (World.Fill(at, 170)) { await Frame(); if (Gone()) return; }
             if (!await Away(Task.Run(Tidy))) return; Hud = Hud.Create(this); ApplySettings(); Player.Teleport(U.V(at, U.GroundY(at) + .1f)); Cam.Snap(Player); BuildMarkers();
             Economy.MoneyChanged += (d, why) => { Hud.Toast((d > 0 ? "+$" : "-$") + Mathf.Abs(d) + "  " + why); if (d > 0) Sfx.Chime(); }; Law.Changed += OnLaw; Hud.Toast(Save.MissionsDone.Count == 0 ? "Welcome to Marlow Bay. Walk to the amber light to start your first job." : "Welcome back to Marlow Bay."); if (eased) Hud.Toast($"The game stopped suddenly last time. Graphics are now on {Quality.Names[Save.Quality]}."); GetTree().Paused = false; ready = true;
-            foreach (var arg in OS.GetCmdlineUserArgs()) if (arg == "--autotest") AddChild(new AutoTest()); else if (arg.StartsWith("--studio=")) AddChild(new Studio());
+            foreach (var arg in OS.GetCmdlineUserArgs()) if (arg == "--autotest") { Save.AutoGfx = false; Quality.Hold = DisplayServer.GetName() != "headless"; AddChild(new AutoTest()); } else if (arg.StartsWith("--studio=")) { Save.AutoGfx = false; Quality.Hold = DisplayServer.GetName() != "headless"; AddChild(new Studio()); }
             GetViewport().Disable3D = false; splash.Show(1, "Welcome"); for (int i = 0; i < 4; i++) { await Frame(); if (Gone()) return; } splash.QueueFree();
         }
         /// <summary>Vrai pendant un chargement : la ville n'est pas prête.</summary>
         public bool Busy => !ready;
+        /// <summary>Réglage automatique : le plus beau niveau que le téléphone tient. Les menus et l'arrière-plan ne comptent pas.</summary>
+        void Tune(float dt)
+        {
+            if (!Save.AutoGfx) return; if (Hud.MenuOpen || GetTree().Paused || dt > .5f) { Quality.Tuner.Rest(); return; } Quality.Tuner.Ceiling = Save.GfxTop; int to = Quality.Advise(dt); if (Save.GfxTop != Quality.Tuner.Ceiling) Save.GfxTop = Quality.Tuner.Ceiling; if (to != Save.Quality && !Trial.Running) SetQuality(to); else if (to < Save.Quality) SetQuality(to);
+        }
+        /// <summary>Choix du joueur : un niveau précis, ou -1 pour laisser le jeu chercher.</summary>
+        public void PickQuality(int level) { Save.AutoGfx = level < 0; Save.GfxTop = 3; Quality.Tuner.Rest(); SetQuality(level < 0 ? Mathf.Max(Save.Quality, Quality.Suggest()) : level); }
         /// <summary>Change le niveau de graphismes. Entrer dans Low ou en sortir change toutes les matières : la ville est alors refaite derrière l'écran de chargement.</summary>
         public void SetQuality(int level)
         {
@@ -127,7 +134,7 @@ namespace MarlowBay
         }
         /// <summary>Rend au système la mémoire de travail d'un chargement : plusieurs centaines de Mo, précieux sur téléphone.</summary>
         static void Tidy() { GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, true, true); }
-        public void ApplySettings() { Quality.Apply(Save.Quality, Save.Fps60, World, Env, Cam, GetViewport()); AudioServer.SetBusVolumeDb(0, Save.Volume < .01f ? -80 : Mathf.LinearToDb(Save.Volume)); }
+        public void ApplySettings() { Quality.Apply(Save.Quality, Save.Fps60, World, Env, Finish, Cam, GetViewport()); AudioServer.SetBusVolumeDb(0, Save.Volume < .01f ? -80 : Mathf.LinearToDb(Save.Volume)); }
         Node3D Pillar(int color, float r, float h) { var k = new MeshKit(); for (int i = 0; i < 10; i++) { float a = i * Mathf.Pi / 5; k.Tube(new Vector3(Mathf.Cos(a) * r, 0, Mathf.Sin(a) * r), new Vector3(Mathf.Cos(a) * r, .5f, Mathf.Sin(a) * r), .06f, .06f, color, 4, true, true); } k.Loft(new Vector3(0, h, 0), Vector2.One * .05f, Vector2.One * .7f, .7f, Vector2.Zero, color, true); return k.Spawn("Marker", this, false); }
         void BuildMarkers()
         {
@@ -151,7 +158,7 @@ namespace MarlowBay
             Online.Tick(dt); Online.Trample(); Boarding.Tick(dt); Guns.Tick(Input, dt); Player.Tick(Input, Cam.Yaw, dt); World.Refresh(Player.Pos, LightTime, Player.Aboard is { IsAir: true } || Player.Falling ? Player.GlobalPosition.Y - U.GroundY(Player.GlobalPosition) : 0); Garrison.Tick(dt); Population.Tick(dt); Race.Tick(dt); Police.Tick(dt); if (Ending == Fate.None && Law.Tick(dt, Player.Pos, Police.SeesPlayer, Police.Nearest, Player.Speed, v != null ? v.Id : -1) && !Police.Cuff()) Arrested(); if (Player.Health <= 0 && Ending == Fate.None) Collapse(); TickEnd(dt);
             TickMission(dt); TickEvents(dt); TickMarkers(); if (Input.TakeUse()) Use(); if ((autosave -= dt) <= 0) SaveNow(false); double ms = System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds; StepMs += (ms - StepMs) * .02; StepWorst = Math.Max(StepWorst, ms);
         }
-        public override void _Process(double d) { if (!ready) return; float dt = (float)d; Trial.Tick(dt); Quality.Tick(dt, GetViewport()); Cam.Tick(Player, Input.Look, Save.LookSensitivity, dt); Input.Look = Vector2.Zero; Env.Refresh(Clock, Weather, Cam.GlobalPosition, dt); Birds.Tick(dt, Player.GlobalPosition); }
+        public override void _Process(double d) { if (!ready) return; float dt = (float)d; Trial.Tick(dt); Quality.Tick(dt, GetViewport()); Tune(dt); Cam.Tick(Player, Input.Look, Save.LookSensitivity, dt); Input.Look = Vector2.Zero; Env.Refresh(Clock, Weather, Cam.GlobalPosition, dt); Birds.Tick(dt, Player.GlobalPosition); }
 
         /// <summary>Fait quelque chose un peu plus tard, si l'objet concerné existe encore.</summary>
         public void Later(float s, Action act, Node who) => later.Add((s, act, who));
@@ -277,10 +284,11 @@ namespace MarlowBay
         }
         public override void _Notification(int what)
         {
+            if (what == NotificationOsMemoryWarning) Quality.Tuner.Alarm = true;
             if (what == NotificationApplicationPaused || what == NotificationWMCloseRequest) Trial.End();
             if (what == NotificationApplicationPaused && ready) { SaveNow(false); SaveFile.Flush(); } else if (what == NotificationWMCloseRequest) { if (ready) SaveNow(false); SaveFile.Flush(); GetTree().Quit(); } else if (what == NotificationWMGoBackRequest && ready) Hud.PauseMenu();
         }
         public override void _ExitTree() { if (I == this) I = null; }
-        public void NewGame() { Online.Leave(null); ready = false; SaveFile.Flush(); SaveFile.Erase(); SaveFile.Write(new SaveData { Quality = Save.Quality, Fps60 = Save.Fps60, Volume = Save.Volume, LookSensitivity = Save.LookSensitivity, SteerSensitivity = Save.SteerSensitivity, Nick = Save.Nick, Persona = Save.Persona, Server = Save.Server }); Trial.End(); GetTree().Paused = false; GetTree().ReloadCurrentScene(); }
+        public void NewGame() { Online.Leave(null); ready = false; SaveFile.Flush(); SaveFile.Erase(); SaveFile.Write(new SaveData { Quality = Save.Quality, AutoGfx = Save.AutoGfx, GfxTop = Save.GfxTop, Fps60 = Save.Fps60, Volume = Save.Volume, LookSensitivity = Save.LookSensitivity, SteerSensitivity = Save.SteerSensitivity, Nick = Save.Nick, Persona = Save.Persona, Server = Save.Server }); Trial.End(); GetTree().Paused = false; GetTree().ReloadCurrentScene(); }
     }
 }

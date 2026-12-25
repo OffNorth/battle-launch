@@ -128,8 +128,14 @@ libres, préparées par `tools/assets/` et rangées dans `assets/` :
 - **Medium, High, Ultra** : matières photographiées, éclairage calculé, personnages détaillés ; la distance de vue, les ombres
   et le nombre d'habitants et de voitures augmentent avec le niveau.
 
+**Best for this phone** (réglage de départ) cherche tout seul : il monte d'un cran quand tout est fluide depuis 40 secondes et qu'il reste assez de
+mémoire, redescend si l'image peine ou si la mémoire manque, et retient la limite trouvée (`core/Tuner.cs`). Choisir un niveau précis l'arrête.
+
+À partir de Medium, une finition lisse les bords et ajoute de la netteté ; High et Ultra y ajoutent un halo autour des lumières
+(`game/Finish.cs`). Elle travaille sur l'image terminée et ne crée aucun tampon 3D.
+
 Passer de Low à un autre niveau refait la ville derrière un écran de chargement. Un niveau est à l'essai pendant deux minutes :
-si le jeu s'arrête brutalement, il repart avec un niveau plus léger (`Trial`). Ni MSAA ni lueur : sur Android, le rendu OpenGL de
+si le jeu s'arrête brutalement, il repart avec un niveau plus léger (`Trial`). Ni MSAA ni lueur du moteur : sur Android, le rendu OpenGL de
 Godot 4.5 peut alors remplir la mémoire. `tools/crash.sh <dossier>` tue le jeu pendant l'essai et vérifie la reprise.
 
 La résolution baisse d'elle-même si le téléphone peine.

@@ -59,8 +59,10 @@ namespace MarlowBay
                 var c = new Clip { Name = S(m, ref o), Fps = F(m, ref o), Loop = m[o++] != 0, Speed = F(m, ref o), N = I(m, ref o) }; c.Length = (c.Loop ? c.N : c.N - 1) / c.Fps; c.Hip = new Vector3[c.N]; c.Q = new Quaternion[c.N * 21]; var h = MemoryMarshal.Cast<byte, short>(m.Slice(o, c.N * 6)); o += c.N * 6; for (int i = 0; i < c.N; i++) c.Hip[i] = new Vector3(h[i * 3], h[i * 3 + 1], h[i * 3 + 2]) / 10000f;
                 var q = MemoryMarshal.Cast<byte, short>(m.Slice(o, c.N * 168)); o += c.N * 168; for (int i = 0; i < c.Q.Length; i++) c.Q[i] = new Quaternion(q[i * 4], q[i * 4 + 1], q[i * 4 + 2], q[i * 4 + 3]).Normalized(); clips[c.Name] = c;
             }
-            mat = new ShaderMaterial { Shader = GD.Load<Shader>("res://game/shaders/people.gdshader") }; mat.SetShaderParameter("tex_color", GD.Load<TextureLayered>("res://assets/people_color.jpg")); mat.SetShaderParameter("tex_cloth", GD.Load<TextureLayered>("res://assets/people_normal.jpg"));
+            mat = new ShaderMaterial { Shader = GD.Load<Shader>("res://game/shaders/people.gdshader") }; mat.SetShaderParameter("tex_color", GD.Load<TextureLayered>("res://assets/people_color.jpg")); mat.SetShaderParameter("tex_cloth", GD.Load<TextureLayered>("res://assets/people_normal.jpg")); Lit();
         }
+        /// <summary>Donne aux personnages les lampadaires de la ville.</summary>
+        public static void Lit() { if (mat != null) Art.Lamps(mat); }
         public static Clip Move(string name) => clips[name];
         public static bool Has(string part) => parts.ContainsKey(part);
         public static void Forget() => cache.Clear();

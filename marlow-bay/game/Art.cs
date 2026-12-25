@@ -64,7 +64,7 @@ namespace MarlowBay
         }
         public static void Flush() { lock (cells) { if (!dirty) return; dirty = false; albedoTex.Update(albedo); glowTex.Update(glow); } }
         /// <summary>Cartes des lampadaires et du sol, partagées par tous les matériaux qui reçoivent la lumière de la rue.</summary>
-        public static void Light(Texture2D lamp, Texture2D head, Texture2D land) { maps = new[] { lamp, head, land }; foreach (var m in new[] { Surface, City, Walls, Leaves, Land, Car, CarGlass, sea }) Lamps(m); }
+        public static void Light(Texture2D lamp, Texture2D head, Texture2D land) { maps = new[] { lamp, head, land }; foreach (var m in new[] { Surface, City, Walls, Leaves, Land, Car, CarGlass, sea }) Lamps(m); People.Lit(); }
         static Texture2D[] maps;
         /// <summary>Branche un matériau sur ces cartes.</summary>
         public static void Lamps(ShaderMaterial m) { if (maps == null) return; m.SetShaderParameter("tex_lamp", maps[0]); m.SetShaderParameter("tex_head", maps[1]); m.SetShaderParameter("tex_land", maps[2]); }

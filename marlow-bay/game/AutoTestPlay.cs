@@ -34,6 +34,21 @@ namespace MarlowBay
             Check("traces de pneus posées", g.Fx.Skids > 50, g.Fx.Skids + "");
         }
         /// <summary>Photos de conduite : fumée et traces de pneus, terre soulevée.</summary>
+        /// <summary>Graphismes (partie q) : réglage automatique, puis endurance. Avec « render », la mémoire vidéo est mesurée pour de vrai.</summary>
+        IEnumerator<double> PartLook()
+        {
+            var vp = g.GetViewport(); double Vram() => Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / 1048576; double Ram() { foreach (var l in System.IO.File.ReadLines("/proc/self/status")) if (l.StartsWith("VmRSS")) return double.Parse(l.Split(' ', StringSplitOptions.RemoveEmptyEntries)[1]) / 1024; return 0; }
+            yield return 1; g.SetQuality(1); while (g.Busy) yield return 0; g.Quality.Hold = false; Check("mémoire libre lue sur l'appareil", (long)OS.GetMemoryInfo()["available"] > 0 || (long)OS.GetMemoryInfo()["free"] > 0, OS.GetMemoryInfo().ToString());
+            g.Hud.Graphics(); yield return .2; var best = g.Hud.FindChildren("*", "Button", true, false).OfType<Button>().FirstOrDefault(b => b.Text.StartsWith("Best for this phone")); Check("« Best for this phone » proposé", best != null); Shot("50_menu"); g.PickQuality(2); Check("un choix précis coupe l'automatique", !g.Save.AutoGfx && g.Quality.Level == 2); best.EmitSignal(BaseButton.SignalName.Pressed); yield return .2; Check("et se rallume d'une touche", g.Save.AutoGfx && g.Save.GfxTop == 3); g.Hud.Close();
+            g.SetQuality(3); g.Quality.Tuner.Alarm = true; yield return 5; Check("manque de mémoire : un cran de moins, retenu", g.Quality.Level == 2 && g.Save.GfxTop == 2, $"{Quality.Names[g.Quality.Level]}, limite {g.Save.GfxTop}"); g.Save.AutoGfx = false;
+            // Endurance : niveaux et résolutions en boucle. Une fuite de tampons se verrait ici tour après tour.
+            double v0 = 0, r0 = 0; bool image = DisplayServer.GetName() != "headless"; for (int turn = 0; turn < 7; turn++)
+            {
+                foreach (int q in new[] { 3, 1, 2 }) { g.SetQuality(q); g.Quality.Hold = true; foreach (float s in new[] { .5f, .8f, 1f }) { vp.Scaling3DScale = s; g.Finish.Scale(s); yield return image ? .14 : .3; } }
+                if (turn == 1) { v0 = Vram(); r0 = Ram(); } GD.Print($"      tour {turn} : mémoire vidéo {Vram():0} Mo, jeu {Ram():0} Mo, {Performance.GetMonitor(Performance.Monitor.ObjectCount):0} objets");
+            }
+            Check("la mémoire vidéo ne gonfle pas", Vram() < v0 * 1.08 + 12, $"{v0:0} puis {Vram():0} Mo"); Check("ni celle du jeu", Ram() < r0 * 1.12 + 40, $"{r0:0} puis {Ram():0} Mo"); Check("l'image finale est active", g.Finish.Visible);
+        }
         IEnumerator<double> PartSmoke()
         {
             var inp = g.Input; g.Quality.MaxPeople = 0; g.Quality.MaxCars = 0; yield return .5; Calm(); var st = Straight(RoadClass.Avenue, 90); float cap = U.Yaw(st.r.Dir(st.s)); var p = st.r.At(st.s, st.r.Lane(0)); Go(p, cap); var car = Take("kestrel", p, cap); car.LinearVelocity = U.V(st.r.Dir(st.s), 0) * 22; car.Damage(70); inp.Gas = true; yield return .3; inp.Handbrake = true; inp.Steer = 1; yield return .5; Shot("60_fumee_a"); yield return .4; Shot("60_fumee_b"); inp.Handbrake = false; inp.Steer = 0; yield return .6; Shot("60_fumee_c"); g.Player.Exit(); car.QueueFree(); inp.Gas = false;

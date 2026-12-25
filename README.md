@@ -5,7 +5,7 @@
 Jeu mobile 3D en monde ouvert pour **Android** et **iOS** : une ville en bord de mer où l'on se promène, conduit, vole,
 travaille et s'attire des ennuis. Tout est original : ville, personnages, véhicules, marques, histoire et sons.
 
-Version 0.7.0 · Godot 4.5 .NET (C#) · seul hors ligne ou jusqu'à 8 joueurs, sans compte, sans publicité.
+Version 0.7.1 · Godot 4.5 .NET (C#) · seul hors ligne ou jusqu'à 8 joueurs, sans compte, sans publicité.
 
 ![Jet sur la piste de Fort Petrel](docs/jet.jpg)
 
@@ -28,7 +28,7 @@ Version 0.7.0 · Godot 4.5 .NET (C#) · seul hors ligne ou jusqu'à 8 joueurs, s
 - **Un circuit et un terrain de motocross** : courses contre cinq pilotes ou contre la montre. Un port à conteneurs, une marina et une fête foraine.
 - **Des passants qui réagissent** : ils sautent de côté, lèvent les mains, s'attroupent, sortent leur parapluie.
 - **Missions, petits boulots, magasins, logements, jour, nuit et météo.**
-- **Quatre niveaux de graphismes**, du téléphone modeste au plus récent.
+- **Quatre niveaux de graphismes**, et un réglage automatique qui cherche le plus beau niveau que le téléphone tient.
 
 ## Installer
 
@@ -93,4 +93,5 @@ Sans Mac, l'IPA est fabriqué par GitHub Actions ([`ios.yml`](.github/workflows/
 - La conduite est réglée sur des mesures et des essais automatiques, pas encore au doigt sur un téléphone.
 - La version iOS n'a pas encore été essayée sur un vrai iPhone.
 - Les tests automatiques ne jouent en entier que la première des 22 missions.
-- Certaines ombres sont en escalier, et quelques visages tirent sur l'orange.
+- Le réglage automatique des graphismes est essayé sur un téléphone simulé, pas encore sur plusieurs vrais modèles.
+- Quelques visages tirent sur l'orange.

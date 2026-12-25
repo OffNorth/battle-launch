@@ -1,19 +1,23 @@
 shader_type spatial;
 #include "res://game/shaders/color.gdshaderinc"
+#include "res://game/shaders/street.gdshaderinc"
 render_mode cull_disabled, specular_schlick_ggx;
 // Habitants réalistes : une personne = un maillage, un seul matériau pour tout le monde.
 // COLOR = teinte / 2 (rgb, codée sRGB) + occlusion (a) ; CUSTOM0.x = couche + 64 × zone + 1024 × flottement + 32768 × motif ; CUSTOM1 = place au repos (tissu) ou couleur des cheveux (peau).
 global uniform float wet;
+global uniform float night;
 uniform sampler2DArray tex_color : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2DArray tex_cloth : hint_default_white, filter_linear_mipmap, repeat_disable;
 varying flat vec3 v_info;
 varying vec3 v_rest;
+varying vec3 v_world;
 
 void vertex() {
 	float c = CUSTOM0.x, m = floor(c / 32768.0); c -= m * 32768.0; float s = floor(c / 1024.0); c -= s * 1024.0; float z = floor(c / 64.0);
 	v_info = vec3(c - z * 64.0, z, m); v_rest = CUSTOM1.xyz;
 	COLOR.rgb = pow(COLOR.rgb, vec3(2.2)) * 2.0;
 	if (s > 0.5) { vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; float a = TIME * 2.3 + w.x * 0.8 + w.z * 0.6; VERTEX += vec3(sin(a) + 0.5 * sin(a * 2.7), 0.0, cos(a * 0.83)) * s / 31.0 * 0.011; }
+	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 vec3 bump(vec3 n, vec3 p, vec2 uv, vec2 t) {
@@ -69,4 +73,6 @@ void fragment() {
 	float w = wet * (zone < 0.5 ? 0.35 : 0.8); c *= 1.0 - 0.35 * w * step(0.5, zone); rough = mix(rough, rough * 0.6, w);
 	c *= mix(1.0, ao, 0.35);
 	NORMAL = n; ALBEDO = to_srgb(min(c, vec3(0.9))); ROUGHNESS = rough; METALLIC = metal; SPECULAR = spec; AO = ao; AO_LIGHT_AFFECT = 0.3;
+	// Lampadaires : sans eux, les gens restaient noirs sur un trottoir éclairé.
+	if (night > 0.02) { vec3 gloss, wn = normalize((INV_VIEW_MATRIX * vec4(n, 0.0)).xyz), lamp = street_light(v_world, wn, normalize(CAMERA_POSITION_WORLD - v_world), max(rough, 0.25), night, gloss); EMISSION = to_srgb(c * lamp * ao + gloss * spec); }
 }
