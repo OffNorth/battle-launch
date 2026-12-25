@@ -71,14 +71,24 @@ la puissance ou monter, Maj pour réduire ou descendre.
   plage et campagne ; boulevards, ronds-points, grands carrefours à feux, autoroute avec bretelles et viaducs, pont sur la
   baie, rivière, trois lacs, collines et route de crête.
 - 3 200 habitants autonomes (voir plus bas) ; les plus proches sont affichés, les autres continuent leur vie.
-- Voitures, motos, camion, bus, taxi, ambulance, pick-up, buggy, bateau ; dégâts, circulation avec feux.
+- Voitures, motos, moto-cross, camion, bus, taxi, ambulance, pick-up, buggy, bateau ; dégâts, circulation avec feux.
 - Deux avions et deux hélicoptères pilotables. L'aérodrome de Gannet (sud-est) vend l'avion léger et l'hélicoptère civil ; un avion
   et un hélicoptère tournent au-dessus de la ville.
 - Fort Petrel (nord) : base militaire gardée. Sommation à l'entrée, puis tirs ; jet et hélicoptères armés, véhicules, caisse d'armes.
 - Armes à feu : pistolet, pistolet-mitrailleur, fusil à pompe, fusil d'assaut, vendus en armurerie. Tirer attire la police, qui riposte.
 - Prendre une voiture occupée : le joueur ouvre la portière et fait sortir le conducteur ; les passagers s'enfuient.
 - Courses en taxi et services rendus à des habitants qui en ont vraiment besoin.
-- Police : témoins, enquête, poursuite, recherche, arrestation.
+- À terre ou arrêté, un écran laisse choisir : repartir tout près (**Respawn**), recommencer le travail perdu, la clinique (moitié prix)
+  ou son logement (gratuit). Rien n'est payé avant le choix.
+- Conduite : adhérence calculée pour chaque roue selon le sol et la charge, transfert de masse, boîte automatique, dérapage au frein à main
+  rattrapable, traces et fumée de pneus. Chaque véhicule a son caractère, du bus à la moto-cross.
+- Police : une faute de conduite vue par une patrouille vaut un contrôle (payer, discuter ou refuser). Un crime déclenche une enquête ou
+  une poursuite : sommations d'abord, tir seulement face à une arme ou un crime grave. On peut se rendre (**GIVE UP**). Plus la recherche monte, plus les
+  moyens suivent : interception, barrages, herses, hélicoptère à projecteur. Sortir de la zone fouillée, visible sur la carte, fait oublier plus vite.
+- Passants : bond de côté devant une voiture, mains en l'air devant une arme, attroupement autour d'un accident, parapluie sous la pluie.
+- Cape Speedway (circuit, 1,3 km) et Old Quarry Motocross : bouton **RACE** au pupitre. Trois tours contre cinq pilotes, avec mise et prix, ou
+  contre la montre, gratuit ; véhicule prêté si besoin.
+- Gull Harbor Terminal (port à conteneurs), Seacliff Marina (bateau à prendre au ponton), Northcape Fair (fête foraine), avec leur personnel.
 - Missions, événements aléatoires, magasins, achats, garage, logements, revenus.
 - Jour, nuit et météo ; sauvegarde locale automatique ; 4 niveaux de graphismes et résolution dynamique.
 

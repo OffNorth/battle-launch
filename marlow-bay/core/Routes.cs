@@ -122,7 +122,7 @@ namespace MarlowBay.Core
             cost = float.MaxValue; last = 0; int end = -1; bool direct = false; var r = R(a); for (int b = q.Id * 2; b < q.Id * 2 + 2; b++)
             {
                 if (!Exists(b)) continue; float done = Up(b) ? t : q.Length - t, c = start + (Up(b) == stop > 0 || q.OneWay ? 0 : 25); if (a == b && done > x + 2) { c += (done - x) / r.Speed; if (c < cost) { cost = c; end = b; last = done; direct = true; } continue; }
-                var k = Reach(From(b)); c += Math.Max(0, r.Length - x) / r.Speed + done / q.Speed; if (To(a) == From(b)) { if (!Allowed(a, b)) continue; c += Delay(a, b); } else if (k.Next[a] < 0) continue; else c += k.Cost[a]; if (c < cost) { cost = c; end = b; last = done; direct = false; }
+                var k = Reach(From(b)); c += Math.Max(0, r.Length - x) / r.Speed + done / q.Speed; if (To(a) == From(b)) { if (!Allowed(a, b)) continue; c += Delay(a, b); } else if (k.Next[a] < 0) continue; else { c += k.Cost[a]; /* dernier virage : jamais un demi-tour là où l'on ne peut pas en faire */ int z = a; for (int i = 0; To(z) != From(b) && i < 400; i++) z = k.Next[z]; if (!Allowed(z, b)) c += 400; } if (c < cost) { cost = c; end = b; last = done; direct = false; }
             }
             if (end < 0) return null; var l = new List<int> { a }; if (direct) return l; var w = Reach(From(end)); for (int i = 0; To(a) != From(end) && i < 400; i++) { a = w.Next[a]; l.Add(a); } l.Add(end); return l;
         }

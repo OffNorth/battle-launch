@@ -51,6 +51,8 @@ namespace MarlowBay
                 case "star": { var v = new float[20]; for (int i = 0; i < 10; i++) { float a = -Mathf.Pi / 2 + i * Mathf.Pi / 5, r = i % 2 == 0 ? .92f : .42f; v[2 * i] = Mathf.Cos(a) * r; v[2 * i + 1] = Mathf.Sin(a) * r; } Fill(v); break; }
                 case "eye": Line(-.85f, 0, -.45f, -.38f, 0, -.5f, .45f, -.38f, .85f, 0, .45f, .38f, 0, .5f, -.45f, .38f, -.85f, 0); Dot(0, 0, .22f); break;
                 case "diamond": Fill(0, -.9f, .6f, 0, 0, .9f, -.6f, 0); break;
+                case "race": Line(-.7f, -.8f, -.7f, .85f); Line(-.7f, -.75f, .75f, -.75f, .75f, .2f, -.7f, .2f); for (int i = 0; i < 4; i++) for (int j = 0; j < 2; j++) if ((i + j) % 2 == 0) { float x = -.7f + i * .3625f, y = -.75f + j * .475f; Fill(x, y, x + .3625f, y, x + .3625f, y + .475f, x, y + .475f); } break;
+                case "give up": Dot(0, -.38f, .22f); Line(-.75f, -.8f, -.62f, -.2f, -.28f, .1f, .28f, .1f, .62f, -.2f, .75f, -.8f); Line(-.28f, .1f, -.28f, .85f); Line(.28f, .1f, .28f, .85f); break;
                 case "play": Fill(-.45f, -.7f, .7f, 0, -.45f, .7f); break;
                 case "save": Line(-.7f, -.7f, .4f, -.7f, .7f, -.4f, .7f, .7f, -.7f, .7f, -.7f, -.7f); Line(-.35f, -.65f, -.35f, -.2f, .25f, -.2f, .25f, -.65f); Line(-.4f, .65f, -.4f, .2f, .4f, .2f, .4f, .65f); break;
                 case "map": Line(-.8f, -.5f, -.27f, -.72f, .27f, -.5f, .8f, -.72f, .8f, .5f, .27f, .72f, -.27f, .5f, -.8f, .72f, -.8f, -.5f); Line(-.27f, -.72f, -.27f, .5f); Line(.27f, -.5f, .27f, .72f); break;

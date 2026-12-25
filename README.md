@@ -5,7 +5,7 @@
 Jeu mobile 3D en monde ouvert pour **Android** et **iOS** : une ville en bord de mer où l'on se promène, conduit, vole,
 travaille et s'attire des ennuis. Tout est original : ville, personnages, véhicules, marques, histoire et sons.
 
-Version 0.6.0 · Godot 4.5 .NET (C#) · seul hors ligne ou jusqu'à 8 joueurs, sans compte, sans publicité.
+Version 0.7.0 · Godot 4.5 .NET (C#) · seul hors ligne ou jusqu'à 8 joueurs, sans compte, sans publicité.
 
 ![Jet sur la piste de Fort Petrel](docs/jet.jpg)
 
@@ -24,6 +24,9 @@ Version 0.6.0 · Godot 4.5 .NET (C#) · seul hors ligne ou jusqu'à 8 joueurs, s
 - **À plusieurs, jusqu'à 8** : on rejoint une partie avec un code, sur le même Wi-Fi ou par Internet avec un petit serveur.
 - **Fort Petrel**, base militaire gardée : jet, hélicoptères armés, véhicules et caisse d'armes.
 - **Quatre armes à feu**, vendues en armurerie. La police enquête, poursuit et riposte.
+- **Une police graduée** : contrôle routier et contravention pour une faute de conduite, sommations, reddition et menottes, puis barrages, herses et hélicoptère.
+- **Un circuit et un terrain de motocross** : courses contre cinq pilotes ou contre la montre. Un port à conteneurs, une marina et une fête foraine.
+- **Des passants qui réagissent** : ils sautent de côté, lèvent les mains, s'attroupent, sortent leur parapluie.
 - **Missions, petits boulots, magasins, logements, jour, nuit et météo.**
 - **Quatre niveaux de graphismes**, du téléphone modeste au plus récent.
 
@@ -44,6 +47,8 @@ Sideloadly ou AltStore (gratuit, à refaire tous les 7 jours). Les étapes sont 
 |---|---|
 | À pied | Rond de gauche : marcher. Glisser à droite : caméra. RUN, JUMP, et un bouton d'action qui change selon l'endroit. |
 | Armé | Bouton de l'arme pour en changer, puis AIM, FIRE et RELOAD. |
+| À terre ou arrêté | Gros bouton *Respawn* ou *Pay the fine and leave*. À terre, on peut aussi recommencer le travail en cours ou se réveiller à la clinique ou chez soi. |
+| Face à la police | S'arrêter et attendre pour un contrôle ; GIVE UP pour se rendre. |
 | En voiture | Rond de gauche : direction. GAS, BRAKE, DRIFT, VIEW, EXIT. |
 | En hélicoptère | UP et DOWN pour l'altitude, rond de gauche pour avancer et tourner. |
 | En avion | GAS, puis rond vers l'arrière pour décoller. Vers l'avant pour piquer, sur les côtés pour virer. |
@@ -85,6 +90,7 @@ Sans Mac, l'IPA est fabriqué par GitHub Actions ([`ios.yml`](.github/workflows/
 ## Limites connues
 
 - Le jeu à plusieurs a été essayé entre deux jeux sur une même machine, pas encore entre deux vrais téléphones.
+- La conduite est réglée sur des mesures et des essais automatiques, pas encore au doigt sur un téléphone.
 - La version iOS n'a pas encore été essayée sur un vrai iPhone.
 - Les tests automatiques ne jouent en entier que la première des 22 missions.
 - Certaines ombres sont en escalier, et quelques visages tirent sur l'orange.

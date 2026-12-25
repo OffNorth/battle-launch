@@ -66,7 +66,7 @@ namespace MarlowBay
         public Vehicle Passing(P2 p, float r) { Vehicle best = null; foreach (var v in near) { float d; if (v.Speed > 13 && (d = P2.Distance(v.Pos, p)) < r) { r = d; best = v; } } return best; }
         static readonly string[] Down1 = { "Are you alright? Can you hear me?", "Somebody call a doctor!", null, "Give them some air!", null }, Busted1 = { "What did they do?", null, "Looks like they got someone.", null, "Keep walking, nothing to see..." }, Smash1 = { "Did you see that?!", null, "Is anyone hurt?", null, null };
         /// <summary>Quelques passants s'approchent et regardent. `kind` : 0 quelqu'un à terre, 1 arrestation, 2 accident.</summary>
-        public int Attract(Vector3 at, int kind, float time = 14) { int n = 0; var l = kind == 0 ? Down1 : kind == 1 ? Busted1 : Smash1; foreach (var b in Bodies) if (n < 5 && b.GlobalPosition.DistanceTo(at) is > 1.5f and < 32 && b.Gather(at, time - n * .7f, n, l[n])) n++; return n; }
+        public int Attract(Vector3 at, int kind, float time = 14) { int n = 0; var l = kind == 0 ? Down1 : kind == 1 ? Busted1 : Smash1; foreach (var b in Bodies) if (n < 5 && b.GlobalPosition.DistanceTo(at) is > 1.5f and < 45 && b.Gather(at, time - n * .7f, n, l[n])) n++; return n; }
         readonly List<Actor> staff = new(); Grounds here = (Grounds)(-1); public IReadOnlyList<Actor> Staff => staff;
         /// <summary>Gens attachés à un lieu : dockers, plaisanciers, mécaniciens, commissaires de piste, visiteurs. Ils n'existent que près du joueur.</summary>
         void Keepers()

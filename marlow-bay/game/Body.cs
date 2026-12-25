@@ -15,7 +15,7 @@ namespace MarlowBay
         public static Body Create(Node p)
         {
             var b = new Body(); p.AddChild(b); b.look = Human.Create(b);
-            b.bubble = new Label3D { Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FontSize = 44, PixelSize = .0052f, OutlineSize = 14, OutlineModulate = new Color(.03f, .08f, .1f, .9f), Width = 760, AutowrapMode = TextServer.AutowrapMode.WordSmart, VerticalAlignment = VerticalAlignment.Bottom, VisibilityRangeEnd = 16, Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }; b.AddChild(b.bubble); return b;
+            b.bubble = new Label3D { Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FontSize = 44, PixelSize = .0064f, OutlineSize = 8, OutlineModulate = new Color(.03f, .08f, .1f, .9f), Width = 760, AutowrapMode = TextServer.AutowrapMode.WordSmart, VerticalAlignment = VerticalAlignment.Bottom, VisibilityRangeEnd = 16, Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }; b.AddChild(b.bubble); return b;
         }
         public void Bind(Citizen c, Game g)
         {

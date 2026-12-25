@@ -157,6 +157,20 @@ static class Program
             var l = new LawSystem(); l.Report(Crime.CarTheft, new P2(0, 0), false, 0, 9); Is(l.State == LawState.Investigating && l.Heat == 0, "état");
             l.Tick(1, new P2(10, 0), true, 30, 5, 3); Is(l.State == LawState.Investigating, "autre véhicule reconnu à tort"); l.Tick(1, new P2(10, 0), true, 30, 5, 9); Is(l.State == LawState.Pursuit, "non reconnu");
         });
+        Test("police : contrôle routier, réglé, refusé ou fui", () =>
+        {
+            LawSystem New() { var l = new LawSystem(); l.Report(Crime.RecklessDriving, default, true, 0, 3); Is(l.State == LawState.Stop && l.Heat == 0 && l.Stops == 1, "une infraction vue vaut un contrôle, sans étoile"); return l; }
+            var a = New(); for (int i = 0; i < 100; i++) a.Tick(.1f, default, true, 6, 0, 3); Is(a.State == LawState.Stop && a.Evading == 0, "s'arrêter calme la patrouille"); a.Settle(); Is(a.State == LawState.Clear && a.Points == 0 && a.Charges == "", "contravention réglée");
+            var b = New(); b.Refuse(default); Is(b.State == LawState.Pursuit && b.Heat == 1, $"refus : {b.State} {b.Heat}");
+            var c = New(); float t = 0; while (c.State == LawState.Stop && t < 60) { c.Tick(.1f, default, true, 20, 25, 3); t += .1f; } Is(c.State == LawState.Pursuit && t > 5 && t < 25, $"fuite reconnue après {t:0} s");
+            var d = New(); d.Report(Crime.HitPedestrian, default, true, 0, 3); Is(d.State == LawState.Pursuit, "un crime grave pendant le contrôle");
+            var e = new LawSystem(); e.Report(Crime.RecklessDriving, default, false, 0, 3); Is(e.State != LawState.Stop, "personne n'a rien vu");
+        });
+        Test("police : quitter la zone fouillée fait oublier plus vite", () =>
+        {
+            float Hide(float x) { var l = new LawSystem(); l.Report(Crime.HitPedestrian, default, true, 0, 4); float t = 0; while (l.State != LawState.Clear && t < 200) { l.Tick(.1f, new P2(x, 0), false, 300, 0, 4); t += .1f; } return t; }
+            float near = Hide(20), far = Hide(600); Is(near < 60 && far < near * .7f, $"{near:0} s sur place, {far:0} s au loin");
+        });
         Test("police : arrestation à l'arrêt", () => { var l = new LawSystem(); l.Report(Crime.CarTheft, default, true, 0, 1); bool a = false; for (int i = 0; i < 40 && !a; i++) a = l.Tick(.1f, default, true, 2, 0, -1); Is(a && l.State == LawState.Clear, "pas arrêté"); });
 
         Test("économie : achats tout ou rien", () =>
