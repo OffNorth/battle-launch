@@ -31,9 +31,14 @@ namespace MarlowBay
             }
             return Mathf.Clamp(over / 2.5f, 0, 1);
         }
+        /// <summary>Devant une sortie, on reste sur l'autoroute tant que l'on ne tourne pas vers la bretelle : leurs voies se confondent sur les premiers mètres.</summary>
+        static void Pass(P2 p, ref Road r, ref float s, ref float d)
+        {
+            foreach (int id in new[] { r.A, r.B }) { var n = Map.Nodes[id]; if (n.Kind != NodeKind.Gore) continue; foreach (var a in n.Arms) if (a.R.Class == RoadClass.Highway && a.R.Project(p, out float t, out float e) < a.R.Half + .2f && t > .1f && t < a.R.Length - .1f) { r = a.R; s = t; d = e; return; } }
+        }
         float Aim(float fwd)
         {
-            Ease = Mathf.MoveToward(Ease, 0, .1f); var p = Pos; var r = Map.Nearest(p, out float s, out float d, false, GlobalPosition.Y); if (r == null || Mathf.Abs(d) > r.Half + .6f) { way = null; return 0; }
+            Ease = Mathf.MoveToward(Ease, 0, .1f); var p = Pos; var r = Map.Nearest(p, out float s, out float d, false, GlobalPosition.Y); if (r != null && r.Class == RoadClass.Ramp && way?.Class != RoadClass.Ramp && Steer < .12f) Pass(p, ref r, ref s, ref d); if (r == null || Mathf.Abs(d) > r.Half + .6f) { way = null; return 0; }
             float head = U.Yaw(Dir), along = U.Yaw(r.Dir(s)); bool up = Mathf.Abs(U.Delta(head, along)) < 90; float turn = Mathf.Abs(U.Delta(head, up ? along : along + 180)), share = Mathf.Clamp((42 - turn) / 18, 0, 1); if (share <= 0) { way = null; return 0; }
             // Place gardée sur la chaussée, comptée vers la droite dans le sens de la marche : celle que le joueur a choisie, ramenée doucement au milieu de la file.
             float right = up ? d : -d, edge = Mathf.Max(0, r.Half - Spec.Width * .5f - .45f); if (way != r || wayUp != up || Mathf.Abs(Steer) > .12f) { if (way == null || wayUp != up || Mathf.Abs(Steer) > .12f || Mathf.Abs(keep - right) > 1.5f) keep = right; way = r; wayUp = up; }
