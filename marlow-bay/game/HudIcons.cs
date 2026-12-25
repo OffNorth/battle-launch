@@ -60,6 +60,10 @@ namespace MarlowBay
                 case "cart": Line(-.85f, -.6f, -.55f, -.6f, -.3f, .3f, .55f, .3f, .75f, -.3f, -.45f, -.3f); Dot(-.2f, .62f, .13f); Dot(.45f, .62f, .13f); break;
                 case "home": Line(-.8f, .05f, 0, -.7f, .8f, .05f); Line(-.55f, -.1f, -.55f, .7f, .55f, .7f, .55f, -.1f); break;
                 case "sound": Fill(-.75f, -.25f, -.4f, -.25f, 0, -.6f, 0, .6f, -.4f, .25f, -.75f, .25f); Ring(.05f, 0, .4f, -50, 50); Ring(.05f, 0, .72f, -50, 50); break;
+                case "gun": Fill(-.85f, -.45f, .85f, -.45f, .85f, -.08f, -.85f, -.08f); Fill(-.8f, -.1f, -.3f, -.1f, -.48f, .72f, -.92f, .72f); Ring(-.12f, -.02f, .26f, 0, 150); break;
+                case "fire": Fill(-.32f, -.2f, .32f, -.2f, .32f, .8f, -.32f, .8f); Fill(-.32f, -.3f, -.22f, -.66f, 0, -.9f, .22f, -.66f, .32f, -.3f); break;
+                case "aim": Ring(0, 0, .58f); foreach (var (x, y) in new[] { (0f, -1f), (0f, 1f), (-1f, 0f), (1f, 0f) }) Line(x * .35f, y * .35f, x * .88f, y * .88f); Dot(0, 0, .08f); break;
+                case "reload": Ring(0, 0, .62f, -200, 60); Fill(.02f, .42f, .52f, .3f, .5f, .84f); Fill(-.13f, -.22f, .13f, -.22f, .13f, .3f, -.13f, .3f); break;
                 case "gift": Box(-.7f, -.2f, .7f, .7f); Line(-.8f, -.2f, .8f, -.2f); Line(0, -.2f, 0, .7f); Line(0, -.25f, -.4f, -.7f, -.5f, -.3f, 0, -.25f, .5f, -.3f, .4f, -.7f, 0, -.25f); break;
                 default: return false;
             }
@@ -70,7 +74,7 @@ namespace MarlowBay
         {
             bool B(string s) => t.StartsWith(s, System.StringComparison.Ordinal);
             return B("Resume") || B("Take the job") ? "play" : B("Save") ? "save" : t == "Map" ? "map" : B("Call a cab") ? "cab" : B("People") ? "people" : B("Town news") || B("Heard") ? "news" : B("Settings") || B("Graphics") ? "gear" : B("Abandon") || B("Not now") || B("Be rude") ? "cross" : B("New game") || B("Erase") ? "restart" : B("Back") || B("Leave") || B("Keep playing") ? "back"
-                : B("Say hello") || B("What are") ? "talk" : B("How's") ? "heart" : B("Give") ? "gift" : B("Repair") || B("New paint") || B("Tune") || B("Engine") ? "garage" : B("Bring out") ? "drive" : B("Buy") ? "home" : B("Sleep") || B("Rent a room") ? "moon" : B("Frame rate") ? "clock" : B("Camera") ? "view" : B("Steering") ? "drive" : B("Volume") ? "sound" : B("Train") ? "bolt" : B("Treatment") ? "heart" : B("Eat") ? "heart" : "";
+                : B("Say hello") || B("What are") ? "talk" : B("How's") ? "heart" : B("Give") ? "gift" : B("Repair") || B("New paint") || B("Tune") || B("Engine") ? "garage" : B("Harrow") || B("Tanaro Hornet") || B("Holt Breakwater") || B("Orlan Sentinel") ? t.Contains("ammo") ? "fire" : "gun" : B("Bring out") ? "drive" : B("Buy") ? "home" : B("Sleep") || B("Rent a room") ? "moon" : B("Frame rate") ? "clock" : B("Camera") ? "view" : B("Steering") ? "drive" : B("Volume") ? "sound" : B("Train") ? "bolt" : B("Treatment") ? "heart" : B("Eat") ? "heart" : "";
         }
     }
 }

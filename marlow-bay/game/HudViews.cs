@@ -81,6 +81,29 @@ namespace MarlowBay
         }
     }
 
+    /// <summary>Arme en main, chargeur et réserve.</summary>
+    public sealed partial class AmmoView : HudView
+    {
+        protected override string State(float dt) { var g = G.Guns; Visible = g.Drawn; if (!Visible) return ""; var w = g.Current; return $"{w.Id}|{w.Loaded}|{w.Ammo}|{g.Reloading}"; }
+        protected override void Paint()
+        {
+            var g = G.Guns; if (!g.Drawn) return; var w = g.Current; var s = g.Spec; DrawStyleBox(Ui.Card, new Rect2(Vector2.Zero, Size)); Icon.Draw("gun", new Vector2(44, 40), 22, Hud.Amber); Ui.Write(Ui.Regular, new Vector2(84, 32), s.Name, 25, Ui.Dim); bool low = w.Loaded <= s.Magazine / 4; string n = w.Loaded.ToString(); Ui.Write(Ui.Bold, new Vector2(84, 70), g.Reloading ? "Reloading" : n, 38, g.Reloading ? Ui.Teal : low ? Ui.Red : Hud.Ink); if (!g.Reloading) Ui.Write(Ui.Regular, new Vector2(94 + Ui.Wide(Ui.Bold, n, 38), 69), "/ " + w.Ammo, 28, Ui.Dim);
+            float x0 = 236, wide = Size.X - x0 - 24, part = (float)w.Loaded / s.Magazine; Ui.Bar(new Rect2(x0, 52, wide, 10), part, low ? Ui.Red : Hud.Amber);
+        }
+    }
+
+    /// <summary>Réticule : il s'ouvre quand on bouge ou qu'on tire, et se marque quand on touche.</summary>
+    public sealed partial class AimView : HudView
+    {
+        float gap = 20;
+        protected override string State(float dt) { var g = G.Guns; Visible = g.Drawn; if (!Visible) return ""; float k = Size.Y * .5f / Mathf.Tan(Mathf.DegToRad(G.Cam.Fov * .5f)); gap = Mathf.Lerp(gap, 7 + Mathf.Tan(Mathf.DegToRad(g.Bloom)) * k, U.Exp(16, dt)); return $"{(int)(gap * 2)}|{g.HitMark > 0}|{g.Ready}"; }
+        protected override void Paint()
+        {
+            var g = G.Guns; var c = Size / 2; float a = g.Ready ? .95f : .55f; var ink = new Color(1, 1, 1, a); var dark = new Color(0, 0, 0, a * .5f); foreach (var d in new[] { Vector2.Up, Vector2.Down, Vector2.Left, Vector2.Right }) { Pen.Line(c + d * (gap - 1), c + d * (gap + 14), dark, 6); Pen.Line(c + d * gap, c + d * (gap + 13), ink, 3); } Pen.Circle(c, 2.6f, ink);
+            if (g.HitMark > 0) foreach (var d in new[] { new Vector2(1, 1), new Vector2(-1, 1), new Vector2(1, -1), new Vector2(-1, -1) }) Pen.Line(c + d * 11, c + d * 22, Hud.Amber, 4);
+        }
+    }
+
     /// <summary>Objectif en cours, distance et temps restant.</summary>
     public sealed partial class GoalView : HudView
     {
@@ -132,7 +155,7 @@ namespace MarlowBay
                 float a = Mathf.Min(Mathf.Clamp((4 - t) / .35f, 0, 1), Mathf.Clamp(t / .5f, 0, 1)), w = Size.X, y = Size.Y * .5f - 250; var mid = new Color(.03f, .07f, .09f, .78f * a); var off = new Color(mid, 0); void Band(float x0, float x1, Color l, Color r) => Pen.Quad(new Vector2(x0, y), new Vector2(x1, y), new Vector2(x1, y + 118), new Vector2(x0, y + 118), l, r); Band(w * .12f, w * .38f, off, mid); Band(w * .38f, w * .62f, mid, mid); Band(w * .62f, w * .88f, mid, off);
                 float half = w * .2f * a; foreach (float e in new[] { 0, 118f }) Pen.Line(new Vector2(w / 2 - half, y + e), new Vector2(w / 2 + half, y + e), new Color(tone, .9f * a), 3); int fs = title.Length > 42 ? 44 : 62; float tw = Ui.Wide(Ui.Bold, title, fs), x = w / 2 - tw / 2 + (icon != "" ? 34 : 0); if (icon != "") Icon.Draw(icon, new Vector2(x - 48, y + 59), 25, new Color(tone, a)); Ui.Write(Ui.Bold, new Vector2(x, y + 59 + fs * .34f), title, fs, new Color(Hud.Ink, a));
             }
-            if (say != "") { float a = Mathf.Min(Mathf.Clamp(sayT / .2f, 0, 1), Mathf.Clamp((sayLife - sayT) / .4f, 0, 1)); var q = line.GetSize(); float tw = 0; for (int i = 0; i < line.GetLineCount(); i++) tw = Mathf.Max(tw, line.GetLineWidth(i)); float h = q.Y + 30, y = Size.Y - (G.Player.Car != null ? 300 : 70) - h, x = Size.X / 2; DrawStyleBox(Ui.Box(new Color(Ui.Dark, .74f * a), 18, new Color(Ui.Edge, .16f * a)), new Rect2(x - tw / 2 - 34, y, tw + 68, h)); line.Draw(GetCanvasItem(), new Vector2(x - 430, y + 14), new Color(Hud.Ink, a)); }
+            if (say != "") { float a = Mathf.Min(Mathf.Clamp(sayT / .2f, 0, 1), Mathf.Clamp((sayLife - sayT) / .4f, 0, 1)); var q = line.GetSize(); float tw = 0; for (int i = 0; i < line.GetLineCount(); i++) tw = Mathf.Max(tw, line.GetLineWidth(i)); float h = q.Y + 30, y = Size.Y - (G.Player.Car != null ? 300 : G.Guns.Drawn ? 120 : 70) - h, x = Size.X / 2; DrawStyleBox(Ui.Box(new Color(Ui.Dark, .74f * a), 18, new Color(Ui.Edge, .16f * a)), new Rect2(x - tw / 2 - 34, y, tw + 68, h)); line.Draw(GetCanvasItem(), new Vector2(x - 430, y + 14), new Color(Hud.Ink, a)); }
         }
     }
 
@@ -144,7 +167,7 @@ namespace MarlowBay
         {
             var t = G.Runner.Target; tone = Ui.Teal; if (t == null && G.Runner.Active == null && G.Save.MissionsDone.Count == 0 && G.NextMain() is { } first) { t = first.Start; tone = Hud.Amber; } var cam = GetViewport().GetCamera3D(); on = t != null && cam != null && P2.Distance(t.Value, G.Player.Pos) > 14; if (!on) return "";
             float d = P2.Distance(t.Value, G.Player.Pos); far = d < 1000 ? $"{(int)d} m" : $"{d / 1000:0.0} km"; var w = U.V(t.Value, U.GroundY(t.Value) + 2.6f); var local = cam.GlobalTransform.AffineInverse() * w; bool back = local.Z > -.5f; var mid = Size / 2; Vector2 p = back ? mid + new Vector2(local.X, 0).Normalized() * Size.X : cam.UnprojectPosition(w) - GlobalPosition;
-            var lo = new Vector2(400, 200); var hi = Size - new Vector2(570, 330); spot = p.Clamp(lo, hi); edge = spot != p; return $"{(int)spot.X}|{(int)spot.Y}|{far}|{edge}";
+            var lo = new Vector2(400, 200); var hi = Size - (G.Guns.Drawn ? new Vector2(700, 420) : new Vector2(570, 330)); spot = p.Clamp(lo, hi); edge = spot != p; return $"{(int)spot.X}|{(int)spot.Y}|{far}|{edge}";
         }
         protected override void Paint()
         {

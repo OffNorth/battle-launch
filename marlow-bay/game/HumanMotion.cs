@@ -78,7 +78,7 @@ namespace MarlowBay
                 case Pose.Lift: n = "squat"; rate = .62f; break; case Pose.Stretch: n = Drills[hash % 6]; break; case Pose.Lie: n = "getup"; rate = 0; fade = .8f; break; case Pose.Wave: n = "idle0"; break; case Pose.Cower: n = "cower"; fade = .2f; break; case Pose.Talk: n = Talks[hash % 8]; rate = .9f; break; case Pose.Down: n = "down"; fade = .12f; break;
                 default:
                     if (v < .15f) { n = Idles[hash % 13]; rate = n is "arms" or "look" ? .85f : 1; fade = .45f; break; }
-                    bool jogs = clip?.Name is "jog" or "run", fast = clip?.Name == "sprint"; n = v < (jogs ? 2.05f : 2.3f) ? walk : v < 3.6f ? "jog" : v < (fast ? 5 : 5.4f) ? "run" : "sprint"; var c = People.Move(n); rate = Mathf.Clamp(v / c.Speed, .55f, 1.75f); fade = .28f; return c;
+                    bool jogs = clip?.Name is "jog" or "run", fast = clip?.Name == "sprint"; n = v < (jogs ? 2.05f : 2.3f) ? walk : v < 3.6f ? "jog" : v < (fast ? 5 : 5.4f) ? "run" : "sprint"; var c = People.Move(n); rate = Mathf.Clamp(v / c.Speed, .55f, 1.75f) * (Backward && Aiming ? -1 : 1); fade = .28f; return c;
             }
             return People.Move(n);
         }
@@ -86,13 +86,14 @@ namespace MarlowBay
         {
             var want = Pick(out float rate, out float fade); if (clip == null) { clip = want; ct = seed % 100 * .01f * want.Length; if (!want.Loop) ct = 0; mix = 1; }
             else if (want != clip) { Array.Copy(b, old, 21); oldHip = hip; mix = 0; mixLen = fade; ct = want.Speed > 0 && clip.Speed > 0 ? ct / clip.Length * want.Length : want.Loop && want.Speed == 0 ? seed % 10 * .1f * want.Length : 0; clip = want; }
-            rest -= dt; ct += dt * rate; if (clip.Loop && ct >= clip.Length) { ct %= clip.Length; if (clip.Speed == 0 && (clip.Length > 5 || turn++ % 3 == 2)) turn += 7; }
+            rest -= dt; ct += dt * rate; if (ct < 0) ct += clip.Length; if (clip.Loop && ct >= clip.Length) { ct %= clip.Length; if (clip.Speed == 0 && (clip.Length > 5 || turn++ % 3 == 2)) turn += 7; }
             clip.Sample(ct, b, out var h); if (Pose == Pose.Lie) { h.Y += .02f; } if (Pose == Pose.Sit) h = new Vector3(0, .95f - sk.GetBoneRest(0).Origin.Y, 0);
             if (mix < 1) { mix = Mathf.Min(1, mix + dt / mixLen); float k = mix * mix * (3 - 2 * mix); for (int i = 0; i < 21; i++) b[i] = old[i].Slerp(b[i], k).Normalized(); h = oldHip.Lerp(h, k); } hip = h;
             // Bras droit occupé : téléphone à l'oreille en marchant.
             holdW = Mathf.MoveToward(holdW, Holding == Item.Phone && Pose == Pose.Move ? 1 : 0, dt * 3); if (holdW > 0) { People.Move("phone").Sample(time * .7f, tmp, out _, 9, 13); for (int i = 9; i < 13; i++) tmp[i] = b[i].Slerp(tmp[i], holdW).Normalized(); } if (Pose == Pose.Wave) { tmp[9] = b[9]; tmp[10] = U.Eul(-28, 0, 118).GetRotationQuaternion(); tmp[11] = U.Eul(-18, 0, 34 + Mathf.Sin(time * 7) * 20).GetRotationQuaternion(); tmp[12] = b[12]; }
             bool arm = holdW > 0 || Pose == Pose.Wave; for (int i = 0; i < 21; i++) q[i] = arm && i is >= 9 and < 13 ? tmp[i] : b[i];
             if (dist < 40) Alive(dt); if (Grip != null && Pose == Pose.Sit) People.Grasp(q, woman ? People.Woman : People.Man, hip, Grip); 
+            if (armed != null || gunW > 0) HoldGun(dt);
             // Mains tendues vers une poignée ou vers quelqu'un.
             if (Hands != null) held = Hands; handW = Mathf.MoveToward(handW, Hands != null ? 1 : 0, dt * 6); if (handW > 0 && held != null) { Array.Copy(q, tmp, 21); People.Grasp(tmp, woman ? People.Woman : People.Man, hip, held, false); float w = handW * handW * (3 - 2 * handW); for (int i = 1; i < 13; i++) q[i] = q[i].Slerp(tmp[i], w).Normalized(); }
             for (int i = 0; i < 21; i++) sk.SetBonePoseRotation(i, q[i]); sk.SetBonePosePosition(0, sk.GetBoneRest(0).Origin + hip);

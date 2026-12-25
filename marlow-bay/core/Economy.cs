@@ -93,6 +93,7 @@ namespace MarlowBay.Core
         public float LookSensitivity = 1f, SteerSensitivity = 1f, Volume = 0.8f;
         public int Quality = -1;
         public bool Fps60;
+        public List<OwnedWeapon> Weapons = new List<OwnedWeapon>(); public string Weapon = "";
 
         /// <summary>Répare un fichier incomplet ou modifié à la main. Faux si la version est inconnue.</summary>
         public bool Sanitize()
@@ -106,6 +107,7 @@ namespace MarlowBay.Core
             Outfits ??= new List<string>(); if (!Outfits.Contains("courier")) Outfits.Add("courier"); if (!Outfits.Contains(Outfit)) Outfit = "courier";
             Vehicles ??= new List<OwnedVehicle>(); Vehicles.RemoveAll(v => v == null || Catalog.Vehicle(v.Id) == null);
             foreach (var v in Vehicles) v.Engine = City.Clamp(v.Engine, 0, Catalog.MaxEngine);
+            Weapons ??= new List<OwnedWeapon>(); Arsenal.Sanitize(Weapons); if (Weapon == null || Weapons.Find(w => w.Id == Weapon) == null) Weapon = "";
             Properties ??= new List<string>(); Properties.RemoveAll(p => Catalog.Property(p) == null);
             MissionsDone ??= new List<string>(); Markers ??= new List<int>(); KnownIds ??= new List<int>(); KnownOpinions ??= new List<float>();
             return true;
@@ -136,6 +138,11 @@ namespace MarlowBay.Core
         {
             if (!S.Outfits.Contains(id)) { var o = Catalog.Outfit(id); if (o.Id != id || !Spend(o.Price, o.Name)) return false; S.Outfits.Add(id); }
             S.Outfit = id; return true;
+        }
+        /// <summary>Achète une arme, ou un lot de munitions si on l'a déjà.</summary>
+        public bool BuyWeapon(string id)
+        {
+            var k = Arsenal.Of(id); if (k == null) return false; bool own = S.Weapons.Exists(w => w.Id == id); if (own && S.Weapons.Find(w => w.Id == id).Ammo >= k.MaxAmmo || !Spend(own ? k.PackPrice : k.Price, own ? "Ammunition" : k.Name)) return false; return Arsenal.Give(S, id, own ? 1 : 2);
         }
         public bool UpgradeEngine(OwnedVehicle v) { if (v.Engine >= Catalog.MaxEngine || !Spend(Catalog.EnginePrice * (v.Engine + 1), "Engine tuning")) return false; v.Engine++; return true; }
         public int CollectIncome(int days)

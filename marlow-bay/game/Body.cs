@@ -69,7 +69,7 @@ namespace MarlowBay
         }
         void Face(Vector3 d, float k) { d.Y = 0; if (d.LengthSquared() > .001f) GlobalBasis = GlobalBasis.Orthonormalized().Slerp(new Basis(Vector3.Up, -Mathf.DegToRad(U.Yaw(U.P(d)))), k).Orthonormalized(); }
         public void Chat(Vector3 to) { talk = 4; Face(to - GlobalPosition, 1); }
-        public void KnockDown() { if (down <= 0) { Game.I.Society.Hurt(Who, .45f, "Got hit by a car"); Say("Argh!"); } down = 7; flee = call = 0; helping = null; }
+        public void KnockDown(string why = "Got hit by a car", float time = 7) { if (down <= 0) { Game.I.Society.Hurt(Who, .45f, why); Say("Argh!"); } down = Mathf.Max(down, time); flee = call = 0; helping = null; }
         /// <summary>Accourt auprès d'une personne à terre.</summary>
         public bool Help(Body b) { if (Busy || helping != null || b == this || Who.Hold != 0) return false; helping = b; Say("Hold on, I'm coming!"); return true; }
         public void Say(string t) { bubble.Text = t; bubble.Visible = true; sayT = 2.2f + t.Length * .045f; }

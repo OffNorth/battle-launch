@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 using MarlowBay.Core;
 
@@ -100,6 +101,18 @@ namespace MarlowBay
         static AudioStreamWav thud; static AudioStreamWav Slam => thud ??= Make(.22f, false, t => (Mathf.Sin(t * 520) * Mathf.Exp(-t * 26) + (Mathf.PosMod(Mathf.Sin(Mathf.Floor(t * 5000) * 78.233f) * 437.5f, 2) - 1) * Mathf.Exp(-t * 60) * .5f) * .8f);
         static void Near(AudioStream s, Vector3 at, float v, float reach) { if (Game.I != null) Once(s, v * Mathf.Clamp(1 - at.DistanceTo(Game.I.Player.GlobalPosition) / reach, 0, 1)); }
         public static void Thud(Vector3 at, float v) => Near(Slam, at, v, 45);
+        static float Hiss(float t, float rate) => Mathf.PosMod(Mathf.Sin(Mathf.Floor(t * rate) * 12.9898f) * 43758.5453f, 2) - 1;
+        static readonly Dictionary<string, AudioStreamWav> shots = new(); static AudioStreamWav clack, ping, boom;
+        /// <summary>Coup de feu : claquement sec, corps grave et queue de réverbération, dosés selon l'arme.</summary>
+        static AudioStreamWav Bang(string id)
+        {
+            if (shots.TryGetValue(id, out var w)) return w; var (len, low, body, tail, bright) = id switch { "shotgun" => (.75f, 70f, 13f, 5f, 9000f), "rifle" => (.6f, 95f, 20f, 7f, 16000f), "smg" => (.32f, 150f, 30f, 13f, 14000f), _ => (.42f, 130f, 24f, 9f, 15000f) }; float y = 0;
+            return shots[id] = Make(len, false, t => { float n = Hiss(t, bright); y += (n - y) * .22f; return Mathf.Clamp(n * Mathf.Exp(-t * body * 3.2f) * .95f + y * Mathf.Exp(-t * tail) * 1.1f + Mathf.Sin(Mathf.Tau * low * t * (1 - t * .6f)) * Mathf.Exp(-t * body) * .9f, -1, 1) * Mathf.Clamp((len - t) * 20, 0, 1); });
+        }
+        public static void Shot(string id, Vector3 at) => Near(Bang(id), at, .8f, 260);
+        public static void Clack(Vector3 at) => Near(clack ??= Make(.16f, false, t => (Hiss(t, 11000) * (Mathf.Exp(-t * 90) + (t > .08f ? Mathf.Exp(-(t - .08f) * 110) : 0)) * .5f + Mathf.Sin(t * 9000) * Mathf.Exp(-t * 70) * .2f)), at, .7f, 20);
+        public static void Ping(Vector3 at) => Near(ping ??= Make(.2f, false, t => Mathf.Sin(Mathf.Tau * (2300 - t * 1500) * t) * Mathf.Exp(-t * 26) * .4f + Hiss(t, 12000) * Mathf.Exp(-t * 80) * .4f), at, .5f, 60);
+        public static void Boom(Vector3 at) { float y = 0; boom ??= Make(1.9f, false, t => { y += (Hiss(t, 7000) - y) * .09f; return Mathf.Clamp(y * 2.6f * Mathf.Exp(-t * 2.4f) + Mathf.Sin(Mathf.Tau * (52 - t * 14) * t) * Mathf.Exp(-t * 3) * .9f, -1, 1) * Mathf.Clamp((1.9f - t) * 6, 0, 1); }); Near(boom, at, 1, 420); }
         public static void Chime() => Once(Coin, .7f);
     }
 }

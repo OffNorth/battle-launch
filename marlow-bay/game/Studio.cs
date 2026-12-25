@@ -45,10 +45,13 @@ namespace MarlowBay
             switch (q[0])
             {   // jack:modèle:allure:recul:hauteur:côté — le joueur prend une voiture occupée ; exit:modèle — il en descend.
                 case "jack": case "enter": v = g.Population.Spawn(q[1], 3, lane, cap); g.Population.Loose.Add(v); props.Add(v); if (q[0] == "jack") v.Crew((int)N(2, 14)); g.Player.Teleport(v.GlobalTransform * new Vector3(-v.Spec.Width * .5f - 1.6f, .1f, 1.6f)); g.Input.Use(); break;
+                // aim:arme:allure:recul:hauteur:côté — le joueur vise ; fight:arme — il tire sur des passants ; cop:arme — un agent riposte.
+                case "aim": case "carry": case "gunrun": case "strafe": { Arsenal.Give(g.Save, q[1], 3); g.Player.Teleport(U.V(lane, U.GroundY(lane) + .05f)); g.Player.GlobalBasis = new Basis(Vector3.Up, -Mathf.DegToRad(cap)); g.Cam.Snap(g.Player); g.Cam.Yaw = cap; g.Cam.Pitch = 0; g.Guns.Equip(q[1]); if (q[0] is "aim" or "strafe") g.Guns.ToggleZoom(); Force(q[0] switch { "gunrun" => new Vector2(0, 1), "strafe" => new Vector2(1, 0), _ => Vector2.Zero }, N(2, 0) > 0, q[0] == "gunrun"); var pl = g.Player; return () => { var x = pl.GlobalTransform; return (x * new Vector3(N(5, 1.5f), N(4, 1.5f), N(3, -2.2f)), x * new Vector3(0, 1.15f, -.15f)); }; }
                 default: v = g.Population.Spawn(q[1], 3, lane, cap); g.Population.Loose.Add(v); props.Add(v); g.Player.Teleport(v.GlobalPosition); g.Player.Enter(v); g.Input.Use(); break;
             }
             var rig = v.GlobalTransform; Vector3 eye = rig * new Vector3(N(5, -4.2f), N(4, 1.9f), N(3, 3.4f)), at = rig * new Vector3(-v.Spec.Width * .4f, .85f, -.1f); return () => (eye, at);
         }
+        void Force(Vector2 move, bool fire, bool run) { AutoTest.Driving = true; g.Input.Move = move; g.Input.Fire = fire; g.Input.Run = run; }
         IEnumerator<double> Go(string text)
         {
             g.Hud.Visible = false; foreach (var line in text.Split('\n'))

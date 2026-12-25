@@ -10,10 +10,10 @@ namespace MarlowBay
     /// <summary>État des commandes, rempli par l'écran tactile (ou clavier/souris sur ordinateur).</summary>
     public sealed class TouchState
     {
-        public Vector2 Move, Look; public bool Run, Gas, Brake, Handbrake; public float Steer; bool jump, use, cam;
+        public Vector2 Move, Look; public bool Run, Gas, Brake, Handbrake, Fire; public float Steer; bool jump, use, cam;
         public void Jump() => jump = true; public void Use() => use = true; public void Cam() => cam = true;
         public bool TakeJump() { bool v = jump; jump = false; return v; } public bool TakeUse() { bool v = use; use = false; return v; } public bool TakeCam() { bool v = cam; cam = false; return v; }
-        public void Clear() { Move = Look = Vector2.Zero; Run = Gas = Brake = Handbrake = jump = use = cam = false; Steer = 0; }
+        public void Clear() { Move = Look = Vector2.Zero; Run = Gas = Brake = Handbrake = Fire = jump = use = cam = false; Steer = 0; }
     }
 
     /// <summary>Sauvegarde locale : écriture dans un fichier temporaire puis remplacement, avec copie de secours.</summary>
@@ -59,7 +59,7 @@ namespace MarlowBay
 
     public sealed partial class FollowCamera : Camera3D
     {
-        public float Yaw, Pitch = 14; public bool Interior; float dist = 4, idle; Vector3 pivot;
+        public float Yaw, Pitch = 14; public bool Interior; float dist = 4, idle, arm; Vector3 pivot;
         public static FollowCamera Create(Node p) { var c = new FollowCamera { Name = "Camera", Near = .12f, Fov = 62, PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off }; p.AddChild(c); c.MakeCurrent(); return c; }
         public void Snap(Player p) { pivot = p.GlobalPosition + Vector3.Up * 1.6f; Yaw = p.Heading; }
         public void Tick(Player p, Vector2 look, float sens, float dt)
@@ -70,15 +70,15 @@ namespace MarlowBay
                 if (idle > 1.2f) { Yaw = U.LerpAngle(Yaw, head, dt * 4); Pitch = Mathf.Lerp(Pitch, 4, dt * 3); } float rel = Mathf.Clamp(U.Delta(head, Yaw), -130, 130); Yaw = head + rel; GlobalTransform = new Transform3D(body.Basis.Orthonormalized() * U.Eul(Pitch - 2, rel), body * v.Eye.Position); Fov = 72; p.Look.Visible = false; return;
             }
             p.Look.Visible = true; if (v != null && idle > 1 && Mathf.Abs(v.Forward) > 3) { Yaw = U.LerpAngle(Yaw, head + (v.Forward < -3 ? 180 : 0), dt * 2.6f); Pitch = Mathf.Lerp(Pitch, 12, dt * 2); }
-            float want = v == null ? 3.9f : v.Spec.Length * 1.05f + 2.6f + Mathf.Clamp(v.Speed * .035f, 0, 2); var focus = body.Origin + Vector3.Up * (v != null ? v.Spec.Height + .35f : 1.6f); pivot = v != null ? focus : pivot.Lerp(focus, U.Exp(16, dt)); var rot = U.Eul(Pitch, Yaw); var back = rot.Z;
-            float free = U.Ray(p, pivot, pivot + back * (want + .3f), U.World, out var hit) ? Mathf.Max(.4f, pivot.DistanceTo(hit) - .3f) : want; dist = free < dist ? free : Mathf.Lerp(dist, free, Mathf.Min(1, dt * 6)); var at = pivot + back * dist; at.Y = Mathf.Max(at.Y, Mathf.Max(U.GroundY(at) + .25f, Map.WaterLevel(U.P(at)) + .3f)); GlobalTransform = new Transform3D(rot, at); Fov = Mathf.Lerp(Fov, v != null ? 60 + Mathf.Clamp(v.Speed * .28f, 0, 16) : 62, Mathf.Min(1, dt * 4));
+            var guns = Game.I.Guns; arm = Mathf.MoveToward(arm, v != null || guns == null || !guns.Drawn ? 0 : guns.Zoom ? 1 : .45f, dt * 4); float want = v == null ? Mathf.Lerp(3.9f, 1.55f, arm) : v.Spec.Length * 1.05f + 2.6f + Mathf.Clamp(v.Speed * .035f, 0, 2); var focus = body.Origin + Vector3.Up * (v != null ? v.Spec.Height + .35f : 1.6f); pivot = v != null ? focus : pivot.Lerp(focus, U.Exp(16, dt)); var rot = U.Eul(Pitch, Yaw); var back = rot.Z; var pivot2 = pivot; if (arm > 0) { float off = Mathf.Lerp(0, .62f, Mathf.Min(1, arm * 1.5f)); if (U.Ray(p, pivot, pivot + rot.X * (off + .2f), U.World, out var wall)) off = Mathf.Max(0, pivot.DistanceTo(wall) - .2f); pivot2 += rot.X * off; } 
+            float free = U.Ray(p, pivot2, pivot2 + back * (want + .3f), U.World, out var hit) ? Mathf.Max(.4f, pivot2.DistanceTo(hit) - .3f) : want; dist = free < dist ? free : Mathf.Lerp(dist, free, Mathf.Min(1, dt * 6)); var at = pivot2 + back * dist; at.Y = Mathf.Max(at.Y, Mathf.Max(U.GroundY(at) + .25f, Map.WaterLevel(U.P(at)) + .3f)); GlobalTransform = new Transform3D(rot, at); Fov = Mathf.Lerp(Fov, v != null ? 60 + Mathf.Clamp(v.Speed * .28f, 0, 16) : Mathf.Lerp(64, 50, arm), Mathf.Min(1, dt * 4));
         }
     }
 
     public sealed partial class Game : Node3D
     {
         public static Game I { get; private set; }
-        public City City; public World3D World; public Env Env; public Player Player; public FollowCamera Cam; public Society Society; public Population Population; public Police Police; public LawSystem Law = new(); public Economy Economy; public SaveData Save; public GameClock Clock = new(); public WeatherSystem Weather; public Quality Quality = new(); public TouchState Input = new(); public MissionRunner Runner = new(); public List<Mission> Missions; public Hud Hud; public Birds Birds; public Boarding Boarding; readonly List<(float t, Action act, Node who)> later = new(); public Mission RandomEvent; public Favor Favor; Human passenger; Vehicle ferry;
+        public City City; public World3D World; public Env Env; public Player Player; public FollowCamera Cam; public Society Society; public Population Population; public Police Police; public LawSystem Law = new(); public Economy Economy; public SaveData Save; public GameClock Clock = new(); public WeatherSystem Weather; public Quality Quality = new(); public TouchState Input = new(); public MissionRunner Runner = new(); public List<Mission> Missions; public Hud Hud; public Birds Birds; public Boarding Boarding; public Guns Guns; public Fx Fx; readonly List<(float t, Action act, Node who)> later = new(); public Mission RandomEvent; public Favor Favor; Human passenger; Vehicle ferry;
         public double LightTime, StepMs, StepWorst; float autosave = 45, eventIn = 60, reckless; bool ready, downed; int events; readonly Rng rng = new((int)(Time.GetTicksUsec() & 0xFFFF)); Node3D beacon, eventBeacon; readonly Dictionary<string, Node3D> starts = new(); readonly Dictionary<int, Node3D> markers = new();
 
         public override void _Ready() { I = this; GetTree().AutoAcceptQuit = false; GetTree().QuitOnGoBack = false; Boot(); }
@@ -94,7 +94,7 @@ namespace MarlowBay
                 Society = new Society(City, Society.Size, 11); Society.Import(SaveFile.LoadLives()); for (int i = 0; i < Mathf.Min(Save.KnownIds.Count, Save.KnownOpinions.Count); i++) if (Save.KnownIds[i] >= 0 && Save.KnownIds[i] < Society.People.Count) Society.People[Save.KnownIds[i]].Relations[Citizen.PlayerId] = Mathf.Clamp(Save.KnownOpinions[i], -1, 1); Society.Start(Clock.Total);
             })) || !await Away(build)) return;
             Env = Env.Create(this); AddChild(World); foreach (int n in World.Raise()) { splash.Show(.55f + .3f * n / World3D.Steps, n < 3 ? "Planting the trees" : "Raising the skyline"); await Frame(); if (Gone()) return; }
-            splash.Show(.87f, "Waking everyone up"); await Frame(); if (Gone()) return; Cam = FollowCamera.Create(this); Player = Player.Create(this); Player.Health = Save.Health; Player.Look.WearOutfit(Catalog.Outfit(Save.Outfit)); Police = Police.Create(this); Population = Population.Create(this); Birds = Birds.Create(this); Boarding = new Boarding(this); var at = new P2(Save.X, Save.Z); Player.Teleport(U.V(at, U.GroundY(at) + .1f));
+            splash.Show(.87f, "Waking everyone up"); await Frame(); if (Gone()) return; Cam = FollowCamera.Create(this); Player = Player.Create(this); Player.Health = Save.Health; Player.Look.WearOutfit(Catalog.Outfit(Save.Outfit)); Police = Police.Create(this); Population = Population.Create(this); Birds = Birds.Create(this); Boarding = new Boarding(this); Fx = Fx.Create(this); Guns = new Guns(this); var at = new P2(Save.X, Save.Z); Player.Teleport(U.V(at, U.GroundY(at) + .1f));
             splash.Show(.9f, "Parking the cars"); while (World.Fill(at, 170)) { await Frame(); if (Gone()) return; }
             if (!await Away(Task.Run(Tidy))) return; Hud = Hud.Create(this); ApplySettings(); Player.Teleport(U.V(at, U.GroundY(at) + .1f)); Cam.Snap(Player); BuildMarkers();
             Economy.MoneyChanged += (d, why) => { Hud.Toast((d > 0 ? "+$" : "-$") + Mathf.Abs(d) + "  " + why); if (d > 0) Sfx.Chime(); }; Law.Changed += OnLaw; Hud.Toast(Save.MissionsDone.Count == 0 ? "Welcome to Marlow Bay. Walk to the amber light to start your first job." : "Welcome back to Marlow Bay."); if (eased) Hud.Toast($"The game stopped suddenly last time. Graphics are now on {Quality.Names[Save.Quality]}."); GetTree().Paused = false; ready = true;
@@ -115,7 +115,7 @@ namespace MarlowBay
             Boarding.Finish(); SaveNow(false); ready = false; Hud.Close(); Input.Clear(); Hud.Visible = false; Hud.ProcessMode = ProcessModeEnum.Disabled; GetTree().Paused = true; GetViewport().Disable3D = true; var splash = Splash.Create(this); splash.Show(.05f, "Packing up the city"); await Frame(); await Frame(); if (Gone() || !await Away(World.Settle())) return;
             Population.Emptying = true; World.Clear(); Population.Emptying = false; await Frame(); await Frame(); if (Gone() || !await Away(Task.Run(Tidy))) return; splash.Show(.2f, "Mixing the paint"); await Frame(); if (Gone()) return; Save.Quality = level; Art.SetRich(level > 0); splash.Show(.3f, "Paving the streets"); if (!await Away(Task.Run(World.Reckon))) return;
             foreach (int n in World.Raise()) { splash.Show(.35f + .4f * n / World3D.Steps, n < 3 ? "Planting the trees" : "Raising the skyline"); await Frame(); if (Gone()) return; }
-            splash.Show(.8f, "Waking everyone up"); await Frame(); if (Gone()) return; Population.Redress(); Player.Look.WearOutfit(Catalog.Outfit(Save.Outfit)); splash.Show(.88f, "Parking the cars"); while (World.Fill(Player.Pos, 170)) { await Frame(); if (Gone()) return; }
+            splash.Show(.8f, "Waking everyone up"); await Frame(); if (Gone()) return; Human.ForgetGuns(); Player.Look.Rearm(); Population.Redress(); Player.Look.WearOutfit(Catalog.Outfit(Save.Outfit)); splash.Show(.88f, "Parking the cars"); while (World.Fill(Player.Pos, 170)) { await Frame(); if (Gone()) return; }
             if (!await Away(Task.Run(Tidy))) return; ApplySettings(); Hud.ProcessMode = ProcessModeEnum.Inherit; Hud.Visible = true; GetTree().Paused = false; GetViewport().Disable3D = false; ready = true; SaveNow(false); Hud.Toast("Graphics: " + Quality.Names[level]); splash.Show(1, "Welcome"); for (int i = 0; i < 4; i++) { await Frame(); if (Gone()) return; } splash.QueueFree();
         }
         /// <summary>Rend au système la mémoire de travail d'un chargement : plusieurs centaines de Mo, précieux sur téléphone.</summary>
@@ -138,7 +138,7 @@ namespace MarlowBay
                 if (v.Speed > 24 && Police.SeesPlayer && Law.State == LawState.Clear && !v.IsBoat) { reckless += dt; if (reckless > 2.5f) { reckless = 0; Report(Crime.RecklessDriving, "Speeding past a patrol"); } } else reckless = Mathf.Max(0, reckless - dt);
             }
             for (int i = later.Count - 1; i >= 0; i--) { var (t, act, who) = later[i]; if ((t -= dt) > 0) { later[i] = (t, act, who); continue; } later.RemoveAt(i); if (IsInstanceValid(who)) act(); }
-            Boarding.Tick(dt); Player.Tick(Input, Cam.Yaw, dt); World.Refresh(Player.Pos, LightTime); Population.Tick(dt); Police.Tick(dt); if (Law.Tick(dt, Player.Pos, Police.SeesPlayer, Police.Nearest, Player.Speed, v != null ? v.Id : -1)) Arrested(); if (Player.Health <= 0 && !downed) Collapse();
+            Boarding.Tick(dt); Guns.Tick(Input, dt); Player.Tick(Input, Cam.Yaw, dt); World.Refresh(Player.Pos, LightTime); Population.Tick(dt); Police.Tick(dt); if (Law.Tick(dt, Player.Pos, Police.SeesPlayer, Police.Nearest, Player.Speed, v != null ? v.Id : -1)) Arrested(); if (Player.Health <= 0 && !downed) Collapse();
             TickMission(dt); TickEvents(dt); TickMarkers(); if (Input.TakeUse()) Use(); if ((autosave -= dt) <= 0) SaveNow(false); double ms = System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds; StepMs += (ms - StepMs) * .02; StepWorst = Math.Max(StepWorst, ms);
         }
         public override void _Process(double d) { if (!ready) return; float dt = (float)d; Trial.Tick(dt); Quality.Tick(dt, GetViewport()); Cam.Tick(Player, Input.Look, Save.LookSensitivity, dt); Input.Look = Vector2.Zero; Env.Refresh(Clock, Weather, Cam.GlobalPosition, dt); Birds.Tick(dt, Player.GlobalPosition); }
@@ -180,7 +180,7 @@ namespace MarlowBay
         // ---- Police -----------------------------------------------------------
         public void Report(Crime c, string text)
         {
-            bool cop = Police.SeesPlayer || Population.OfficerSees(Player.GlobalPosition); if (c != Crime.RecklessDriving) { Society.Alarm(Player.Pos, 25); string where = City.DistrictName(City.DistrictAt(Player.Pos)); Society.PlayerDeed(c switch { Crime.CarTheft => "They stole a car in ", Crime.HitPedestrian => "They ran somebody over in ", Crime.RammedPolice => "They rammed a patrol car in ", _ => "They caused trouble in " } + where + ".", c == Crime.HitPedestrian ? -.6f : -.35f, Player.Pos, 40); }
+            bool cop = Police.SeesPlayer || Population.OfficerSees(Player.GlobalPosition); if (c != Crime.RecklessDriving) { Society.Alarm(Player.Pos, 25); string where = City.PlaceName(Player.Pos), c2 = Guns.Hot > 0 ? "They fought the constables in " : "They rammed a patrol car in "; Society.PlayerDeed(c switch { Crime.CarTheft => "They stole a car in ", Crime.HitPedestrian => "They ran somebody over in ", Crime.RammedPolice => c2, Crime.Shooting => "They fired a gun in ", Crime.ArmedAssault => "They shot at people in ", Crime.Trespass => "They broke into ", Crime.AircraftTheft => "They stole an aircraft in ", _ => "They caused trouble in " } + where + ".", c is Crime.HitPedestrian or Crime.ArmedAssault ? -.6f : -.35f, Player.Pos, 40); }
             int callers = Society.Witness(Player.Pos, 40, MemoryKind.SawCrime, Clock.Total); Law.Report(c, Player.Pos, cop, callers, (Player.Car ?? Boarding.Car)?.Id ?? -1); if (c != Crime.RecklessDriving) Population.Panic(Player.GlobalPosition, 25, 6); Hud.Toast(text);
         }
         void OnLaw(LawState s) { if (s == LawState.Pursuit) Hud.Toast("Constables are after you!"); else if (s == LawState.Searching) Hud.Toast("They lost sight of you. Stay hidden."); else if (s == LawState.Investigating) Hud.Toast("Constables are investigating nearby."); else Hud.Toast("The heat is off."); }

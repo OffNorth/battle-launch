@@ -53,7 +53,7 @@ namespace MarlowBay
         /// <summary>Vide les modèles gardés en mémoire.</summary>
         public static void Forget() { meshes.Clear(); crews.Clear(); helms.Clear(); cuts.Clear(); posts.Clear(); }
         public void Repaint(int paint) { Paint = paint; if (Owned != null) Owned.Paint = paint; parts.QueueFree(); own = null; BuildVisual(); Board(); }
-        public void Repair() { Health = 100; Wrecked = false; Repaint(Paint); if (smoke != null) smoke.Emitting = false; }
+        public void Repair() { Health = 100; Wrecked = Charred = false; Burn = 0; Repaint(Paint); if (smoke != null) smoke.Emitting = false; }
         public void SetInterior(bool on)
         {
             if (painted.Count > 0) return; /* habitacle réel : rien à remplacer */ if (cabin != null) cabin.Visible = !on; if (!on) { if (dash != null) dash.Visible = false; return; }
@@ -72,6 +72,16 @@ namespace MarlowBay
         public void SetRail(RouteFollower r) { if (Rail == null) railSpeed = 0; Rail = r; Loose(r == null); }
         public void TakeWheel() { float s = Rail != null ? railSpeed : 0; Rail = Lost = null; Loose(true, s); PlayerDriven = true; Throttle = Steer = BrakeInput = 0; Crew(-1); engine ??= Sfx.Loop(this, Sfx.EngineLoop); }
         public void Release() { PlayerDriven = false; Throttle = Steer = 0; Handbrake = false; BrakeInput = 1; if (engine != null) Sfx.Volume(engine, 0); SetInterior(false); }
+        /// <summary>Peur du conducteur (s) : il file. Feu à bord : compte à rebours avant l'explosion.</summary>
+        public float Scared, Burn; public bool Charred;
+        /// <summary>Touché par une balle ou par un souffle. À bout, il prend feu puis explose.</summary>
+        public void Shot(float damage) { if (Charred) return; Scared = 8; if (Rail == null && Freeze && !IsBoat) idle = 0; Damage(damage * .34f); if (Health <= 0 && Burn <= 0) Burn = PlayerDriven ? 4.5f : 3; }
+        /// <summary>Reçoit une poussée (changement de vitesse, m/s).</summary>
+        public void Shove(Vector3 dv) { Knock(); if (Freeze) Loose(true); LinearVelocity += dv; AngularVelocity += new Vector3(dv.Z, 0, -dv.X) * .12f; before = LinearVelocity; }
+        void Smoulder(float dt)
+        {
+            if (Scared > 0) Scared -= dt; if (Burn <= 0 || Charred || (Burn -= dt) > 0) return; Charred = true; Health = 0; Wrecked = true; var g = Game.I; bool mine = PlayerDriven || g.Guns.Hot > 0; if (PlayerDriven) g.Player.Hurt(200); Crew(-1); g.Guns.Blast(GlobalPosition + Vector3.Up * .5f, 9, 85, mine, this); Shove(Vector3.Up * 4); if (coat != null) { coat.SetShaderParameter("paint", new Vector3(.012f, .011f, .01f)); Signal(0, 0, 0, 0); }
+        }
         /// <summary>Quitte la circulation et freine sur place, sans conducteur désigné.</summary>
         public void Halt() { float s = Rail != null ? railSpeed : Speed; Rail = Lost = null; Loose(true, s); Throttle = Steer = 0; BrakeInput = 1; Handbrake = false; }
         /// <summary>Immobilise le véhicule là où il est.</summary>
@@ -128,7 +138,7 @@ namespace MarlowBay
         }
         public override void _PhysicsProcess(double d)
         {
-            if (!Freeze && idle > 1.5f) Loose(false); if (pending is not { } c) return; pending = null; if (c.other != null) { if (c.other.Rail != null) c.other.Knock(); else if (c.other.Freeze) c.other.Loose(true); if (c.other.Freeze == false && c.hit > 3) c.other.TakeHit(c.at, -c.normal, c.hit); }
+            Smoulder((float)d); if (!Freeze && idle > 1.5f) Loose(false); if (pending is not { } c) return; pending = null; if (c.other != null) { if (c.other.Rail != null) c.other.Knock(); else if (c.other.Freeze) c.other.Loose(true); if (c.other.Freeze == false && c.hit > 3) c.other.TakeHit(c.at, -c.normal, c.hit); }
             TakeHit(c.at, c.normal, c.hit); if (c.hit >= 3) Crashed?.Invoke(this, c.other, c.hit);
         }
         void TakeHit(Vector3 at, Vector3 n, float hit) { if (hit < 3) return; Damage((hit - 3) * 2.1f * (Spec.Class is VehicleClass.Truck or VehicleClass.Bus ? .5f : 1)); Dent(at, n, Mathf.Min(.32f, hit * .016f)); Sfx.Crash(at, hit / 18); }

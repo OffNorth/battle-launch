@@ -13,6 +13,10 @@ namespace MarlowBay
         enum Mode { Wait, Out, Lying, Rising, Flee, Protest, Call }
         public Human Look; public Citizen Who; public bool Law, Brave; Game g; Mode mode; float t, age, clear; Vector3 from, to, danger; float yaw0, yaw1, seatY; bool thrown, wall; float probe, gone; Label3D bubble; float sayT; int seed; Vehicle ride; int side; Vector3 seat, land;
         public P2 Pos => U.P(GlobalPosition); public bool Down => mode is Mode.Lying or Mode.Rising || mode == Mode.Out && thrown && t > Haul + .3f; public bool Fled => mode == Mode.Flee; public bool Landed => mode is not (Mode.Wait or Mode.Out); public bool Finished;
+        // ---- Blessures -----------------------------------------------------------------------
+        public float Life = 60; public bool Guard, Hostile; public bool Upright => mode is not (Mode.Wait or Mode.Out or Mode.Lying or Mode.Rising); 
+        /// <summary>Touché : vrai s'il tombe.</summary>
+        public bool Hit(float dmg) { if (!Upright) return false; Life -= dmg; if (Life > 0) return false; mode = Mode.Lying; t = Who != null ? -8 : -30; age = 0; Look.Act = Look.Force = null; Look.Arm(null); Look.Aiming = false; Look.Pose = Pose.Down; Hostile = false; Say("Argh!"); Life = 40; return true; }
         public static Actor Create(Game g, int seed, bool law, Citizen who)
         {
             var a = new Actor { g = g, Name = "Actor", seed = seed, Law = law, Who = who, Brave = who != null ? who.Traits.Courage > .62f : seed % 5 < 2 }; g.Population.AddChild(a); a.Look = Human.Create(a); a.Dress(); return a;

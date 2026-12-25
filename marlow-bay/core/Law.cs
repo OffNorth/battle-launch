@@ -2,7 +2,7 @@ using System;
 
 namespace MarlowBay.Core
 {
-    public enum Crime { RecklessDriving, HitPedestrian, CarTheft, PropertyDamage, RammedPolice, EscapedArrest }
+    public enum Crime { RecklessDriving, HitPedestrian, CarTheft, PropertyDamage, RammedPolice, EscapedArrest, Shooting, ArmedAssault, Trespass, AircraftTheft }
     public enum LawState { Clear, Investigating, Pursuit, Searching }
 
     /// <summary>
@@ -22,7 +22,7 @@ namespace MarlowBay.Core
         public int CrimesOnRecord;
         public event Action<LawState> Changed;
 
-        static float Weight(Crime c) => c switch { Crime.RecklessDriving => 6, Crime.PropertyDamage => 8, Crime.CarTheft => 18, Crime.HitPedestrian => 24, Crime.RammedPolice => 26, _ => 15 };
+        static float Weight(Crime c) => c switch { Crime.RecklessDriving => 6, Crime.PropertyDamage => 8, Crime.CarTheft => 18, Crime.HitPedestrian => 24, Crime.RammedPolice => 26, Crime.Shooting => 9, Crime.ArmedAssault => 30, Crime.Trespass => 34, Crime.AircraftTheft => 40, _ => 15 };
 
         public void Report(Crime c, P2 where, bool seenByPolice, int callers, int vehicleId)
         {
@@ -30,7 +30,7 @@ namespace MarlowBay.Core
             float w = Weight(c);
             if (State == LawState.Pursuit || State == LawState.Searching) { Points = Math.Min(100, Points + w); if (seenByPolice || callers > 0) { LastSeen = where; Go(LawState.Pursuit); } return; }
             Points = Math.Min(100, Points + w); LastSeen = where; SuspectVehicle = vehicleId;
-            if (seenByPolice || callers > 0 && w >= 15) Go(LawState.Pursuit);
+            if (seenByPolice || callers > 0 && (w >= 15 || c == Crime.Shooting)) Go(LawState.Pursuit);
             else { SearchLeft = 45f; Go(LawState.Investigating); }
         }
 

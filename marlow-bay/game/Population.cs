@@ -25,7 +25,7 @@ namespace MarlowBay
             var dune = g.City.Docks[2].Root - g.City.Docks[2].Dir * 16 + new P2(-g.City.Docks[2].Dir.Z, g.City.Docks[2].Dir.X) * 12; if (g.City.BlockAt(dune) == b) l.Add(Spawn("flea", 3, dune, 0));
         }
         /// <summary>Refait les maillages des véhicules et des passants après un changement de jeu de matériaux.</summary>
-        public void Redress() { Vehicle.Forget(); Human.Forget(); Body.Forget(); foreach (var v in All) v.Repaint(v.Paint); foreach (var b in Bodies) b.Redress(); foreach (var a in Actors) a.Dress(); }
+        public void Redress() { Vehicle.Forget(); Human.Forget(); Body.Forget(); foreach (var v in All) v.Repaint(v.Paint); foreach (var b in Bodies) b.Redress(); foreach (var a in Actors) { a.Dress(); a.Look.Rearm(); } g.Police.Redress(); }
         public Vehicle Boat(int paint, P2 d, string id = "skimmer", float yaw = 0) { var v = Vehicle.Create(this, Catalog.Vehicle(id), paint, U.V(d, City.SeaLevel + .1f), yaw); v.BrakeInput = 1; v.Crashed = g.OnCrash; return v; }
         /// <summary>Vrai quand la ville est refaite sur place : les voitures garées reviendront avec leur rue, même sous les yeux du joueur.</summary>
         public bool Emptying;
@@ -41,6 +41,11 @@ namespace MarlowBay
         {
             g.Society.Stranded(c, U.P(at.Origin)); var b = pool.Count > 0 ? pool.Pop() : Body.Create(this); b.Bind(c, g); b.GlobalTransform = at.Orthonormalized(); b.ResetPhysicsInterpolation(); Bodies.Add(b); b.Scare(danger, 7);
         }
+
+        /// <summary>Gens encore debout, à portée d'une balle.</summary>
+        public void Marks(List<Guns.Mark> l) { foreach (var b in Bodies) if (!b.IsDown && b.Visible) l.Add(new Guns.Mark(b.GlobalPosition, 1.72f, false, b)); foreach (var a in Actors) if (a.Upright) l.Add(new Guns.Mark(a.GlobalPosition, 1.78f, a.Hostile, a)); }
+        /// <summary>Nombre de témoins possibles autour d'un point.</summary>
+        public int Crowd(Vector3 at, float r) { int n = 0; foreach (var b in Bodies) if (b.GlobalPosition.DistanceTo(at) < r) n++; foreach (var a in Actors) if (a.GlobalPosition.DistanceTo(at) < r) n++; foreach (var v in near) if (v.Manned && v.GlobalPosition.DistanceTo(at) < r * .7f) n++; return n; }
 
         public void Tick(float dt)
         {
@@ -63,7 +68,7 @@ namespace MarlowBay
             if ((spawn -= dt) <= 0) { spawn = .35f; if (Traffic.Count < g.Quality.MaxCars) SpawnCar(me); }
             for (int i = Traffic.Count - 1; i >= 0; i--)
             {
-                var v = Traffic[i]; if (!Ok(v)) { Traffic.RemoveAt(i); continue; } if (v.Rail == null) { Adopt(v); continue; } if (v.Rail.Done || P2.Distance(v.Pos, me) > 240) { if (v.Driver != null) v.Driver.Embodied = false; Traffic.RemoveAt(i); v.QueueFree(); continue; } Roll(v, false, dt);
+                var v = Traffic[i]; if (!Ok(v)) { Traffic.RemoveAt(i); continue; } if (v.Rail == null) { Adopt(v); continue; } if (v.Rail.Done || P2.Distance(v.Pos, me) > 240) { if (v.Driver != null) v.Driver.Embodied = false; Traffic.RemoveAt(i); v.QueueFree(); continue; } Roll(v, v.Scared > 0, dt);
             }
         }
         static bool Seen(Citizen c) => c.Hold != 2 && (c.Travelling ? !c.Driving : c.Outside || c.Hold == 1);
@@ -151,16 +156,17 @@ namespace MarlowBay
     /// <summary>Patrouilles, enquêtes et poursuites.</summary>
     public sealed partial class Police : Node3D
     {
-        public sealed class Unit { public Vehicle V; public Human Officer; public float Stuck, Reverse, Think; public P2 Goal; public bool Foot; public readonly Pilot Pilot = new(); }
+        public sealed class Unit { public Vehicle V; public Human Officer; public float Stuck, Reverse, Think, Life = 100, Shot, Gone; public bool Down; public P2 Goal; public bool Foot; public readonly Pilot Pilot = new(); }
         Game g; public bool Enabled = true; public readonly List<Unit> Cars = new(); float spawn = 3, sight; public bool SeesPlayer { get; private set; } public float Nearest { get; private set; } = 999; readonly Rng rng = new(5);
         public static Police Create(Game g) { var p = new Police { g = g, Name = "Police" }; g.AddChild(p); return p; }
         void Drop(int i, bool free) { var c = Cars[i]; c.Officer?.QueueFree(); if (IsInstanceValid(c.V)) { c.V.SetSiren(false); if (free) c.V.QueueFree(); } Cars.RemoveAt(i); }
         public void Tick(float dt)
         {
-            if (!Enabled) { SeesPlayer = false; Nearest = 999; return; } var law = g.Law; bool chase = law.State is LawState.Pursuit or LawState.Searching; int want = chase ? 1 + law.Heat : 2; var me = g.Player.Pos; var mp = g.Player.GlobalPosition; if ((spawn -= dt) <= 0) { spawn = chase ? 3 : 6; if (Cars.Count < want) Add(me); } Nearest = 999; bool look = (sight -= dt) <= 0; if (look) { sight = .2f; SeesPlayer = g.Population.OfficerSees(mp); }
+            if (!Enabled) { SeesPlayer = false; Nearest = 999; return; } var law = g.Law; bool chase = law.State is LawState.Pursuit or LawState.Searching; int want = chase ? 1 + law.Heat : 2; var me = g.Player.Pos; var mp = g.Player.GlobalPosition; if ((spawn -= dt) <= 0) { spawn = chase ? 3 : 6; int able = 0; foreach (var c in Cars) if (!c.Down) able++; if (able < want && Cars.Count < want + 3) Add(me); } Nearest = 999; bool look = (sight -= dt) <= 0; if (look) { sight = .2f; SeesPlayer = g.Population.OfficerSees(mp); }
             for (int i = Cars.Count - 1; i >= 0; i--)
             {
                 var c = Cars[i]; if (!IsInstanceValid(c.V) || c.V.PlayerDriven) { Drop(i, false); continue; } float d = P2.Distance(c.V.Pos, me); if (d > (chase ? 260 : 220) || c.V.Wrecked && d > 60) { Drop(i, true); continue; }
+                if (c.Down) { c.V.SetSiren(false); if ((c.Gone += dt) > 25 && d > 55 || d > 140) Drop(i, true); continue; }
                 var eye = (c.Foot ? c.Officer.GlobalPosition : c.V.GlobalPosition) + Vector3.Up * 1.6f; float dist = eye.DistanceTo(mp); Nearest = Mathf.Min(Nearest, dist - (c.Foot ? 0 : 2)); if (look && dist < (chase ? 95 : 55) && !U.Ray(this, eye, mp + Vector3.Up, U.World, out _)) SeesPlayer = true;
                 c.V.SetSiren(chase && !c.V.Wrecked); if (c.Foot) OnFoot(c, dt, chase); else if (chase) Pursue(c, dt); else Patrol(c, dt);
             }
@@ -186,9 +192,18 @@ namespace MarlowBay
         }
         void OnFoot(Unit c, float dt, bool chase)
         {
-            var o = c.Officer; bool back = !chase || g.Player.Speed > 7.5f || P2.Distance(U.P(o.GlobalPosition), g.Player.Pos) > 45; Vector3 goal = back ? c.V.GlobalPosition - c.V.GlobalBasis.X * 1.5f : g.Player.GlobalPosition, dir = goal - o.GlobalPosition; dir.Y = 0; float d = dir.Length(); if (back && d < 1.3f) { c.V.Aboard(true); o.QueueFree(); c.Officer = null; c.Foot = false; c.Stuck = 0; return; }
+            var o = c.Officer; bool hot = chase && (g.Law.Heat >= 3 || g.Guns.Hot > 0) && SeesPlayer; o.Arm(hot ? "pistol" : null); o.Aiming = false; float gap = o.GlobalPosition.DistanceTo(g.Player.GlobalPosition); if (hot && gap < 34) { Duel(c, o, gap, dt); if (gap < 17) return; }
+            bool back = !chase || g.Player.Speed > 7.5f || P2.Distance(U.P(o.GlobalPosition), g.Player.Pos) > 45; Vector3 goal = back ? c.V.GlobalPosition - c.V.GlobalBasis.X * 1.5f : g.Player.GlobalPosition, dir = goal - o.GlobalPosition; dir.Y = 0; float d = dir.Length(); if (back && d < 1.3f) { c.V.Aboard(true); o.QueueFree(); c.Officer = null; c.Foot = false; c.Stuck = 0; return; }
             dir /= Mathf.Max(d, .01f); var e = o.GlobalPosition + Vector3.Up; if (d > 2 && U.Ray(this, e, e + dir * 1.5f, U.World | U.Vehicles, out _)) dir = dir.Rotated(Vector3.Up, -1.3f); float s = d > 1.6f ? (back ? 3.5f : 5.6f) : 0; var p = o.GlobalPosition + dir * s * dt; p.Y = U.GroundY(p); o.GlobalPosition = p; if (s > 0) o.GlobalBasis = o.GlobalBasis.Orthonormalized().Slerp(new Basis(Vector3.Up, -Mathf.DegToRad(U.Yaw(U.P(dir)))), Mathf.Min(1, dt * 9)).Orthonormalized(); o.Speed = s; o.Pose = s > 0 ? Pose.Move : Pose.Talk;
         }
+        /// <summary>L'agent s'arrête, vise et tire au coup par coup.</summary>
+        void Duel(Unit c, Human o, float gap, float dt)
+        {
+            var to = g.Player.GlobalPosition + Vector3.Up * 1.1f - (o.GlobalPosition + Vector3.Up * 1.42f); if (gap < 17) { o.GlobalBasis = o.GlobalBasis.Orthonormalized().Slerp(new Basis(Vector3.Up, -Mathf.DegToRad(U.Yaw(U.P(to)))), Mathf.Min(1, dt * 9)).Orthonormalized(); o.Speed = 0; o.Pose = Pose.Move; } o.Aiming = true; o.AimPitch = Mathf.Atan2(to.Y, new Vector2(to.X, to.Z).Length()); if ((c.Shot -= dt) > 0 || o.AimWeight < .95f || gap > 17) return; c.Shot = rng.Range(.55f, 1.25f); g.Guns.Against(o, Arsenal.Of("pistol"), .5f);
+        }
+        public void Marks(List<Guns.Mark> l) { foreach (var c in Cars) if (c.Foot && !c.Down && IsInstanceValid(c.Officer)) l.Add(new Guns.Mark(c.Officer.GlobalPosition, 1.78f, true, c)); }
+        public void Redress() { foreach (var c in Cars) if (IsInstanceValid(c.Officer)) { c.Officer.WearRandom(c.V.Id, true); c.Officer.Rearm(); } }
+        public void Fell(Unit u) { u.Down = true; if (u.Officer != null) { u.Officer.Arm(null); u.Officer.Aiming = false; u.Officer.Speed = 0; u.Officer.Pose = Pose.Down; } }
         /// <summary>Une voiture de patrouille vient d'être prise : elle ne fait plus partie des patrouilles.</summary>
         public void Lose(Vehicle v) { for (int i = Cars.Count - 1; i >= 0; i--) if (Cars[i].V == v) Drop(i, false); }
         public void StandDown() { for (int i = Cars.Count - 1; i >= 0; i--) Drop(i, true); }

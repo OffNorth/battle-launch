@@ -83,6 +83,12 @@ namespace MarlowBay
             if (h.Stretch > 0) foreach (int leg in stackalloc[] { 13, 17 }) { q[leg] = (new Quaternion(Vector3.Right, h.Stretch * .30f) * q[leg]).Normalized(); q[leg + 1] = q[leg + 1].Slerp(Quaternion.Identity, h.Stretch).Normalized(); } if (both && h.L == Vector3.Zero) return;
             if (h.L != Vector3.Zero) Reach(q, f, hip, ArmL, h.L, new Vector3(-.55f, -1, .25f)); if (h.R != Vector3.Zero) Reach(q, f, hip, ArmR, h.R, new Vector3(.55f, -1, .25f));
         }
+        /// <summary>Tourne une main : ses doigts vers `along`, sa paume vers `palm` (repère du corps).</summary>
+        public static void Wrist(Quaternion[] q, Frame f, int arm, Vector3 along, Vector3 palm)
+        {
+            var g = q[0]; foreach (int i in stackalloc[] { 1, 2, arm - 1, arm, arm + 1 }) g = (g * q[i]).Normalized(); static Basis Axes(Vector3 d, Vector3 n) { d = d.Normalized(); n = (n - d * n.Dot(d)).Normalized(); return new Basis(d, n, d.Cross(n)); }
+            var rest = f.Local[arm + 2]; rest.Z = 0; var want = Axes(along, palm) * Axes(rest, new Vector3(-Mathf.Sign(rest.X), -1, 0)).Transposed(); q[arm + 2] = (g.Inverse() * want.GetRotationQuaternion()).Normalized();
+        }
         static Quaternion Arc(Vector3 a, Vector3 b) { a = a.Normalized(); b = b.Normalized(); return a.Dot(b) < -.9999f ? new Quaternion(Vector3.Up, Mathf.Pi) : new Quaternion(a, b); }
         /// <summary>Deux os : épaule et coude tournés juste ce qu'il faut pour que le poignet arrive en `at`.</summary>
         static void Reach(Quaternion[] q, Frame f, Vector3 hip, int arm, Vector3 at, Vector3 elbow)
