@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   ipa:
-    runs-on: macos-15
+    runs-on: macos-15-intel # les Mac arm64 de GitHub sont souvent saturés
     timeout-minutes: 60
     env:
       URL: https://github.com/godotengine/godot/releases/download/4.5-stable
