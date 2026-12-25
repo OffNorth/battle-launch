@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace MarlowBay.Core
 {
     public enum District { Countryside, Residential, Downtown, Shopping, Nightlife, Port, Villas, River, Industrial, OldTown, Campus, Greens }
-    public enum LotKind { House, Villa, Tower, Office, Shop, Mall, Restaurant, Gas, Nightclub, Warehouse, Farm, Park, Police, Hospital, Garage, Clothes, Dealership, Apartment, Factory, School, Library, Gym, Cinema, Stadium, Market, Cafe, Hotel, Museum, Beach, Armory }
+    public enum LotKind { House, Villa, Tower, Office, Shop, Mall, Restaurant, Gas, Nightclub, Warehouse, Farm, Park, Police, Hospital, Garage, Clothes, Dealership, Apartment, Factory, School, Library, Gym, Cinema, Stadium, Market, Cafe, Hotel, Museum, Beach, Armory, Airfield }
 
     /// <summary>Terrain bâti ou aménagé : un rectangle plat, posé le long d'une rue et tourné vers elle.</summary>
     public sealed class Lot
@@ -56,6 +56,16 @@ namespace MarlowBay.Core
         public readonly List<Dock> Docks = new List<Dock>();
         /// <summary>Mouillages, contre les pontons.</summary>
         public readonly P2[] BoatDocks;
+        /// <summary>Bureau de l'aérodrome : on y achète des appareils. Il n'est pas dans la liste des terrains, qui sert à la vie des habitants.</summary>
+        public Lot Terminal;
+        /// <summary>Places de stationnement des appareils : terrain, lieu, cap (degrés), modèle garé d'office.</summary>
+        /// <summary>Véhicules terrestres de la base.</summary>
+        public static readonly (P2 At, float Yaw, string Id)[] Motors = { (new P2(402, 1938), 180, "sentry"), (new P2(407, 1938), 180, "sentry"), (new P2(412, 1938), 180, "sentry"), (new P2(421, 1936), 180, "quarter"), (new P2(427, 1936), 180, "quarter") };
+        public static readonly (Field F, P2 At, float Yaw, string Id)[] Stands =
+        {
+            (Map.Airfield, new P2(772, -322), 270, "skylark"), (Map.Airfield, new P2(800, -322), 270, "skylark"), (Map.Airfield, new P2(832, -300), 180, "heron"),
+            (Map.Base, new P2(110, 1922), 180, "vandal"), (Map.Base, new P2(136, 1922), 180, "vandal"), (Map.Base, new P2(162, 1922), 180, "vandal"), (Map.Base, new P2(330, 1912), 180, "bulwark"), (Map.Base, new P2(362, 1912), 180, "bulwark"),
+        };
         /// <summary>Point de départ du joueur : un trottoir d'Orchard Rows.</summary>
         public static P2 Start { get { if (start == null) { var r = Map.Nearest(Map.At(4.75, 1.62), out float s, out _); s = Math.Max(r.TrimA + 8, Math.Min(r.Length - r.TrimB - 8, s)); start = r.At(s, r.Half + 1.7f); } return start.Value; } }
         static P2? start;
@@ -75,7 +85,7 @@ namespace MarlowBay.Core
             Assign(LotKind.Hospital, District.Downtown, "Heron Street Clinic", 5); Assign(LotKind.Dealership, District.Shopping, "Tidewater Motors", 1); Assign(LotKind.Clothes, District.Shopping, "Salt & Thread", 6); Assign(LotKind.Clothes, District.Downtown, "Ledger Tailors", 12); Assign(LotKind.Garage, District.Port, "Rusty Gull Garage", 1); Assign(LotKind.Garage, District.Residential, "Corner Pit Garage", 9); Assign(LotKind.Armory, District.OldTown, "Harrow & Daughters Arms", 24); Assign(LotKind.Armory, District.Industrial, "Foundry Gun Works", 9); Assign(LotKind.Armory, District.Shopping, "Market Mile Outfitters", 11);
             foreach (var b in Blocks) { for (int k = 0; k < 9 && !b.Land; k++) b.Land = Map.Relief(b.Center + new P2((k % 3 - 1) * Size * .5f, (k / 3 - 1) * Size * .5f)) > Map.Sea - 2.5f; }
             foreach (var r in Map.Roads) { for (float s = 0; s <= r.Length; s += 20) { var b = BlockAt(r.At(s)); if (b != null) b.Land = true; } if (r.Class == RoadClass.Street || r.Class == RoadClass.Boulevard) Parking(r); }
-            Markers(new Rng(seed + 5));
+            Markers(new Rng(seed + 5)); var at = Map.Airfield; Terminal = new Lot { Id = -1, Kind = LotKind.Airfield, Name = "Gannet Flying Club", Center = new P2(800, -281), W = 22, D = 11, H = 5.2f, Front = new P2(0, -1), Y = at.Y, District = District.Countryside, Road = Map.Nearest(at.Road, out float ts, out _), S = ts, Side = 1 }; Terminal.Door = Terminal.At(0, 6.6f); Terminal.Curb = Terminal.At(0, 9); Terminal.Stop = Terminal.At(0, 12);
         }
 
         public Block BlockAt(P2 p) { int i = (int)Math.Floor((p.X - Map.MinX) / Size), j = (int)Math.Floor((p.Z - Map.MinZ) / Size); return i < 0 || j < 0 || i >= BlocksX || j >= BlocksZ ? null : Blocks[i + j * BlocksX]; }
@@ -104,7 +114,7 @@ namespace MarlowBay.Core
         /// <summary>Nom du lieu, y compris hors de la ville.</summary>
         public static string PlaceName(P2 p)
         {
-            foreach (var l in Map.Lakes) if (l.Rho(p) < 1.15f) return l.Name; double shore = Map.Shore(p.X, p.Z); if (shore < 0) return "Marlow Bay"; if (OnBeach(p)) return "Tide Beach"; Map.Plan(p, out float u, out float v); if (u > 0 && v > 0 && u < Map.U && v < Map.V) return DistrictName(DistrictAt(p));
+            if (Map.FieldAt(p, 6) is { } site) return site.Name; foreach (var l in Map.Lakes) if (l.Rho(p) < 1.15f) return l.Name; double shore = Map.Shore(p.X, p.Z); if (shore < 0) return "Marlow Bay"; if (OnBeach(p)) return "Tide Beach"; Map.Plan(p, out float u, out float v); if (u > 0 && v > 0 && u < Map.U && v < Map.V) return DistrictName(DistrictAt(p));
             return p.X < -430 ? "Beacon Ridge" : p.X < 150 ? "Silver Valley" : p.Z < 100 ? p.X > 1850 ? "Lighthouse Head" : "South Cape" : p.X > 1850 ? "Seacliff" : "Northcape";
         }
         public static bool OnLand(P2 p) => Map.Look(p).Y > Map.WaterLevel(p);

@@ -54,16 +54,17 @@ namespace MarlowBay
         /// <summary>Distance d'un point au bord d'un carreau.</summary>
         static float Gap(Block b, P2 p) { float x = Mathf.Max(0, Mathf.Abs(p.X - b.Center.X) - City.Size * .5f), z = Mathf.Max(0, Mathf.Abs(p.Z - b.Center.Z) - City.Size * .5f); return Mathf.Sqrt(x * x + z * z); }
         void Begin(Chunk c) { if (c.Job == null) { var b = c.B; c.Job = Task.Run(() => Sketch(b)); } }
-        public void Refresh(P2 p, double time)
+        /// <summary>Charge et retire les carreaux autour du joueur. `high` : hauteur de vol ; vu de haut, la version légère suffit.</summary>
+        public void Refresh(P2 p, double time, float high = 0)
         {
-            Chunk next = null, ready = null; float nd = float.MaxValue, rd = float.MaxValue, reach = Radius - City.Size * .5f; int busy = 0;
+            Chunk next = null, ready = null; float nd = float.MaxValue, rd = float.MaxValue, reach = Radius - City.Size * .5f; int busy = 0; if (high > 40) reach = Mathf.Min(reach, high > 190 ? 5 : Mathf.Lerp(reach, 45, Mathf.Min(1, (high - 40) / 50)));
             foreach (var c in chunks)
             {
                 float d = Gap(c.B, p); if (c.Near != null) { if (d > reach + 50) Drop(c); continue; }
                 if (c.Job != null) { if (!c.Job.IsCompleted) { busy++; continue; } if (d > reach + 50) { c.Job = null; continue; } if (d < rd) { rd = d; ready = c; } } else if (d < reach && d < nd) { nd = d; next = c; }
             }
             // Le sol sous les pieds du joueur passe avant tout.
-            if (ready != null) Finish(ready); else if (next != null && nd < 12) { Begin(next); Finish(next); next = null; } if (next != null && busy < 2) Begin(next);
+            if (ready != null) Finish(ready); else if (next != null && nd < 12 && high < 25) { Begin(next); Finish(next); next = null; } if (next != null && busy < 2) Begin(next);
             sea.Position = new Vector3(p.X, City.SeaLevel, -p.Z); UpdateSignals(p, time);
         }
         void Drop(Chunk c) { BlockUnloaded?.Invoke(c.B); c.Near.QueueFree(); c.Near = null; if (--c.A.Near == 0) { c.A.All.Visible = true; foreach (var t in c.A.Tiles) if (t.Far != null) t.Far.Visible = false; } else if (c.Far != null) c.Far.Visible = true; }
@@ -76,7 +77,7 @@ namespace MarlowBay
         // ---- Dessin d'un carreau ----------------------------------------------------------
         Draft Sketch(Block b)
         {
-            var d = new Draft(b, fine) { K = Kit(), G = Kit(), R = new Rng(b.Id * 31 + 9) }; d.K.Grove = new(); Ground(d); Streets(d); Paint(d); Bridges(d); Lamps(d); Furnish(d); Isles(d); Lots(d); Wilds(d); foreach (var (at, to) in cranes) if (d.Has(at)) { d.K.Stand(V3(at, City.Bed(at, out _)), new Vector3(-to.Z, 0, to.X)); Quarter(d, d.K.O); Crane(d.K, Vector3.Zero, d.Solid); d.K.Rest(); }
+            var d = new Draft(b, fine) { K = Kit(), G = Kit(), R = new Rng(b.Id * 31 + 9) }; d.K.Grove = new(); Ground(d); Streets(d); Paint(d); Bridges(d); Lamps(d); Furnish(d); Isles(d); Lots(d); Fields(d); Wilds(d); foreach (var (at, to) in cranes) if (d.Has(at)) { d.K.Stand(V3(at, City.Bed(at, out _)), new Vector3(-to.Z, 0, to.X)); Quarter(d, d.K.O); Crane(d.K, Vector3.Zero, d.Solid); d.K.Rest(); }
             d.K.Cook(); d.G.Cook(); return d;
         }
         /// <summary>Contrôle : le sol solide doit suivre la hauteur calculée sur toutes les voies. Rend les bosses et les trous (écart, lieu).</summary>
@@ -123,7 +124,7 @@ namespace MarlowBay
         (MeshKit k, List<MeshKit.Sapling> trees)[] kits;
         void Survey()
         {
-            kits = new (MeshKit k, List<MeshKit.Sapling> trees)[City.Blocks.Count]; Parallel.For(0, kits.Length, i => { var b = City.Blocks[i]; if (!b.Land) return; var k = Kit(); k.Bevel = 0; k.Grove = new(); var d = new Draft(b, coarse) { K = k, G = k, R = new Rng(b.Id * 31 + 9) }; Ground(d); Streets(d); Bridges(d); Furnish(d); Lots(d); Wilds(d); kits[i] = (k, k.Grove); });
+            kits = new (MeshKit k, List<MeshKit.Sapling> trees)[City.Blocks.Count]; Parallel.For(0, kits.Length, i => { var b = City.Blocks[i]; if (!b.Land) return; var k = Kit(); k.Bevel = 0; k.Grove = new(); var d = new Draft(b, coarse) { K = k, G = k, R = new Rng(b.Id * 31 + 9) }; Ground(d); Streets(d); Bridges(d); Furnish(d); Lots(d); Fields(d); Wilds(d); kits[i] = (k, k.Grove); });
             var at = new Dictionary<int, Area>(); foreach (var b in City.Blocks) { int id = b.I / 3 + b.J / 3 * 100; if (!at.TryGetValue(id, out var a)) { at[id] = a = new Area { Kit = Kit() }; areas.Add(a); } var c = new Chunk { B = b, A = a }; a.Tiles.Add(c); chunks.Add(c); if (kits[b.Id].k != null) a.Kit.Merge(kits[b.Id].k); }
             Parallel.ForEach(areas, a => { a.Kit.Cook(); foreach (var t in a.Tiles) kits[t.B.Id].k?.Cook(); });
         }
@@ -165,7 +166,7 @@ namespace MarlowBay
         void Wilds(Draft d)
         {
             var b = d.B; bool fine = d.Net.Fine; var k = d.K; var lots = City.Close(b); const float G = 8.6f; int i0 = Mathf.FloorToInt((b.Center.X - 60) / G), i1 = Mathf.CeilToInt((b.Center.X + 60) / G), j0 = Mathf.FloorToInt((b.Center.Z - 60) / G), j1 = Mathf.CeilToInt((b.Center.Z + 60) / G);
-            bool Free(P2 p, float m) { foreach (var l in lots) { var q = l.Local(p); if (Math.Abs(q.X) < l.W * .5f + l.Flank + m && q.Z < l.D * .5f + m + Math.Min(l.Setback, 5) && q.Z > -l.D * .5f - l.Yard - m) return false; } foreach (var (at, _) in cranes) if (P2.Distance(at, p) < 12) return false; return true; }
+            bool Free(P2 p, float m) { foreach (var f in Map.Fields) if (f.Has(p, m + 3) || f.Track(p) < 5 + m) return false; foreach (var l in lots) { var q = l.Local(p); if (Math.Abs(q.X) < l.W * .5f + l.Flank + m && q.Z < l.D * .5f + m + Math.Min(l.Setback, 5) && q.Z > -l.D * .5f - l.Yard - m) return false; } foreach (var (at, _) in cranes) if (P2.Distance(at, p) < 12) return false; return true; }
             for (int j = j0; j <= j1; j++) for (int i = i0; i <= i1; i++)
             {
                 var r = new Rng((i * 73856093 ^ j * 19349663) & 0x7FFFFFFF); r.Value(); var p = new P2((i + r.Range(.08f, .92f)) * G, (j + r.Range(.08f, .92f)) * G); float roll = r.Value(), what = r.Value(); if (!d.Has(p)) continue; var dis = City.DistrictAt(p); bool wild = dis is District.Countryside or District.River; double shore = Map.Shore(p.X, p.Z);

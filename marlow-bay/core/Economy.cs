@@ -3,12 +3,17 @@ using System.Collections.Generic;
 
 namespace MarlowBay.Core
 {
-    public enum VehicleClass { Compact, Sports, Super, Motorcycle, Suv, Truck, Boat, Police, Van, Bus, Pickup, Buggy, Classic }
+    public enum VehicleClass { Compact, Sports, Super, Motorcycle, Suv, Truck, Boat, Police, Van, Bus, Pickup, Buggy, Classic, Plane, Helicopter }
 
     public sealed class VehicleSpec
     {
         public string Id, Name; public VehicleClass Class; public int Price;
         public float Mass, TopSpeed, Accel, Brake, Grip, Steer, Length, Width, Height, WheelRadius;
+        /// <summary>Couleur imposée (véhicules militaires), sinon -1.</summary>
+        public int Livery = -1;
+        /// <summary>Vol : vitesse de décrochage, montée (m/s), virage (rad/s), demi-voie du train, demi-envergure ; canon de bord.</summary>
+        public float Stall, Climb, Turn, Track, Span; public bool Armed;
+        public bool Heli => Class == VehicleClass.Helicopter; public bool Flies => Heli || Class == VehicleClass.Plane;
     }
     public sealed class PropertySpec { public string Id, Name; public int Price, DailyIncome; public LotKind Kind; public District District; }
     public sealed class OutfitSpec { public string Id, Name; public int Price; public int Top, Legs, Shoes, Hat; }
@@ -18,6 +23,8 @@ namespace MarlowBay.Core
         static VehicleSpec V(string id, string n, VehicleClass c, int price, float mass, float top, float acc, float brake, float grip, float steer, float l, float w, float h, float r) =>
             new VehicleSpec { Id = id, Name = n, Class = c, Price = price, Mass = mass, TopSpeed = top, Accel = acc, Brake = brake, Grip = grip, Steer = steer, Length = l, Width = w, Height = h, WheelRadius = r };
 
+        static VehicleSpec Paint(VehicleSpec s, int rgb = 0x5A6145) { s.Livery = rgb; return s; }
+        static VehicleSpec Air(VehicleSpec s, float stall, float climb, float turn, float track, float span, bool armed = false) { s.Stall = stall; s.Climb = climb; s.Turn = turn; s.Track = track; s.Span = span; s.Armed = armed; return s; }
         // Vitesses en m/s, accélérations en m/s².
         public static readonly VehicleSpec[] Vehicles =
         {
@@ -38,6 +45,13 @@ namespace MarlowBay.Core
             V("mercy",    "Holt Mercy",        VehicleClass.Van,        0,     2500, 48, 6.5f, 11, 1.10f, 35, 5.6f, 2.10f, 2.45f, 0.38f),
             V("liner",    "Bay Liner",         VehicleClass.Bus,        0,     9500, 28, 2.4f, 7,  0.95f, 40, 10.5f,2.50f, 3.10f, 0.50f),
             V("warden",   "Holt Warden",       VehicleClass.Police,     0,     1600, 60, 9.0f, 13, 1.30f, 34, 4.8f, 1.90f, 1.45f, 0.34f),
+            Paint(V("sentry", "Holt Sentry",      VehicleClass.Suv,        0,     2700, 44, 6.0f, 10, 1.10f, 34, 4.8f, 2.05f, 1.90f, 0.44f)),
+            Paint(V("quarter","Holt Quartermaster",VehicleClass.Truck,     0,     7200, 31, 3.0f, 7,  0.98f, 36, 7.6f, 2.45f, 3.10f, 0.54f)),
+            // Appareils : longueur, largeur et hauteur du fuselage ; « roue » sans usage.
+            Air(V("skylark", "Tanaro Skylark",    VehicleClass.Plane,      95000, 1100, 62, 8.5f, 7,  1, 0, 8.2f, 1.25f, 2.5f, 0), 21, 0, .62f, 1.15f, 5.4f),
+            Air(V("heron",   "Pell Heron",        VehicleClass.Helicopter, 185000,1300, 52, 9.0f, 4,  1, 0, 7.6f, 1.60f, 2.4f, 0), 0, 9, 1, .98f, 0),
+            Paint(Air(V("bulwark","Holt Bulwark", VehicleClass.Helicopter, 0,     5200, 58, 9.0f, 4,  1, 0, 12f,  2.25f, 3.3f, 0), 0, 10, 1, 1.35f, 0, true)),
+            Paint(Air(V("vandal", "Orlan Vandal", VehicleClass.Plane,      0,     8200, 92, 17f,  9,  1, 0, 13.6f,1.90f, 2.6f, 0), 42, 0, .72f, 1.5f, 4.7f, true), 0x7C868B),
         };
         public static readonly PropertySpec[] Properties =
         {

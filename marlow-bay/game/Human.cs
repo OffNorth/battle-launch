@@ -90,7 +90,7 @@ namespace MarlowBay
         {
             var p = new Player { Name = "Player", CollisionLayer = U.PlayerBit, CollisionMask = U.World | U.Vehicles, FloorSnapLength = .4f, FloorMaxAngle = Mathf.DegToRad(50) }; p.shape = new CollisionShape3D { Shape = new CapsuleShape3D { Radius = .3f, Height = 1.78f }, Position = new Vector3(0, .9f, 0) }; p.AddChild(p.shape); parent.AddChild(p); p.Look = Human.Create(p); return p;
         }
-        public void Teleport(Vector3 at) { GlobalPosition = at; flat = Velocity = Vector3.Zero; fall = 0; airPeak = at.Y; shape.Disabled = Car != null; ResetPhysicsInterpolation(); }
+        public void Teleport(Vector3 at) { GlobalPosition = at; flat = Velocity = Vector3.Zero; fall = 0; airPeak = at.Y; Fold(); shape.Disabled = Car != null; ResetPhysicsInterpolation(); }
         /// <summary>Le joueur est mené par une scène (monter, descendre) : plus de commandes ni de collisions.</summary>
         public void Script(bool on) { Scripted = on; shape.Disabled = on || Car != null; flat = Velocity = Vector3.Zero; fall = 0; airPeak = GlobalPosition.Y; }
         public void Hurt(float d) => Health = Mathf.Max(0, Health - d);
@@ -98,12 +98,13 @@ namespace MarlowBay
         {
             if (Car != null) { GlobalTransform = Car.Seat.GlobalTransform.Orthonormalized(); Look.Speed = 0; Look.Pose = Pose.Sit; Look.Grip = Car.Hands; flat = Vector3.Zero; return; }
             if (Scripted) { input.TakeJump(); return; } bool run = input.Run && Stamina > .02f && input.Move.Length() > .3f; Stamina = Mathf.Clamp(Stamina + dt * (run ? -.07f : .16f), 0, 1); var dir = new Basis(Vector3.Up, -Mathf.DegToRad(camYaw)) * new Vector3(input.Move.X, 0, -input.Move.Y); float want = Mathf.Min(1, dir.Length()) * (Swimming ? (run ? 3 : 1.9f) : Game.I.Guns.Ready ? (run ? 3.4f : 2.1f) : run ? 6.4f : 2.6f);
-            float y = GlobalPosition.Y; float water = Map.WaterLevel(Pos); Swimming = U.GroundY(GlobalPosition) < water - 1.15f && y < water - .9f; bool floor = IsOnFloor(); flat = flat.MoveToward(dir.Normalized() * want, dt * (floor || Swimming ? 22 : 6));
+            if (Falling && (IsOnFloor() && drop > .3f || Swimming)) { Fold(); airPeak = GlobalPosition.Y; }
+            float y = GlobalPosition.Y; float water = Map.WaterLevel(Pos); Swimming = U.GroundY(GlobalPosition) < water - 1.15f && y < water - .9f; bool floor = IsOnFloor(); flat = flat.MoveToward(dir.Normalized() * want, dt * (floor || Swimming ? 22 : Falling ? 0 : 6)); bool air = Drift(dir.LimitLength(1), dt);
             bool aim = Game.I.Guns.Ready; if (Swimming) { fall = Mathf.Lerp(fall, (water - 1.12f - y) * 4, dt * 6); airPeak = y; if (input.TakeJump()) fall = 2; }
-            else if (floor) { float drop = airPeak - y; if (drop > 4.5f) { Hurt((drop - 4.5f) * 14); Sfx.Crash(GlobalPosition, .5f); } airPeak = y; fall = 0; if (input.TakeJump()) fall = 5.4f; else Climb(dt); }
+            else if (air) input.TakeJump(); else if (floor) { float high = airPeak - y; if (high > 4.5f) { Hurt((high - 4.5f) * 14); Sfx.Crash(GlobalPosition, .5f); } airPeak = y; fall = 0; if (input.TakeJump()) fall = 5.4f; else Climb(dt); }
             else { fall -= 14 * dt; airPeak = Mathf.Max(airPeak, y); }
             Velocity = flat + Vector3.Up * fall; MoveAndSlide(); if (aim) { GlobalBasis = GlobalBasis.Orthonormalized().Slerp(new Basis(Vector3.Up, -Mathf.DegToRad(camYaw)), U.Exp(18, dt)).Orthonormalized(); float off = Mathf.DegToRad(U.Delta(camYaw, U.Yaw(U.P(flat)))); Look.Backward = Mathf.Abs(off) > 1.75f; if (Look.Backward) off -= Mathf.Pi * Mathf.Sign(off); Look.Stride = -off; } else if (flat.LengthSquared() > .1f) GlobalBasis = GlobalBasis.Orthonormalized().Slerp(new Basis(Vector3.Up, -Mathf.DegToRad(U.Yaw(U.P(flat)))), U.Exp(11, dt)).Orthonormalized();
-            Look.Speed = flat.Length(); Look.Pose = Swimming ? Pose.Swim : Pose.Move; Health = Mathf.Min(100, Health + dt * .4f); float under = U.GroundY(GlobalPosition); if (GlobalPosition.Y < under - 3) Teleport(new Vector3(GlobalPosition.X, under + .5f, GlobalPosition.Z)); /* passé sous le sol : on le remonte */
+            Look.Speed = Falling ? 0 : flat.Length(); Look.Pose = Swimming ? Pose.Swim : Pose.Move; Health = Mathf.Min(100, Health + dt * .4f); float under = U.GroundY(GlobalPosition); if (GlobalPosition.Y < under - 3) Teleport(new Vector3(GlobalPosition.X, under + .5f, GlobalPosition.Z)); /* passé sous le sol : on le remonte */
         }
         /// <summary>Monte les trottoirs : le sol est connu par calcul, on se cale dessus.</summary>
         void Climb(float dt) { if (flat.LengthSquared() < .01f) return; var ahead = GlobalPosition + flat.Normalized() * .45f; float g = U.GroundY(ahead), dy = g - GlobalPosition.Y; if (dy > .02f && dy < .35f) GlobalPosition += Vector3.Up * dy; }

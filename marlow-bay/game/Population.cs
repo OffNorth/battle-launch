@@ -10,7 +10,7 @@ namespace MarlowBay
         Game g; readonly Stack<Body> pool = new(); public readonly List<Body> Bodies = new(); public readonly List<Vehicle> Traffic = new(), Loose = new(); readonly Dictionary<int, List<Vehicle>> parked = new(); float scan, spawn; readonly List<(float d, Citizen c)> queue = new(); readonly Rng rng = new(77); readonly List<Vehicle> near = new();
         public static Population Create(Game g) { var p = new Population { g = g, Name = "Population" }; g.AddChild(p); g.World.BlockLoaded += p.Park; g.World.BlockUnloaded += p.Unpark; return p; }
         static bool Ok(Vehicle v) => v != null && IsInstanceValid(v) && !v.IsQueuedForDeletion();
-        public IEnumerable<Vehicle> All { get { foreach (var v in Traffic) if (Ok(v)) yield return v; foreach (var l in parked.Values) foreach (var v in l) if (Ok(v)) yield return v; foreach (var v in Loose) if (Ok(v)) yield return v; foreach (var c in g.Police.Cars) if (Ok(c.V)) yield return c.V; } }
+        public IEnumerable<Vehicle> All { get { foreach (var v in Traffic) if (Ok(v)) yield return v; foreach (var l in parked.Values) foreach (var v in l) if (Ok(v)) yield return v; foreach (var v in Loose) if (Ok(v)) yield return v; foreach (var v in sky) if (Ok(v)) yield return v; foreach (var c in g.Police.Cars) if (Ok(c.V)) yield return c.V; } }
 
         void Park(Block b)
         {
@@ -21,6 +21,7 @@ namespace MarlowBay
                 string id = q.District switch { District.Port or District.Industrial => r.Pick(new[] { "mule", "drover", "porter" }), District.Villas => r.Pick(new[] { "vesper", "kestrel", "regent" }), District.Countryside => r.Pick(new[] { "drover", "flea", "ridgeback" }), District.Residential => r.Pick(new[] { "minnow", "minnow", "ridgeback", "wasp", "drover", "moth" }), District.OldTown or District.Campus => r.Pick(new[] { "moth", "minnow", "regent", "moth", "cab" }), _ => r.Pick(new[] { "minnow", "kestrel", "wasp", "ridgeback", "cab", "regent" }) };
                 foreach (var lot in b.Lots) if (lot.Kind == LotKind.Hospital && P2.Distance(lot.Curb, q.Pos) < 9) id = "mercy"; l.Add(Spawn(id, r.Range(0, 8), q.Pos, U.Yaw(q.Dir)));
             }
+            foreach (var (_, at, yaw, id) in City.Stands) if (g.City.BlockAt(at) == b) l.Add(Spawn(id, r.Range(0, 8), at, yaw)); foreach (var (at, yaw, id) in City.Motors) if (g.City.BlockAt(at) == b) l.Add(Spawn(id, 0, at, yaw));
             for (int k = 0; k < g.City.BoatDocks.Length; k++) if (g.City.BlockAt(g.City.BoatDocks[k]) == b) l.Add(Boat(r.Range(0, 8), g.City.BoatDocks[k], k == 1 ? "dart" : "skimmer", U.Yaw(g.City.Docks[k].Dir)));
             var dune = g.City.Docks[2].Root - g.City.Docks[2].Dir * 16 + new P2(-g.City.Docks[2].Dir.Z, g.City.Docks[2].Dir.X) * 12; if (g.City.BlockAt(dune) == b) l.Add(Spawn("flea", 3, dune, 0));
         }
@@ -50,12 +51,12 @@ namespace MarlowBay
         public void Tick(float dt)
         {
             for (int i = Actors.Count - 1; i >= 0; i--) { var a = Actors[i]; a.Tick(dt); if (a.Finished) { if (a.Who != null) a.Who.Embodied = false; Actors.RemoveAt(i); a.QueueFree(); } }
-            var me = g.Player.Pos; near.Clear(); foreach (var v in All) if (P2.Distance(v.Pos, me) < 220) near.Add(v);
+            var me = g.Player.Pos; near.Clear(); foreach (var v in All) if (P2.Distance(v.Pos, me) < 220 && !(v.IsAir && v.Alt > 3)) near.Add(v); Sky(dt); bool high = g.Player.Car is { IsAir: true } craft && craft.Alt > 70;
             if ((scan -= dt) <= 0)
             {
                 scan = .4f; for (int i = Bodies.Count - 1; i >= 0; i--) { var b = Bodies[i]; if (P2.Distance(b.Pos, me) < 112 && (b.Busy || Seen(b.Who))) continue; b.Unbind(); Bodies.RemoveAt(i); pool.Push(b); }
                 // Les plus proches d'abord, quatre corps au plus par passage.
-                queue.Clear(); foreach (var c in g.Society.People) { if (c.Embodied || !Seen(c)) continue; float d = P2.Distance(c.Travelling || !c.At.Open ? c.Position : c.At.Center, me); if (d < 95 && d > 3) queue.Add((d, c)); } queue.Sort((a, b) => a.d.CompareTo(b.d)); for (int i = 0; i < queue.Count && i < 4 && Bodies.Count < g.Quality.MaxPeople; i++) { var b = pool.Count > 0 ? pool.Pop() : Body.Create(this); b.Bind(queue[i].c, g); Bodies.Add(b); }
+                queue.Clear(); if (!high) foreach (var c in g.Society.People) { if (c.Embodied || !Seen(c)) continue; float d = P2.Distance(c.Travelling || !c.At.Open ? c.Position : c.At.Center, me); if (d < 95 && d > 3) queue.Add((d, c)); } queue.Sort((a, b) => a.d.CompareTo(b.d)); for (int i = 0; i < queue.Count && i < 4 && Bodies.Count < g.Quality.MaxPeople; i++) { var b = pool.Count > 0 ? pool.Pop() : Body.Create(this); b.Bind(queue[i].c, g); Bodies.Add(b); }
                 // Une rue trop vide pour l'heure et le quartier fait sortir les voisins, un ou deux à la fois.
                 int crowd = Mathf.RoundToInt(g.Quality.MaxPeople * g.Society.Bustle(me)) - Bodies.Count; if (crowd > 0 && g.Society.Stir(me) && crowd > 8) g.Society.Stir(me);
                 for (int i = Loose.Count - 1; i >= 0; i--) { var v = Loose[i]; if (!Ok(v)) Loose.RemoveAt(i); else if (v.Lost != null && !v.PlayerDriven && v.Speed < .6f && (v.Rest += .4f) > 4)
@@ -65,10 +66,22 @@ namespace MarlowBay
                     else if (!v.PlayerDriven && v.Owned == null && P2.Distance(v.Pos, me) > 170) { v.QueueFree(); Loose.RemoveAt(i); } }
             }
             foreach (var b in Bodies) { b.Tick(dt, g); if (b.IsDown) continue; foreach (var v in near) if (v.Speed > 3 && v.Rail == null && Touches(v, b.Pos, .35f)) { if (v.PlayerDriven) g.PedestrianHit(b, v); else b.KnockDown(); Body kind = null; float bd = 20; foreach (var o in Bodies) { float d = P2.Distance(o.Pos, b.Pos); if (d < bd && !o.Busy && o != b && o.Who.Traits.Warmth + o.Who.Traits.Courage > .9f) { bd = d; kind = o; } } kind?.Help(b); break; } }
-            if ((spawn -= dt) <= 0) { spawn = .35f; if (Traffic.Count < g.Quality.MaxCars) SpawnCar(me); }
+            if ((spawn -= dt) <= 0) { spawn = .35f; if (Traffic.Count < g.Quality.MaxCars && !(high && Traffic.Count > g.Quality.MaxCars / 2)) SpawnCar(me); }
             for (int i = Traffic.Count - 1; i >= 0; i--)
             {
                 var v = Traffic[i]; if (!Ok(v)) { Traffic.RemoveAt(i); continue; } if (v.Rail == null) { Adopt(v); continue; } if (v.Rail.Done || P2.Distance(v.Pos, me) > 240) { if (v.Driver != null) v.Driver.Embodied = false; Traffic.RemoveAt(i); v.QueueFree(); continue; } Roll(v, v.Scared > 0, dt);
+            }
+        }
+        // ---- Trafic aérien ----------------------------------------------------------------
+        readonly List<Vehicle> sky = new(); readonly float[] orbit = { .4f, 3.6f }, absent = new float[2]; P2 hub; float roof = 190;
+        /// <summary>Un avion et un hélicoptère tournent au loin au-dessus de la ville. Abattus, ils tombent pour de bon et reviennent plus tard.</summary>
+        void Sky(float dt)
+        {
+            if (!g.Quality.Flights) { foreach (var v in sky) if (Ok(v)) v.QueueFree(); sky.Clear(); return; } var me = g.Player.Pos; if (sky.Count == 0) { hub = me; sky.Add(null); sky.Add(null); } if (P2.Distance(hub, me) > 1200) { hub = me; foreach (var v in sky) if (Ok(v)) v.ResetPhysicsInterpolation(); } hub += (me - hub) * Mathf.Min(1, dt * .12f); roof = Mathf.Lerp(roof, Mathf.Max(170, Map.Relief(hub) + 120), Mathf.Min(1, dt * .2f));
+            for (int i = 0; i < 2; i++)
+            {
+                var v = sky[i]; if (!Ok(v)) { if ((absent[i] -= dt) > 0) continue; var s = Catalog.Vehicle(i == 0 ? "skylark" : "heron"); sky[i] = v = Vehicle.Create(this, s, 3 + i * 2, new Vector3(hub.X, 300, -hub.Z), 0); v.Crashed = g.OnCrash; v.Crew(40 + i); v.Hush(); }
+                if (v.Health <= 0) { v.Plunge(i == 0 ? 38 : 22); v.Crew(-1); sky[i] = null; absent[i] = 90; Loose.Add(v); continue; } float r = i == 0 ? 360 : 230, speed = i == 0 ? 40 : 26; orbit[i] += speed / r * dt; float a = orbit[i] * (i == 0 ? 1 : -1); var at = hub + new P2(Mathf.Cos(a), Mathf.Sin(a)) * r; var dir = new P2(-Mathf.Sin(a), Mathf.Cos(a)) * (i == 0 ? 1 : -1); bool first = !v.Cruising; v.Glide(new Vector3(at.X, roof + (i == 0 ? 45 : 0) + Mathf.Sin(orbit[i] * 2.3f) * 9, -at.Z), U.Yaw(dir), i == 0 ? -20 : 9); if (first) v.ResetPhysicsInterpolation();
             }
         }
         static bool Seen(Citizen c) => c.Hold != 2 && (c.Travelling ? !c.Driving : c.Outside || c.Hold == 1);

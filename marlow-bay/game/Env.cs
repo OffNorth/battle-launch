@@ -63,7 +63,7 @@ namespace MarlowBay
     /// <summary>Quatre niveaux de graphismes et résolution dynamique.</summary>
     public sealed class Quality
     {
-        public static readonly string[] Names = { "Low", "Medium", "High", "Ultra" }; public int Level { get; private set; } = -1; public int MaxPeople, MaxCars; float scale = 1, top = 1, smooth = 1 / 30f, next; int good;
+        public static readonly string[] Names = { "Low", "Medium", "High", "Ultra" }; public int Level { get; private set; } = -1; public int MaxPeople, MaxCars; public bool Flights = true; float scale = 1, top = 1, smooth = 1 / 30f, next; int good;
         public static int Suggest() { double ram = (double)OS.GetMemoryInfo()["physical"] / 1e9; int c = OS.GetProcessorCount(); return ram > 7 && c >= 8 ? 2 : ram > 3.6 ? 1 : 0; }
         /// <summary>Applique un niveau. Ni anticrénelage 3D (MSAA) ni lueur : avec une résolution 3D réduite, le rendu OpenGL de Godot 4.5 recrée alors des tampons à chaque image sur certains téléphones, jusqu'à épuiser la mémoire.</summary>
         public void Apply(int level, bool fps60, World3D w, Env e, Camera3D cam, Viewport vp)
@@ -91,6 +91,9 @@ namespace MarlowBay
             for (int i = 0; i < fade; i++) { float t = i / (float)fade; d[c - fade + i] = d[c - fade + i] * (1 - t) + d[i] * t; } return Wav(d[fade..], true); // boucle sans clic
         }
         public static AudioStreamWav EngineLoop => engine ??= Make(.5f, true, t => { float p = t * 60 * Mathf.Tau; return .35f * Mathf.Sin(p) + .25f * Mathf.Sin(p * 2 + .4f) + .15f * Mathf.Sin(p * 3) + .1f * Mathf.Sin(p * .5f) + .06f * Mathf.Sign(Mathf.Sin(p * 1.5f)); });
+        static AudioStreamWav rotor, jet;
+        public static AudioStreamWav RotorLoop => rotor ??= Make(.4f, true, t => { float b = Mathf.PosMod(t, .1f), n = Hiss(t, 5000); return (Mathf.Sin(b * 330) * .8f + n * .3f) * Mathf.Exp(-b * 30) * .8f + .08f * Mathf.Sin(Mathf.Tau * 220 * t); });
+        public static AudioStreamWav JetLoop { get { if (jet != null) return jet; float y = 0; return jet = Make(1, true, t => { y += (Hiss(t, 16000) - y) * .16f; return y * .9f * Mathf.Min(1, Mathf.Min(t, 1 - t) * 40 + .6f) + .07f * Mathf.Sin(Mathf.Tau * 1400 * t); }); } }
         public static AudioStreamWav Siren => siren ??= Make(1.2f, true, t => { bool hi = t < .6f; float s = hi ? t : t - .6f; return .3f * Mathf.Sin(Mathf.Tau * (hi ? 700 : 520) * s) * Mathf.Clamp(s * 80, 0, 1) * Mathf.Clamp((.6f - s) * 80, 0, 1); });
         static AudioStreamWav Hit => hit ??= Make(.35f, false, t => (Mathf.PosMod(Mathf.Sin(Mathf.Floor(t * 9000) * 12.9898f) * 437.5f, 2) - 1) * Mathf.Exp(-t * 16) * .8f + Mathf.Sin(t * 420) * Mathf.Exp(-t * 11) * .6f);
         static AudioStreamWav Coin => coin ??= Make(.3f, false, t => Mathf.Sin(Mathf.Tau * (t < .08f ? 784 : 1175) * t) * Mathf.Exp(-t * 9) * .4f);

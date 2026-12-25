@@ -85,7 +85,7 @@ namespace MarlowBay
         // ---- Descendre ---------------------------------------------------------------------
         IEnumerator<bool> Leaving()
         {
-            Stage = "stop"; car.Throttle = 0; car.Steer = 0; for (float t = 0; t < 1.6f && car.Speed > 1; t += dt) { car.BrakeInput = 1; yield return true; }
+            Stage = "stop"; car.Throttle = 0; car.Steer = 0; for (float t = 0; t < (car.IsAir ? 3 : 1.6f) && car.Speed > 1; t += dt) { car.BrakeInput = 1; if (car.IsAir) car.Lift = -1; yield return true; }
             int side = Side(); if (side == 0 || !car.HasDoors && !car.IsBike) { Me.Exit(); yield break; }
             Stage = "out"; car.Swing(side, 1); foreach (var _ in Wait(car.HasDoors ? .22f : .05f)) yield return true; var seat = SeatAt; g.Cam.Interior = false; Me.Exit(false); Me.Script(true); Look.Pose = Pose.Move; Look.Force = null; bool door = car.HasDoors; if (door) Look.Play("standup", 1.5f, .15f); var land = car.Beside(side, .55f); land.Z = door ? seat.Z + .35f : seat.Z; float len = door ? .62f : .42f;
             for (float t = 0; t < len; t += dt)

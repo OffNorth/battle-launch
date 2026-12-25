@@ -18,6 +18,11 @@ namespace MarlowBay
             at = p; size = s; ink = k; thick = Mathf.Max(1.5f, s * weight);
             switch (name)
             {
+                case "up": Line(-.55f, 0, 0, -.6f, .55f, 0); Line(0, -.55f, 0, .7f); break;
+                case "down": Line(-.55f, 0, 0, .6f, .55f, 0); Line(0, .55f, 0, -.7f); break;
+                case "fly": Fill(-.12f, -.85f, .12f, -.85f, .15f, .75f, -.15f, .75f); Fill(-.9f, .12f, 0, -.35f, .9f, .12f, .9f, .28f, 0, .08f, -.9f, .28f); Fill(-.38f, .8f, 0, .5f, .38f, .8f); break;
+                case "bail": Ring(0, -.1f, .75f, 180, 360); Line(-.75f, -.1f, .75f, -.1f); Line(-.75f, -.1f, 0, .75f, .75f, -.1f); Dot(0, .75f, .16f); break;
+                case "take": Box(-.7f, -.1f, .7f, .7f); Line(0, -.85f, 0, .3f); Line(-.3f, 0, 0, .32f, .3f, 0); break;
                 case "jump": Line(-.7f, .05f, 0, -.65f, .7f, .05f); Line(-.7f, .7f, 0, 0, .7f, .7f); break;
                 case "run": Line(-.75f, -.6f, -.15f, 0, -.75f, .6f); Line(-.05f, -.6f, .55f, 0, -.05f, .6f); break;
                 case "gas": Line(-.35f, -.85f, .35f, -.85f, .5f, .85f, -.5f, .85f, -.35f, -.85f); Line(-.16f, -.42f, .16f, -.42f); Line(-.2f, 0, .2f, 0); Line(-.23f, .42f, .23f, .42f); break;

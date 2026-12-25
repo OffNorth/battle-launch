@@ -33,6 +33,13 @@ namespace MarlowBay
             for (int i = 0; i < s.Pellets; i++) { var d = Scatter(dir, Bloom); if (Trace(eye, d, s.Range, s.Damage, out var end, ref person)) any = true; if (i % 3 == 0) g.Fx.Tracer(muzzle, end); } g.Fx.Muzzle(muzzle, dir, s.Pellets > 1 ? 1.6f : s.Long ? 1.1f : .85f); Sfx.Shot(s.Id, muzzle); bloom = Mathf.Min(2.6f, bloom + s.Kick * .7f); g.Cam.Pitch -= s.Kick * (zoom ? .55f : .8f); g.Cam.Yaw += rng.Range(-.3f, .3f) * s.Kick; if (any) { HitMark = .16f; Hits++; }
             g.Population.Panic(g.Player.GlobalPosition, 60, 9); if (person) { Hot = 60; return; } if (alarm > 0) return; alarm = 7; if (g.Police.Nearest < 160 || g.Population.Crowd(g.Player.GlobalPosition, 90) > 0) g.Report(Crime.Shooting, "Shots fired"); 
         }
+        /// <summary>Canon de bord d'un appareil armé : tire vers le centre de l'écran, dans un cône devant le nez.</summary>
+        static readonly WeaponSpec Gatling = new() { Id = "rifle", Name = "Nose cannon", Damage = 62, Range = 480, Spread = .55f, Delay = .1f, Kick = .2f, Auto = true };
+        public void Cannon(Vehicle v)
+        {
+            if (wait > 0 || v.Health <= 0) return; wait = Gatling.Delay; var x = v.GlobalTransform; var f = -x.Basis.Z; var muzzle = x * new Vector3(0, v.Spec.Heli ? .92f : 1.55f, -v.Spec.Length * .5f - .9f); var cam = g.Cam.GlobalTransform; var look = -cam.Basis.Z; var q = PhysicsRayQueryParameters3D.Create(cam.Origin, cam.Origin + look * Gatling.Range, U.World | U.Vehicles, new Godot.Collections.Array<Rid> { v.GetRid() }); var r = g.GetWorld3D().DirectSpaceState.IntersectRay(q); var to = r.Count > 0 ? (Vector3)r["position"] : cam.Origin + look * Gatling.Range; var dir = (to - muzzle).Normalized(); if (dir.AngleTo(f) > Mathf.DegToRad(38)) dir = f;
+            marks.Clear(); dir = Scatter(Assist(muzzle, dir, Gatling), Gatling.Spread); bool person = false; if (Trace(muzzle, dir, Gatling.Range, Gatling.Damage, out var end, ref person)) { HitMark = .16f; Hits++; } g.Fx.Tracer(muzzle, end); g.Fx.Muzzle(muzzle, dir, 1.5f); Sfx.Shot("rifle", muzzle); if (person) Hot = 60; if (alarm > 0) return; alarm = 7; g.Population.Panic(end, 60, 9); if (g.Garrison.Inside) g.Garrison.Provoke(); if (g.Population.Crowd(end, 90) > 0 || g.Police.Nearest < 160) g.Report(Crime.Shooting, "Shots fired");
+        }
         Vector3 Scatter(Vector3 d, float deg) { float r = Mathf.DegToRad(deg) * Mathf.Sqrt(rng.Value()), a = rng.Value() * Mathf.Tau; var x = d.Cross(Vector3.Up).Normalized(); var y = x.Cross(d); return (d + (x * Mathf.Cos(a) + y * Mathf.Sin(a)) * r).Normalized(); }
 
         // ---- Personnes visées ------------------------------------------------------------
@@ -62,7 +69,7 @@ namespace MarlowBay
             switch (who)
             {
                 case Body b: if (b.IsDown) return; b.Who.Remember(MemoryKind.Hurt, Citizen.PlayerId, g.Clock.Total); b.KnockDown("Got shot", 14); Hot = 60; g.Report(b.Who.Job == Job.Officer ? Crime.RammedPolice : Crime.ArmedAssault, b.Who.Name + " was shot"); break;
-                case Actor a: { bool foe = a.Hostile; if (a.Hit(dmg)) { Hot = 60; g.Report(a.Law ? Crime.RammedPolice : Crime.ArmedAssault, a.Guard ? "A guard is down" : "Someone was shot"); } else if (!foe) a.Scare(g.Player.GlobalPosition, 8); break; }
+                case Actor a: { bool foe = a.Hostile; if (a.Guard) g.Garrison.Provoke(); if (a.Hit(dmg)) { Hot = 60; g.Report(a.Law ? Crime.RammedPolice : Crime.ArmedAssault, a.Guard ? "A guard is down" : "Someone was shot"); } else if (!foe) a.Scare(g.Player.GlobalPosition, 8); break; }
                 case Police.Unit u: u.Life -= dmg; Hot = 60; if (u.Life <= 0 && !u.Down) { g.Police.Fell(u); g.Report(Crime.ArmedAssault, "A constable is down"); } break;
             }
         }

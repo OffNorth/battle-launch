@@ -14,14 +14,14 @@ namespace MarlowBay
         /// <summary>Installe un conducteur (et parfois des passagers) ; -1 : véhicule vide. `seed` choisit leur allure.</summary>
         public void Crew(int seed) { crew = seed; Board(); }
         /// <summary>Quelqu'un est-il à bord, en dehors du joueur ? Numéro d'allure du conducteur, et nombre de passagers visibles à l'avant.</summary>
-        public bool Manned => crew >= 0 && aboard; public int Aboard0 => crew; public int Guests => crew < 0 || !Art.Rich || Bike || IsBoat || Spec.Class == VehicleClass.Bus ? 0 : crew / Faces % 7 is int e && (e < 3 || Spec.Class == VehicleClass.Police && e < 5) ? 1 : 0;
+        public bool Manned => crew >= 0 && aboard; public int Aboard0 => crew; public int Guests => crew < 0 || !Art.Rich || Bike || IsBoat || IsAir || Spec.Class == VehicleClass.Bus ? 0 : crew / Faces % 7 is int e && (e < 3 || Spec.Class == VehicleClass.Police && e < 5) ? 1 : 0;
         /// <summary>L'équipage est descendu (contrôle de police) ou remonté.</summary>
         public void Aboard(bool on) { aboard = on; if (riders != null) riders.Visible = on; }
         void Board()
         {
             riders?.QueueFree(); riders = null; if (crew < 0) return; visual.AddChild(riders = new Node3D { Name = "Riders", Visible = aboard });
             if (Bike) { riders.Position = Seat.Position; var h = Human.Create(riders); h.WearRandom(crew); h.Pose = Pose.Sit; h.Grip = Hands; h.Name = "Rider"; return; }
-            if (!Art.Rich || IsBoat) return; bool law = Spec.Class == VehicleClass.Police;
+            if (!Art.Rich || IsBoat || IsAir) return; bool law = Spec.Class == VehicleClass.Police;
             void Sit(ArrayMesh m, Vector3 at) => riders.AddChild(new MeshInstance3D { Mesh = m, Position = at, VisibilityRangeEnd = Close, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
             Sit(Seated(crew % 5, true, law), Seat.Position); int extra = crew / Faces % 7; if (Spec.Class == VehicleClass.Bus) { Sit(Load(crew % 3), Vector3.Zero); return; }
             if (extra < 3 || law && extra < 5) Sit(Seated((crew * 5 + 3) % Faces, false, law), Seat.Position * new Vector3(-1, 1, 1));

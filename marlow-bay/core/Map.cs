@@ -111,7 +111,7 @@ namespace MarlowBay.Core
                 double r = l.Rho(new P2((float)x, (float)z)); if (r > 2.2) continue; double size = Math.Min(l.Rx, l.Rz), bank = r < 1 ? l.Level - l.Depth * Math.Min(1, (1 - r) * size / (l.Depth * 5.5)) : l.Level + Math.Min(3, (r - 1) * size * .11); double t = Smooth(1.02, l == Silver ? 1.65 : 1.9, r); y = bank + (Math.Max(y, l.Level + .5) - bank) * t;
             }
             // Plage en pente douce, falaises au nord-est et à l'ouest.
-            double cliff = Math.Max(Smooth(2150, 2260, x) * Smooth(1250, 1420, z), Smooth(-1050, -1230, x) * Smooth(420, 700, z)), edge = Sea + (shore < 0 ? shore * (.09 + cliff * .5) : Math.Min(shore, 45) * (.075 + cliff * .7) + Math.Max(0, shore - 45) * .6), k = 1.4, h0 = Math.Max(0, k - Math.Abs(y - edge)) / k; return Math.Max(-14, Math.Min(y, edge) - h0 * h0 * k * .25);
+            double cliff = Math.Max(Smooth(2150, 2260, x) * Smooth(1250, 1420, z), Smooth(-1050, -1230, x) * Smooth(420, 700, z)), edge = Sea + (shore < 0 ? shore * (.09 + cliff * .5) : Math.Min(shore, 45) * (.075 + cliff * .7) + Math.Max(0, shore - 45) * .6), k = 1.4, h0 = Math.Max(0, k - Math.Abs(y - edge)) / k; return Level(x, z, Math.Max(-14, Math.Min(y, edge) - h0 * h0 * k * .25));
         }
         static float[] Grid()
         {

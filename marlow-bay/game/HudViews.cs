@@ -70,13 +70,14 @@ namespace MarlowBay
     /// <summary>Compteur de vitesse en arc, nom et état du véhicule.</summary>
     public sealed partial class SpeedView : HudView
     {
-        protected override string State(float dt) { var v = G.Player.Car; Visible = v != null; return v == null ? "" : $"{(int)(G.Player.Speed * 3.6f)}|{(int)v.Health}|{v.Id}"; }
+        protected override string State(float dt) { var v = G.Player.Car; Visible = v != null; return v == null ? "" : $"{(int)(G.Player.Speed * 3.6f)}|{(int)v.Health}|{v.Id}" + (v.IsAir ? $"|{(int)v.Alt}|{(int)(v.Power * 40)}|{Time.GetTicksMsec() / 250 % 2}" : ""); }
         protected override void Paint()
         {
             var v = G.Player.Car; if (v == null) return; var c = new Vector2(Size.X / 2, 132); const float R = 112; float a0 = Mathf.DegToRad(160), a1 = Mathf.DegToRad(380), kmh = G.Player.Speed * 3.6f, top = v.Spec.TopSpeed * 3.6f, part = Mathf.Clamp(kmh / top, 0, 1);
             Pen.Circle(c, R + 14, Ui.Dark); Pen.Arc(c, R + 14, 0, Mathf.Tau, Ui.Edge, 2); Pen.Arc(c, R, a0, a1, new Color(1, 1, 1, .16f), 12); if (part > .005f) Pen.Arc(c, R, a0, Mathf.Lerp(a0, a1, part), part > .85f ? Ui.Red : Hud.Amber, 12);
             for (int i = 0; i <= 8; i++) { var d = Vector2.FromAngle(Mathf.Lerp(a0, a1, i / 8f)); Pen.Line(c + d * (R - 13), c + d * (R - (i % 2 == 0 ? 25 : 20)), new Color(1, 1, 1, .5f), 2.5f); }
-            Ui.Write(Ui.Bold, c + new Vector2(-R, 18), $"{(int)kmh}", 74, Hud.Ink, HorizontalAlignment.Center, R * 2); Ui.Write(Ui.Regular, c + new Vector2(-R, 48), "km/h", 25, Ui.Dim, HorizontalAlignment.Center, R * 2);
+            Ui.Write(Ui.Bold, c + new Vector2(-R, 18), $"{(int)kmh}", 74, Hud.Ink, HorizontalAlignment.Center, R * 2); bool stall = v.IsAir && !v.Spec.Heli && !v.Landed && v.Alt > 4 && G.Player.Speed < v.Spec.Stall * 1.05f; Ui.Write(Ui.Regular, c + new Vector2(-R, 48), v.IsAir ? $"km/h   {(int)Mathf.Max(0, v.Alt)} m" : "km/h", 25, Ui.Dim, HorizontalAlignment.Center, R * 2);
+            if (v.IsAir && !v.Spec.Heli) { Pen.Arc(c, R - 34, a0, a1, new Color(1, 1, 1, .14f), 5); if (v.Power > .01f) Pen.Arc(c, R - 34, a0, Mathf.Lerp(a0, a1, v.Power), Ui.Teal, 5); if (stall && Time.GetTicksMsec() / 250 % 2 == 0) Ui.Write(Ui.Bold, c + new Vector2(-R, -44), "STALL", 28, Ui.Red, HorizontalAlignment.Center, R * 2); }
             var k = v.Health < 30 ? Ui.Red : v.Health < 60 ? Hud.Amber : Ui.Green; Icon.Draw("garage", c + new Vector2(-48, 76), 10, k); Ui.Bar(new Rect2(c.X - 30, c.Y + 71, 82, 10), v.Health / 100, k);
         }
     }
@@ -96,10 +97,10 @@ namespace MarlowBay
     public sealed partial class AimView : HudView
     {
         float gap = 20;
-        protected override string State(float dt) { var g = G.Guns; Visible = g.Drawn; if (!Visible) return ""; float k = Size.Y * .5f / Mathf.Tan(Mathf.DegToRad(G.Cam.Fov * .5f)); gap = Mathf.Lerp(gap, 7 + Mathf.Tan(Mathf.DegToRad(g.Bloom)) * k, U.Exp(16, dt)); return $"{(int)(gap * 2)}|{g.HitMark > 0}|{g.Ready}"; }
+        protected override string State(float dt) { var g = G.Guns; bool ship = G.Player.Car is { IsAir: true, Spec.Armed: true } && !G.Cam.Interior; Visible = g.Drawn || ship; if (!Visible) return ""; if (ship) { gap = 13; return $"ship|{g.HitMark > 0}"; } float k = Size.Y * .5f / Mathf.Tan(Mathf.DegToRad(G.Cam.Fov * .5f)); gap = Mathf.Lerp(gap, 7 + Mathf.Tan(Mathf.DegToRad(g.Bloom)) * k, U.Exp(16, dt)); return $"{(int)(gap * 2)}|{g.HitMark > 0}|{g.Ready}"; }
         protected override void Paint()
         {
-            var g = G.Guns; var c = Size / 2; float a = g.Ready ? .95f : .55f; var ink = new Color(1, 1, 1, a); var dark = new Color(0, 0, 0, a * .5f); foreach (var d in new[] { Vector2.Up, Vector2.Down, Vector2.Left, Vector2.Right }) { Pen.Line(c + d * (gap - 1), c + d * (gap + 14), dark, 6); Pen.Line(c + d * gap, c + d * (gap + 13), ink, 3); } Pen.Circle(c, 2.6f, ink);
+            var g = G.Guns; var c = Size / 2; float a = g.Ready || G.Player.Car != null ? .95f : .55f; var ink = new Color(1, 1, 1, a); var dark = new Color(0, 0, 0, a * .5f); foreach (var d in new[] { Vector2.Up, Vector2.Down, Vector2.Left, Vector2.Right }) { Pen.Line(c + d * (gap - 1), c + d * (gap + 14), dark, 6); Pen.Line(c + d * gap, c + d * (gap + 13), ink, 3); } Pen.Circle(c, 2.6f, ink);
             if (g.HitMark > 0) foreach (var d in new[] { new Vector2(1, 1), new Vector2(-1, 1), new Vector2(1, -1), new Vector2(-1, -1) }) Pen.Line(c + d * 11, c + d * 22, Hud.Amber, 4);
         }
     }

@@ -10,7 +10,7 @@ namespace MarlowBay
     /// </summary>
     public sealed partial class Actor : Node3D
     {
-        enum Mode { Wait, Out, Lying, Rising, Flee, Protest, Call }
+        enum Mode { Wait, Out, Lying, Rising, Flee, Protest, Call, Guard }
         public Human Look; public Citizen Who; public bool Law, Brave; Game g; Mode mode; float t, age, clear; Vector3 from, to, danger; float yaw0, yaw1, seatY; bool thrown, wall; float probe, gone; Label3D bubble; float sayT; int seed; Vehicle ride; int side; Vector3 seat, land;
         public P2 Pos => U.P(GlobalPosition); public bool Down => mode is Mode.Lying or Mode.Rising || mode == Mode.Out && thrown && t > Haul + .3f; public bool Fled => mode == Mode.Flee; public bool Landed => mode is not (Mode.Wait or Mode.Out); public bool Finished;
         // ---- Blessures -----------------------------------------------------------------------
@@ -21,7 +21,7 @@ namespace MarlowBay
         {
             var a = new Actor { g = g, Name = "Actor", seed = seed, Law = law, Who = who, Brave = who != null ? who.Traits.Courage > .62f : seed % 5 < 2 }; g.Population.AddChild(a); a.Look = Human.Create(a); a.Dress(); return a;
         }
-        public void Dress() { if (Who != null) Look.Wear(Who); else Look.WearRandom(seed, Law); }
+        public void Dress() { if (Who != null) Look.Wear(Who); else if (soldier) Look.WearSoldier(seed); else Look.WearRandom(seed, Law); }
         static readonly string[] Shouts = { "Hey! What are you doing?!", "Let go of me!", "Whoa! Hey!", "Get off!" }, Angry = { "That's my car! Come back here!", "I'm calling the constables!", "You won't get far with it!" }, Afraid = { "Take it! Just take it!", "Please don't hurt me!", "Help! Somebody!" };
         public void Say(string s)
         {
@@ -64,12 +64,13 @@ namespace MarlowBay
                 case Mode.Wait: Place(dt); if (t < clear) break; mode = Mode.Out; t = 0; Look.Pose = Pose.Move; if (thrown) Look.Play("standup", 1.5f, .16f); else Look.Play("standup", 1.25f, .18f); break;
                 case Mode.Out: Place(dt); break;
                 case Mode.Lying: if (t > 1.1f + seed % 5 * .2f) { mode = Mode.Rising; t = 0; Look.Pose = Pose.Move; Look.Play("getup", 1, .3f); } break;
-                case Mode.Rising: if (Look.Force == null) Look.Play("getup", 1, .3f); if (t > 1.5f) { Look.Force = null; danger = g.Player.GlobalPosition; if (Who != null) { Drop(); return; } mode = Brave ? Mode.Protest : Mode.Flee; t = 0; Say(Pick(Brave ? Angry : Afraid)); } break;
+                case Mode.Rising: if (Look.Force == null) Look.Play("getup", 1, .3f); if (t > 1.5f) { Look.Force = null; danger = g.Player.GlobalPosition; if (Who != null) { Drop(); return; } if (soldier) { mode = Mode.Guard; Life = 90; Look.Arm("rifle"); return; } mode = Brave ? Mode.Protest : Mode.Flee; t = 0; Say(Pick(Brave ? Angry : Afraid)); } break;
                 case Mode.Protest: Look.Act = "no"; Look.Watch = g.Player.GlobalPosition + Vector3.Up; Face(g.Player.GlobalPosition - GlobalPosition, dt); if (t > 3.5f) { Look.Act = null; mode = Mode.Call; t = 0; Say("Constables? Someone just stole a car!"); } break;
                 case Mode.Call: Look.Pose = Pose.Phone; if (t > 5) { mode = Mode.Flee; t = 3; Look.Pose = Pose.Move; } break;
                 case Mode.Flee: Run(dt); break;
+                case Mode.Guard: Watch(dt); break;
             }
-            float far = P2.Distance(Pos, g.Player.Pos); if (Landed && (far > 95 || age > 14 && far > 45)) Finished = true;
+            float far = P2.Distance(Pos, g.Player.Pos); if (!soldier && Landed && (far > 95 || age > 14 && far > 45)) Finished = true;
         }
         void Face(Vector3 d, float dt) { d.Y = 0; if (d.LengthSquared() > .001f) GlobalBasis = GlobalBasis.Orthonormalized().Slerp(new Basis(Vector3.Up, -Mathf.DegToRad(U.Yaw(U.P(d)))), Mathf.Min(1, dt * 7)).Orthonormalized(); }
         void Run(float dt)
