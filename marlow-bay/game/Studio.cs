@@ -49,7 +49,7 @@ namespace MarlowBay
                         var at = to + side * ((i % per) - (per - 1) * .5f) * gap - back * (i / per) * 1.6f; at.Y = U.GroundY(U.P(at)); h.GlobalPosition = at; h.GlobalBasis = new Basis(Vector3.Up, Mathf.Atan2(-back.X, -back.Z) + Mathf.DegToRad(turn)); h.ResetPhysicsInterpolation(); h.Settle(1.3f + i * .37f);
                     }
                 }
-                cam.LookAtFromPosition(from, to); cam.Fov = p.Length > 6 && p[6] != "" ? F(p[6]) : 62; cam.MakeCurrent(); cam.Far = g.Cam.Far;
+                cam.LookAtFromPosition(from, to); cam.Fov = p.Length > 6 && p[6] != "" ? F(p[6]) : 62; if (p.Length > 10 && p[10] == "eye" && props.OfType<Vehicle>().FirstOrDefault() is { } ride) { ride.SetInterior(true); cam.GlobalTransform = new Transform3D(ride.GlobalBasis.Orthonormalized() * U.Eul(2, p.Length > 11 ? F(p[11]) : 0), ride.GlobalTransform * ride.Eye.Position); cam.Fov = 72; cam.Near = .12f; } cam.MakeCurrent(); cam.Far = g.Cam.Far;
                 int frames = extra == "people" ? 100 : extra == "cast" ? 7 : 12; while (frames-- > 0) { GetViewport().Scaling3DScale = frames > 0 ? .25f : 1; if (OS.HasEnvironment("STUDIO_FLAT")) { GetViewport().DebugDraw = Viewport.DebugDrawEnum.Unshaded; g.Env.E.TonemapMode = Godot.Environment.ToneMapper.Linear; g.Env.E.TonemapExposure = 1; } g.Clock.Hour = F(p[3]); g.Hud.Visible = false; cam.MakeCurrent(); if (OS.HasEnvironment("STUDIO_TIME")) GD.Print("image ", frames, " à ", Time.GetTicksMsec(), " ms"); yield return 0; }
                 DirAccess.MakeDirRecursiveAbsolute("user://shots"); GetViewport().GetTexture().GetImage().SavePng("user://shots/" + p[0] + ".png");
                 if (OS.HasEnvironment("STUDIO_WEIGHT"))

@@ -97,7 +97,7 @@ namespace MarlowBay
         public override void _PhysicsProcess(double d)
         {
             if (!ready) return; long began = System.Diagnostics.Stopwatch.GetTimestamp(); float dt = (float)d; Hud.ReadInput(Input); int nights = Clock.Advance(dt * GameClock.HoursPerSecond); LightTime += d; Weather.Tick(dt * GameClock.HoursPerSecond); if (nights > 0) Economy.CollectIncome(nights); Society.Raining = Weather.Current is MarlowBay.Core.Weather.Rain or MarlowBay.Core.Weather.Storm; Society.Tick(Clock.Total, 24);
-            var v = Player.Car; if (Input.TakeCam() && v != null) { Cam.Interior = !Cam.Interior; v.SetInterior(Cam.Interior); }
+            var v = Player.Car; if (Input.TakeCam() && v != null) { Cam.Interior = !Cam.Interior; v.SetInterior(Cam.Interior); Cam.Yaw = Player.Heading; if (Cam.Interior) Cam.Pitch = 4; }
             if (v != null)
             {
                 bool back = Input.Brake && v.Forward < 1.5f; v.Throttle = Input.Gas ? 1 : back ? -.8f : 0; v.BrakeInput = Input.Brake && !back ? 1 : 0; v.Handbrake = Input.Handbrake; v.Steer = Mathf.Clamp(Input.Steer * Save.SteerSensitivity, -1, 1);
