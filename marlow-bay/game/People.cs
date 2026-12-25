@@ -83,11 +83,13 @@ namespace MarlowBay
             if (h.Stretch > 0) foreach (int leg in stackalloc[] { 13, 17 }) { q[leg] = (new Quaternion(Vector3.Right, h.Stretch * .30f) * q[leg]).Normalized(); q[leg + 1] = q[leg + 1].Slerp(Quaternion.Identity, h.Stretch).Normalized(); } if (both && h.L == Vector3.Zero) return;
             if (h.L != Vector3.Zero) Reach(q, f, hip, ArmL, h.L, new Vector3(-.55f, -1, .25f)); if (h.R != Vector3.Zero) Reach(q, f, hip, ArmR, h.R, new Vector3(.55f, -1, .25f));
         }
+        /// <summary>Main gauche au repos : direction des doigts et côté de la paume, mesurés sur le modèle (la droite est son reflet).</summary>
+        static readonly Vector3 Fingers = new(-.134f, -.632f, -.764f), Palm = new(.640f, -.643f, .420f);
         /// <summary>Tourne une main : ses doigts vers `along`, sa paume vers `palm` (repère du corps).</summary>
         public static void Wrist(Quaternion[] q, Frame f, int arm, Vector3 along, Vector3 palm)
         {
             var g = q[0]; foreach (int i in stackalloc[] { 1, 2, arm - 1, arm, arm + 1 }) g = (g * q[i]).Normalized(); static Basis Axes(Vector3 d, Vector3 n) { d = d.Normalized(); n = (n - d * n.Dot(d)).Normalized(); return new Basis(d, n, d.Cross(n)); }
-            var rest = f.Local[arm + 2]; rest.Z = 0; var want = Axes(along, palm) * Axes(rest, new Vector3(-Mathf.Sign(rest.X), -1, 0)).Transposed(); q[arm + 2] = (g.Inverse() * want.GetRotationQuaternion()).Normalized();
+            float m = arm == ArmL ? 1 : -1; var want = Axes(along, palm) * Axes(Fingers * new Vector3(m, 1, 1), Palm * new Vector3(m, 1, 1)).Transposed(); q[arm + 2] = (g.Inverse() * want.GetRotationQuaternion()).Normalized();
         }
         static Quaternion Arc(Vector3 a, Vector3 b) { a = a.Normalized(); b = b.Normalized(); return a.Dot(b) < -.9999f ? new Quaternion(Vector3.Up, Mathf.Pi) : new Quaternion(a, b); }
         /// <summary>Deux os : épaule et coude tournés juste ce qu'il faut pour que le poignet arrive en `at`.</summary>
@@ -105,6 +107,13 @@ namespace MarlowBay
             var g = new ArrayMesh(); g.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arr, null, null, Extra); g.SurfaceSetMaterial(0, mat); return g;
         }
         const Mesh.ArrayFormat Extra = (Mesh.ArrayFormat)((long)Godot.Mesh.ArrayCustomFormat.RFloat << (int)Godot.Mesh.ArrayFormat.FormatCustom0Shift | (long)Godot.Mesh.ArrayCustomFormat.RgbFloat << (int)Godot.Mesh.ArrayFormat.FormatCustom1Shift);
+        /// <summary>Referme à demi les doigts, modelés tendus : la main paraît détendue le long du corps et serre ce qu'elle tient.</summary>
+        static void Curl(Frame f, Part p, int j, ref Vector3 v, ref Vector3 n)
+        {
+            int hand = 0; float w = 0; for (int b = 0; b < 4; b++) if (p.Bone[j * 4 + b] is HandL or HandR) { hand = p.Bone[j * 4 + b]; w += p.Weight[j * 4 + b] / 255f; } if (w < .5f) return;
+            const float from = .085f, bend = 14f, most = 1.15f; var m = new Vector3(hand == HandL ? 1 : -1, 1, 1); var d = Fingers * m; var palm = Palm * m; var r = v - f.Joint[hand]; float u = r.Dot(d), q = r.Dot(palm); if (u <= from || r.Dot(Palm.Cross(Fingers) * m) > u * .5f) return; /* le pouce ne bouge pas */
+            float a = Mathf.Min((u - from) * bend, most), rest = u - from - a / bend, c = Mathf.Cos(a), s = Mathf.Sin(a), k = 1 / bend; float u2 = from + (k - q) * s + rest * c, q2 = k - (k - q) * c + rest * s; v += d * (u2 - u) + palm * (q2 - q); float nu = n.Dot(d), nq = n.Dot(palm); n += d * (nu * c - nq * s - nu) + palm * (nu * s + nq * c - nq);
+        }
         static ArrayMesh Merge(Look l, int first, int last, (Clip Clip, float T, Vector3 At, float Hips, Hold Hold)? still = null)
         {
             string t = l.Woman ? "f_" : "m_"; var frame = l.Woman ? Woman : Man; var use = new List<Part>(); void Take(string n) { if (n == null) return; var p = parts[t + n]; p.Decode(data); use.Add(p); } Take(l.Body); Take("head_" + l.Head); Take(l.Hair); Part hair = l.Hair != null ? use[^1] : null; Take(l.Hat); Take(l.Eyes); Take(l.Back);
@@ -125,7 +134,7 @@ namespace MarlowBay
             {
                 var p = use[i]; var map = maps[i]; for (int j = 0; j < p.N; j++)
                 {
-                    int k = map[j]; if (k < 0) continue; int z = p.Zone[j], lay = p.Layer[j]; var pos = p.P[j]; v[k] = pos; nr[k] = p.Nr[j]; var u = p.Uv[j]; if (z == (int)Zone.Eye) u += new Vector2(l.Iris % 2 * .25f, l.Iris / 2 * .25f); uv[k] = u; col[k] = Tint(tint[z], p.Ao[j] / 255f);
+                    int k = map[j]; if (k < 0) continue; int z = p.Zone[j], lay = p.Layer[j]; var pos = p.P[j]; v[k] = pos; nr[k] = p.Nr[j]; if (z == (int)Zone.Skin) Curl(frame, p, j, ref v[k], ref nr[k]); var u = p.Uv[j]; if (z == (int)Zone.Eye) u += new Vector2(l.Iris % 2 * .25f, l.Iris / 2 * .25f); uv[k] = u; col[k] = Tint(tint[z], p.Ao[j] / 255f);
                     bool body = z == (int)Zone.Skin; if (lay == 255) lay = l.Skin; else if (lay == 254) lay = 63; int deco = body ? l.Beard : z is (int)Zone.Top or (int)Zone.Legs ? l.Deco : 0; c0[k] = lay + 64 * z + 1024 * (p.Sway[j] * 31 / 255) + 32768 * deco; var r = body ? hairC : pos; c1[k * 3] = r.X; c1[k * 3 + 1] = r.Y; c1[k * 3 + 2] = r.Z;
                     for (int b = 0; b < 4; b++) { bo[k * 4 + b] = p.Bone[j * 4 + b]; we[k * 4 + b] = p.Weight[j * 4 + b] / 255f; }
                 }

@@ -21,7 +21,7 @@ static class Program
     {
         var city = new City();
         Test("ville déterministe", () => { var o = new City(); Is(o.Lots.Count == city.Lots.Count && o.Lots.Zip(city.Lots).All(t => t.First.Kind == t.Second.Kind && t.First.H == t.Second.H), "différente"); });
-        Test("tous les types de lieux existent", () => { foreach (LotKind k in Enum.GetValues(typeof(LotKind))) Is(city.Lots.Any(l => l.Kind == k), "manque " + k); });
+        Test("tous les types de lieux existent", () => { foreach (LotKind k in Enum.GetValues(typeof(LotKind))) Is(city.Lots.Any(l => l.Kind == k) || city.Terminal.Kind == k, "manque " + k); });
         Test("réseau : aucun défaut, carrefours bien fermés", () =>
         {
             Is(Map.Faults.Count == 0, string.Join(" ; ", Map.Faults)); int kinds = Map.Nodes.Select(n => n.Kind).Distinct().Count(); Is(kinds >= 5, "carrefours trop semblables"); Is(Map.Nodes.Count(n => n.Kind == NodeKind.Round) >= 12, "ronds-points");
@@ -204,6 +204,20 @@ static class Program
         {
             var m = Story.Build(city).First(x => x.Id == "s1"); var r = new MissionRunner(); r.Begin(m); Is(r.Tick(.1f, new PlayerState { InVehicle = true, VehicleHealth = 10 }) == MissionEvent.Failed, "cargaison"); r.Begin(m); Is(r.Tick(9999, new PlayerState()) == MissionEvent.Failed, "temps");
         });
+        Test("armes : achat, munitions, sauvegarde remise en ordre", () =>
+        {
+            var s = new SaveData(); s.Weapons.Clear(); s.Money = 100000; var e = new Economy(s); foreach (var w in Arsenal.All) Is(e.BuyWeapon(w.Id), "achat " + w.Id); Is(s.Weapons.Count == Arsenal.All.Length, "nombre"); var p = s.Weapons[0]; var spec = Arsenal.Of(p.Id); p.Loaded = 0; p.Ammo = 5; Is(!Arsenal.Spend(p) && Arsenal.CanReload(p), "chargeur vide"); Arsenal.Reload(p); Is(p.Loaded == 5 && p.Ammo == 0, "recharge partielle");
+            s.Weapons.Add(new OwnedWeapon { Id = "inconnue", Ammo = 9 }); s.Weapons.Add(new OwnedWeapon { Id = p.Id, Ammo = 9 }); p.Loaded = 9999; p.Ammo = -4; Arsenal.Sanitize(s.Weapons); Is(s.Weapons.Count == Arsenal.All.Length && p.Loaded == spec.Magazine && p.Ammo == 0, "remise en ordre"); s.Money = 0; Is(!e.BuyWeapon("rifle") || s.Money >= 0, "argent négatif");
+        });
+        Test("aérodrome et base : plats, accessibles, appareils à leur place", () =>
+        {
+            foreach (var f in Map.Fields)
+            {
+                float lo = 1e9f, hi = -1e9f; for (float x = f.RunwayX0; x <= f.RunwayX1; x += 8) for (float z = -f.RunwayW * .5f; z <= f.RunwayW * .5f; z += 5) { var p = new P2(x, f.RunwayZ + z); float y = Map.Look(p).Y; lo = Math.Min(lo, y); hi = Math.Max(hi, y); Is(!Inside(city, p), f.Name + " : bâtiment sur la piste"); } Is(hi - lo < .15f && lo > Map.WaterLevel(f.Center), $"{f.Name} : piste inégale {lo:0.0} à {hi:0.0}"); Is(City.OnLand(f.Gate) && City.OnLand(f.Road), f.Name + " : accès");
+            }
+            foreach (var (f, at, _, id) in City.Stands) { var s = Catalog.Vehicle(id); Is(s != null && s.Flies && f.Has(at, 0) && !f.OnRunway(at, 3), "emplacement " + id); } foreach (var (at, _, id) in City.Motors) Is(Catalog.Vehicle(id) != null && Map.Base.Has(at, 0), "véhicule " + id);
+        });
+        Test("appareils : catalogue cohérent, rien de militaire en vente", () => { var fly = Catalog.Vehicles.Where(v => v.Flies).ToArray(); Is(fly.Length == 4, fly.Length + " appareils"); foreach (var v in fly) { Is(v.Armed == (v.Price == 0), "prix " + v.Id); Is(v.Heli ? v.Climb > 0 : v.Stall > 0 && v.Stall < v.TopSpeed * .6f, "vol " + v.Id); } foreach (var id in new[] { "sentry", "quarter" }) Is(Catalog.Vehicle(id).Price == 0, id + " en vente"); });
         Test("événements aléatoires valides", () => { var r = new Rng(8); for (int i = 0; i < 300; i++) { var e = Story.RandomEvent(city, r.Pick(city.Lots).Curb, r, i); Is(e == null || e.Steps[0].TimeLimit > 30, "invalide"); } });
         Test("marqueurs accessibles", () => { foreach (var p in city.TideMarkers) Is(!Inside(city, p) && (City.OnLand(p) || Map.Look(p).Y > Map.WaterLevel(p) - 9), "inaccessible " + p); });
         Test("itinéraire depuis n'importe où : montagne, mer, lac, en l'air", () => { double worst = 0; int n = 0; var goal = city.Lots[40].Curb; for (float x = Map.MinX + 60; x < Map.MaxX; x += 210) for (float z = Map.MinZ + 60; z < Map.MaxZ; z += 210) foreach (float y in new[] { float.NaN, 0f, 60f }) { var w = System.Diagnostics.Stopwatch.StartNew(); var r = Routes.Drive(new P2(x, z), goal, null, y); worst = Math.Max(worst, w.Elapsed.TotalMilliseconds); n++; Is(r != null && r.Points.Count > 1 && P2.Distance(r.Target, goal) < 40, $"raté depuis {x},{z},{y}"); } Console.WriteLine($"      {n} trajets, le plus long à calculer : {worst:0.0} ms"); });

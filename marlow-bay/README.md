@@ -18,9 +18,19 @@ L'APK n'est pas dans Git (`*.apk` est ignoré).
 | Rond à gauche : marcher | Rond à gauche : direction |
 | Glisser à droite : caméra | GAS / BRAKE (freine puis recule) / DRIFT (frein à main) |
 | RUN, JUMP | VIEW : vue intérieure |
-| Bouton d'action : TALK, DRIVE, START, SHOP... | EXIT : descendre |
+| Bouton d'action : TALK, DRIVE, FLY, START, SHOP... | EXIT : descendre |
+| Bouton de l'arme : changer d'arme ; AIM, FIRE, RELOAD | |
 
-Sur ordinateur : ZQSD (position WASD), Maj, Espace, E (action), V (vue), Échap (menu), souris = doigt.
+| Hélicoptère | Avion |
+|---|---|
+| UP / DOWN : monter, descendre | GAS / BRAKE : puissance ; au sol, BRAKE freine |
+| Rond vers l'avant : avancer ; côtés : tourner | Rond vers l'arrière : monter ; vers l'avant : piquer ; côtés : virer |
+| FIRE (appareils de la base) : canon de bord | Décollage : GAS, puis rond vers l'arrière une fois lancé |
+
+À plus de 16 m de haut, EXIT devient BAIL : saut en parachute, dirigé avec le rond.
+
+Sur ordinateur : ZQSD (position WASD), Maj, Espace, E (action), V (vue), F (tir), Échap (menu), souris = doigt. En vol : Espace pour
+la puissance ou monter, Maj pour réduire ou descendre.
 
 ## Ce qu'il y a dans le jeu
 
@@ -29,6 +39,11 @@ Sur ordinateur : ZQSD (position WASD), Maj, Espace, E (action), V (vue), Échap 
   baie, rivière, trois lacs, collines et route de crête.
 - 3 200 habitants autonomes (voir plus bas) ; les plus proches sont affichés, les autres continuent leur vie.
 - Voitures, motos, camion, bus, taxi, ambulance, pick-up, buggy, bateau ; dégâts, circulation avec feux.
+- Deux avions et deux hélicoptères pilotables. L'aérodrome de Gannet (sud-est) vend l'avion léger et l'hélicoptère civil ; un avion
+  et un hélicoptère tournent au-dessus de la ville.
+- Fort Petrel (nord) : base militaire gardée. Sommation à l'entrée, puis tirs ; jet et hélicoptères armés, véhicules, caisse d'armes.
+- Armes à feu : pistolet, pistolet-mitrailleur, fusil à pompe, fusil d'assaut, vendus en armurerie. Tirer attire la police, qui riposte.
+- Prendre une voiture occupée : le joueur ouvre la portière et fait sortir le conducteur ; les passagers s'enfuient.
 - Courses en taxi et services rendus à des habitants qui en ont vraiment besoin.
 - Police : témoins, enquête, poursuite, recherche, arrestation.
 - Missions, événements aléatoires, magasins, achats, garage, logements, revenus.
