@@ -16,7 +16,8 @@ namespace MarlowBay
         sealed class Sub { public readonly List<Vector3> V = new(), N = new(); public readonly List<Vector2> U = new(), W = new(); public readonly List<int> I = new(), J = new(), K = new(), B = new(); public readonly List<Color> C = new(); public readonly List<float> D = new(); }
         readonly Sub[] subs = new Sub[Kinds * Lods];
         /// <summary>Os suivi par les sommets ajoutés, ou -1.</summary>
-        public int Bone = -1; public Basis M = Basis.Identity; public Vector3 O; public readonly bool Rich = Art.Rich;
+        /// <summary>Garde le repère de Godot (les pièces, où meubles, gens et murs partagent les mêmes coordonnées) au lieu de retourner z.</summary>
+        public bool Inner; public int Bone = -1; public Basis M = Basis.Identity; public Vector3 O; public readonly bool Rich = Art.Rich;
         /// <summary>0 : toujours affiché ; 1 : mobilier, visible à moins de 130 m ; 2 : petits détails, à moins de 80 m, rangés par quart de bloc.</summary>
         public int Lod;
         /// <summary>Quart de bloc (0 à 3) des petits détails : la distance d'affichage se mesure au centre de chaque quart.</summary>
@@ -249,7 +250,7 @@ namespace MarlowBay
         {
             if (done) return this; done = true; for (int l = 0; l < Lods; l++) for (int s = 0; s < Kinds; s++)
             {
-                var q = subs[l * Kinds + s]; if (q == null || q.I.Count == 0) continue; var v = q.V.ToArray(); var n = q.N.ToArray(); for (int i = 0; i < v.Length; i++) { v[i].Z = -v[i].Z; n[i].Z = -n[i].Z; }
+                var q = subs[l * Kinds + s]; if (q == null || q.I.Count == 0) continue; var v = q.V.ToArray(); var n = q.N.ToArray(); if (Inner) foreach (var t in new[] { q.I, q.J, q.K }) for (int i = 0; i + 2 < t.Count; i += 3) (t[i + 1], t[i + 2]) = (t[i + 2], t[i + 1]); else for (int i = 0; i < v.Length; i++) { v[i].Z = -v[i].Z; n[i].Z = -n[i].Z; }
                 var a = new Godot.Collections.Array(); a.Resize((int)Mesh.ArrayType.Max); a[(int)Mesh.ArrayType.Vertex] = v; a[(int)Mesh.ArrayType.Normal] = n; a[(int)Mesh.ArrayType.TexUV] = q.U.ToArray(); a[(int)Mesh.ArrayType.Index] = q.I.ToArray(); var f = (Mesh.ArrayFormat)0;
                 if (Rich) { a[(int)Mesh.ArrayType.Color] = q.C.ToArray(); a[(int)Mesh.ArrayType.Custom0] = q.D.ToArray(); f = Extra; if (q.W.Count == v.Length) a[(int)Mesh.ArrayType.TexUV2] = q.W.ToArray(); }
                 if (q.B.Count == v.Length) { var b = new int[v.Length * 4]; var w = new float[v.Length * 4]; for (int i = 0; i < v.Length; i++) { b[i * 4] = q.B[i]; w[i * 4] = 1; } a[(int)Mesh.ArrayType.Bones] = b; a[(int)Mesh.ArrayType.Weights] = w; }

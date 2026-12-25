@@ -23,6 +23,17 @@ static class Program
         if (Array.IndexOf(args, "net") >= 0) { NetTests.All(Test); Console.WriteLine($"\n{passed} réussis, {failed} en échec"); return failed == 0 ? 0 : 1; }
         var city = new City();
         Test("ville déterministe", () => { var o = new City(); Is(o.Lots.Count == city.Lots.Count && o.Lots.Zip(city.Lots).All(t => t.First.Kind == t.Second.Kind && t.First.H == t.Second.H), "différente"); });
+        Test("faim, forme et menus", () => {
+            var s = new SaveData(); Needs.Tick(s, 10, 0); Is(s.Food > 40 && s.Food < 50 && s.Rest > 45, $"{s.Food} {s.Rest}"); foreach (LotKind k in Enum.GetValues(typeof(LotKind))) for (int st = 0; st < 3; st++) foreach (var d in Menus.For(k, st)) Is(d.Price > 0 && d.Food >= 0 && d.Food <= 100 && d.Name != "", d.Id);
+            Needs.Take(s, Menus.For(LotKind.Cafe, 0)[5], 1); Is(s.Food > 80, "pas nourri"); Needs.Tick(s, 1000, 1); Is(s.Food == 0 && s.Rest == 0 && Needs.Heal(s) == 0 && Needs.Breath(s) > .5f, "limites"); Needs.Sleep(s, 8); Is(s.Rest == 100, "sommeil"); s.Food = float.NaN; Needs.Sanitize(s); Is(s.Food == 60, "abîmé"); });
+        Test("jeux du casino : règles et part rendue", () => {
+            var shoe = new Shoe(new Rng(5), 6); var bj = new Blackjack(shoe); double put = 0, got = 0; for (int i = 0; i < 60000; i++) { bj.Deal(10); while (bj.State == Hand.Playing) { int me = Blackjack.Points(bj.Mine), up = Math.Min(10, Card.Rank(bj.House[0]) + 2); if (Card.Rank(bj.House[0]) == 12) up = 11; if (me < 12 || me < 17 && up >= 7) bj.Hit(); else bj.Stand(); } put += 10; got += bj.Paid; } Is(got / put > .93 && got / put < 1.0, "blackjack " + got / put);
+            var ba = new Baccarat(shoe); foreach (Baccarat.On on in Enum.GetValues(typeof(Baccarat.On))) { put = got = 0; for (int i = 0; i < 60000; i++) { ba.Play(on, 100); put += 100; got += ba.Paid; Is(ba.P.Count <= 3 && ba.B.Count <= 3, "tirage"); } Is(got / put > .80 && got / put < 1.01, "baccara " + on + " " + got / put); }
+            foreach (Roulette.Bet b in Enum.GetValues(typeof(Roulette.Bet))) { int t = 0; for (int n = 0; n <= 36; n++) t += Roulette.Pay(b, 7, 1, n); Is(t == 36, "roulette " + b + " " + t); } Is(Roulette.Wheel.Distinct().Count() == 37, "cylindre");
+            double r = Slots.Return(); Is(r > .88 && r < .97, "machines " + r);
+            long F(params int[] h) => Holdem.Five(h); Is(Holdem.Class(F(12, 11, 10, 9, 8)) == 8 && Holdem.Class(F(0, 13, 26, 39, 5)) == 7 && Holdem.Class(F(0, 13, 26, 5, 18)) == 6 && Holdem.Class(F(1, 3, 5, 7, 11)) == 5 && Holdem.Class(F(12, 13, 27, 41, 3)) == 4 && F(12, 13, 27, 41, 3) < F(0, 14, 28, 42, 4) && F(0, 13, 26, 5, 18) > F(1, 3, 5, 7, 11), "mains de poker");
+            var he = new Holdem(new Shoe(new Rng(9), 1)); put = got = 0; for (int i = 0; i < 6000; i++) { he.Deal(10); put += 10; if (Holdem.Class(Holdem.Best(he.Mine, he.Board)) > 0 || he.Mine.Max(Card.Rank) >= 8) { put += 20; he.Call(); } else he.Fold(); got += he.Paid; } Is(got / put > .85 && got / put < 1.06, "poker " + got / put);
+            var s = new SaveData { Day = 3 }; Is(DailyWheel.Ready(s), "roue"); DailyWheel.Spin(s, new Rng(1)); Is(!DailyWheel.Ready(s), "roue deux fois"); Console.WriteLine($"      machines {r:0.000}"); });
         Test("tous les types de lieux existent", () => { foreach (LotKind k in Enum.GetValues(typeof(LotKind))) Is(city.Lots.Any(l => l.Kind == k) || city.Terminal.Kind == k, "manque " + k); });
         Test("réseau : aucun défaut, carrefours bien fermés", () =>
         {

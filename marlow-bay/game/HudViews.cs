@@ -60,11 +60,13 @@ namespace MarlowBay
     public sealed partial class VitalsView : HudView
     {
         float life = 100;
-        protected override string State(float dt) { life = Mathf.Lerp(life, G.Player.Health, U.Exp(9, dt)); bool low = G.Player.Health < 30 && Time.GetTicksMsec() / 350 % 2 == 0; return $"{(int)(life * 2)}|{(int)(G.Player.Stamina * 60)}|{low}"; }
+        protected override string State(float dt) { life = Mathf.Lerp(life, G.Player.Health, U.Exp(9, dt)); bool low = G.Player.Health < 30 && Time.GetTicksMsec() / 350 % 2 == 0; return $"{(int)(life * 2)}|{(int)(G.Player.Stamina * 60)}|{low}|{(int)(G.Save.Food * .5f)}|{(int)(G.Save.Rest * .5f)}"; }
         protected override void Paint()
         {
             DrawStyleBox(Ui.Card, new Rect2(Vector2.Zero, Size)); bool low = G.Player.Health < 30, on = Time.GetTicksMsec() / 350 % 2 == 0; var c = low ? on ? Ui.Red : new Color(1, .7f, .6f) : life < 60 ? Hud.Amber : Ui.Green; float w = Size.X;
             Icon.Draw("heart", new Vector2(28, 22), 11, c); Ui.Bar(new Rect2(50, 15, w - 72, 14), life / 100, c); Icon.Draw("bolt", new Vector2(28, 48), 11, Ui.Blue); Ui.Bar(new Rect2(50, 43, w - 72, 9), G.Player.Stamina, Ui.Blue);
+            // Faim et forme, côte à côte ; elles virent au rouge quand il est temps de s'en occuper.
+            float half = (w - 72 - 44) * .5f; Color Tone(float v, Color ok) => v < Needs.Low ? Ui.Red : ok; var food = Tone(G.Save.Food, new Color(.96f, .7f, .36f)); var rest = Tone(G.Save.Rest, new Color(.7f, .62f, .96f)); Icon.Draw("fork", new Vector2(28, 72), 10, food); Ui.Bar(new Rect2(50, 68, half, 8), G.Save.Food / 100, food); Icon.Draw("bed", new Vector2(50 + half + 24, 72), 10, rest); Ui.Bar(new Rect2(50 + half + 44, 68, half, 8), G.Save.Rest / 100, rest);
         }
     }
 

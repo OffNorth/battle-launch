@@ -39,7 +39,7 @@ namespace MarlowBay
 
         // ---- Mise en page -----------------------------------------------------------
         static Label Text(Node on, string s, int size, Color c, bool bold = true, HorizontalAlignment a = HorizontalAlignment.Left) { var l = new Label { Text = s, HorizontalAlignment = a, SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore, ClipText = true }; l.AddThemeFontOverride("font", bold ? Ui.Bold : Ui.Regular); l.AddThemeFontSizeOverride("font_size", size); l.AddThemeColorOverride("font_color", c); on.AddChild(l); return l; }
-        static Button Btn(string s, string value, bool on, Action act, float h = 78, int size = 29)
+        public static Button Btn(string s, string value, bool on, Action act, float h = 78, int size = 29)
         {
             var ink = on ? new Color(.09f, .12f, .14f) : Hud.Ink; var b = new Button { Text = s, Alignment = HorizontalAlignment.Left, ClipText = true, FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(0, h), SizeFlagsHorizontal = SizeFlags.ExpandFill }; b.AddThemeFontOverride("font", Ui.Bold); b.AddThemeFontSizeOverride("font_size", size); foreach (string k in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color" }) b.AddThemeColorOverride(k, ink); float right = value == "" ? 20 : Ui.Wide(Ui.Bold, value, 25) + 38;
             foreach (var (st, c) in new[] { ("normal", on ? Hud.Amber : new Color(.115f, .205f, .245f, .95f)), ("hover", on ? Hud.Amber.Lightened(.1f) : new Color(.15f, .25f, .29f)), ("pressed", new Color(1, .82f, .48f)) }) { var x = Ui.Box(c, 14, new Color(1, 1, 1, .09f)); x.ContentMarginLeft = 22; x.ContentMarginRight = right; b.AddThemeStyleboxOverride(st, x); }

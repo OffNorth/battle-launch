@@ -6,7 +6,7 @@ namespace MarlowBay
     /// <summary>Repères : le jeu raisonne en (x est, z nord), Godot en (x, y, -z).</summary>
     public static class U
     {
-        public const uint World = 1, Vehicles = 2, PlayerBit = 4;
+        public const uint World = 1, Vehicles = 2, PlayerBit = 4, /* meubles : le joueur bute dessus, la caméra passe au travers */ Props = 8;
         public static Vector3 V(P2 p, float y = 0) => new(p.X, y, -p.Z);
         public static P2 P(Vector3 v) => new(v.X, -v.Z);
         /// <summary>Cap en degrés, sens horaire depuis le nord.</summary>

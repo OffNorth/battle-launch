@@ -16,6 +16,7 @@ namespace MarlowBay
         /// <summary>Passe à l'arme suivante ; après la dernière, on range tout.</summary>
         public void Swap() { if (Save.Weapons.Count == 0) { g.Hud.Toast("You carry no weapon. Visit a gun shop."); return; } int i = Save.Weapons.FindIndex(w => w.Id == Save.Weapon) + 1; Equip(i >= Save.Weapons.Count ? "" : Save.Weapons[i].Id); }
         public void Equip(string id) { Save.Weapon = id; reload = 0; zoom = false; hold = 0; wait = .25f; Sync(); }
+        public void PutAway() { if (Current != null) Equip(""); }
         void Sync() { string want = Drawn ? Save.Weapon : null; if (g.Player.Look.Armed != want) g.Player.Look.Arm(want); }
         public void ToggleZoom() { if (Drawn) zoom = !zoom; }
         public void Reload() { if (!Drawn || reload > 0 || !Arsenal.CanReload(Current)) return; reload = Spec.Reload; g.Player.Look.ReloadFor(reload); Sfx.Clack(g.Player.GlobalPosition); }

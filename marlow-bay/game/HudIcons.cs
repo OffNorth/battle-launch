@@ -66,6 +66,7 @@ namespace MarlowBay
                 case "restart": Ring(0, 0, .65f, -40, 250); Fill(.2f, -.62f, .85f, -.68f, .62f, -.08f); break;
                 case "info": Ring(0, 0, .78f); Dot(0, -.38f, .1f); Line(0, -.08f, 0, .42f); break;
                 case "alert": Line(0, -.75f, .85f, .65f, -.85f, .65f, 0, -.75f); Line(0, -.25f, 0, .2f); Dot(0, .42f, .08f); break;
+                case "fork": Line(-.45f, -.85f, -.45f, .85f); Line(-.75f, -.85f, -.75f, -.25f, -.45f, -.05f, -.15f, -.25f, -.15f, -.85f); Line(.4f, .85f, .4f, -.85f, .72f, -.6f, .72f, .1f, .4f, .1f); break;
                 case "cart": Line(-.85f, -.6f, -.55f, -.6f, -.3f, .3f, .55f, .3f, .75f, -.3f, -.45f, -.3f); Dot(-.2f, .62f, .13f); Dot(.45f, .62f, .13f); break;
                 case "home": Line(-.8f, .05f, 0, -.7f, .8f, .05f); Line(-.55f, -.1f, -.55f, .7f, .55f, .7f, .55f, -.1f); break;
                 case "sound": Fill(-.75f, -.25f, -.4f, -.25f, 0, -.6f, 0, .6f, -.4f, .25f, -.75f, .25f); Ring(.05f, 0, .4f, -50, 50); Ring(.05f, 0, .72f, -50, 50); break;

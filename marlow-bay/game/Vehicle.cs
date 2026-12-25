@@ -26,6 +26,8 @@ namespace MarlowBay
         {
             var v = new Vehicle { Spec = s, Stock = s, Id = ++nextId, Paint = paint, Name = "Vehicle" + nextId, Position = at, Basis = new Basis(Vector3.Up, -Mathf.DegToRad(yaw)) }; v.Setup(); parent.AddChild(v); v.ResetPhysicsInterpolation(); v.Note(); return v;
         }
+        /// <summary>Véhicule exposé dans une pièce : le vrai modèle, sans physique ni bruit de moteur.</summary>
+        public static Vehicle Display(Node3D room, VehicleSpec s, int paint, Vector3 at, float yaw, OwnedVehicle o = null) { var v = new Vehicle { Spec = s, Stock = s, Id = ++nextId, Paint = paint, Name = "Display" + nextId, Position = at, Basis = new Basis(Vector3.Up, -Mathf.DegToRad(yaw)) }; v.Setup(); room.AddChild(v); if (o?.Parts != null) v.Fit(o.Parts); v.Freeze = true; v.CollisionLayer = v.CollisionMask = 0; v.ProcessMode = ProcessModeEnum.Disabled; v.ResetPhysicsInterpolation(); return v; }
         void Setup()
         {
             CollisionLayer = U.Vehicles; CollisionMask = U.World | U.Vehicles; Mass = Spec.Mass; ContactMonitor = true; MaxContactsReported = 3; ContinuousCd = false; CanSleep = false; FreezeMode = FreezeModeEnum.Kinematic; LinearDamp = 0; AngularDamp = .1f; LinearDampMode = AngularDampMode = DampMode.Replace; PhysicsMaterialOverride = new PhysicsMaterial { Friction = .2f, Bounce = .1f };

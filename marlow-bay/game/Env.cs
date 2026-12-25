@@ -16,10 +16,13 @@ namespace MarlowBay
             e.rain = new CpuParticles3D { Emitting = false, Amount = 500, Lifetime = .7, LocalCoords = false, EmissionShape = CpuParticles3D.EmissionShapeEnum.Box, EmissionBoxExtents = new Vector3(14, 1, 14), Direction = Vector3.Down, Spread = 2, InitialVelocityMin = 22, InitialVelocityMax = 26, Gravity = Vector3.Zero, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Mesh = new BoxMesh { Size = new Vector3(.012f, .7f, .012f), Material = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, AlbedoColor = new Color(.8f, .88f, .95f, .35f) } } }; e.AddChild(e.rain);
             e.rainSound = Sfx.Loop(e, Sfx.Noise(.35f)); e.sea = Sfx.Loop(e, Sfx.Noise(.04f)); return e;
         }
+        Room indoor;
+        /// <summary>À l'intérieur : plus de soleil ni de pluie, la lumière de la pièce ; null rend le ciel.</summary>
+        public void Inside(Room r) { indoor = r; if (r == null) { E.AmbientLightEnergy = 1; E.FogEnabled = true; Sun.Visible = true; E.BackgroundMode = Godot.Environment.BGMode.Sky; Dress(); return; } Sun.Visible = false; E.FogEnabled = false; E.AmbientLightSource = Godot.Environment.AmbientSource.Color; E.AmbientLightSkyContribution = 0; E.BackgroundEnergyMultiplier = 1; var warm = r.Fill3; E.Sky = new Sky { RadianceSize = Sky.RadianceSizeEnum.Size64, SkyMaterial = new ProceduralSkyMaterial { SkyTopColor = warm * (.5f * r.Bright), SkyHorizonColor = warm * (1.05f * r.Bright), GroundHorizonColor = warm * (.6f * r.Bright), GroundBottomColor = warm * (.22f * r.Bright), SunAngleMax = .1f } }; }
         /// <summary>Ciel réaliste ou ciel d'origine, selon le jeu de matériaux.</summary>
         public void Dress()
         {
-            rich = Art.Rich; wait = 0; if (rich && heaven == null) { heaven = new ShaderMaterial { Shader = GD.Load<Shader>("res://game/shaders/sky.gdshader") }; heaven.SetShaderParameter("noise", Cloud()); }
+            rich = Art.Rich; wait = 0; if (indoor != null) return; if (rich && heaven == null) { heaven = new ShaderMaterial { Shader = GD.Load<Shader>("res://game/shaders/sky.gdshader") }; heaven.SetShaderParameter("noise", Cloud()); }
             E.Sky = new Sky { SkyMaterial = rich ? heaven : sky, RadianceSize = rich ? Sky.RadianceSizeEnum.Size128 : Sky.RadianceSizeEnum.Size64, ProcessMode = Sky.ProcessModeEnum.Incremental }; E.AmbientLightSource = rich ? Godot.Environment.AmbientSource.Sky : Godot.Environment.AmbientSource.Color; E.AmbientLightSkyContribution = rich ? .5f : 1; E.TonemapExposure = rich ? .8f : .66f; E.TonemapMode = rich ? Godot.Environment.ToneMapper.Filmic : Godot.Environment.ToneMapper.Aces; E.TonemapWhite = 6; if (rich) E.AmbientLightEnergy = 1;
         }
         /// <summary>Bruit continu et répétable : la matière première des nuages.</summary>
@@ -56,6 +59,7 @@ namespace MarlowBay
             var top = new Color(.07f, .12f, .26f).Lerp(new Color(.16f, .4f, .74f), day).Lerp(new Color(.36f, .4f, .45f) * (day + .1f), gloom); var hor = new Color(.2f, .28f, .44f).Lerp(new Color(.62f, .76f, .86f), day).Lerp(new Color(.98f, .6f, .38f), dusk * .7f).Lerp(new Color(.5f, .54f, .58f) * (day + .12f), gloom); top.A = hor.A = 1;
             if (!rich) { sky.SkyTopColor = top; sky.SkyHorizonColor = hor; sky.GroundHorizonColor = hor; sky.GroundBottomColor = hor * .5f; E.AmbientLightColor = new Color(.5f, .6f, .85f).Lerp(new Color(.86f, .9f, .95f), day).Lerp(new Color(.95f, .78f, .72f), dusk * .8f); E.AmbientLightEnergy = Mathf.Lerp(.75f, .8f, day) + dusk * .1f + flash * .5f; E.FogLightColor = hor; E.FogDensity = w.Current == Weather.Fog ? .013f : Mathf.Lerp(.0011f, .004f, w.Rain); }
             if (rich) Daylight(up, day, dusk, moon, gloom, w, dt);
+            if (indoor != null && GodotObject.IsInstanceValid(indoor)) { Sun.LightEnergy = 0; E.AmbientLightColor = indoor.Fill3; E.AmbientLightEnergy = indoor.Bright; E.TonemapExposure = 1; E.FogDensity = 0; Art.SetNight(indoor.Dim); Art.SetWet(0); rain.Emitting = false; Sfx.Volume(rainSound, w.Rain * .1f); Sfx.Volume(sea, 0); return; }
             Art.SetNight(Mathf.Clamp(1.15f - day * 1.2f, 0, 1)); Art.SetWet(w.Wetness); rain.Position = cam + Vector3.Up * 9; rain.Emitting = w.Rain > .05f; Sfx.Volume(rainSound, w.Rain * .5f); Sfx.Volume(sea, Mathf.Clamp((100 - (float)Map.Shore(cam.X, -cam.Z)) / 90, 0, 1) * .35f);
         }
     }

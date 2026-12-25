@@ -116,6 +116,10 @@ namespace MarlowBay.Core
         public int Quality = -1;
         public bool Fps60;
         /// <summary>Graphismes réglés tout seuls, et plus haut niveau que le téléphone a tenu.</summary>
+        /// <summary>Faim et forme (0 à 100), dernier jour où la roue du casino a tourné, total misé.</summary>
+        public float Food = 80, Rest = 80; public int WheelDay, Staked, LostDay, LostToday, LossLimit;
+        /// <summary>Compte en banque, dernier jour d'intérêts, chambre louée (numéro du lieu et jour de départ).</summary>
+        public int Bank, BankDay = 1, RoomAt = -1, RoomDay;
         public bool AutoGfx = true; public int GfxTop = 3;
         public List<OwnedWeapon> Weapons = new List<OwnedWeapon>(); public string Weapon = "";
         /// <summary>Jeu en ligne : surnom (rang), allure, adresse du serveur choisi.</summary>
@@ -138,7 +142,7 @@ namespace MarlowBay.Core
             Outfits ??= new List<string>(); if (!Outfits.Contains("courier")) Outfits.Add("courier"); if (!Outfits.Contains(Outfit)) Outfit = "courier";
             Vehicles ??= new List<OwnedVehicle>(); Vehicles.RemoveAll(v => v == null || Catalog.Vehicle(v.Id) == null);
             foreach (var v in Vehicles) { v.Engine = City.Clamp(v.Engine, 0, Catalog.MaxEngine); if (v.Parts != null) v.Parts = Tuning.Clean(Catalog.Vehicle(v.Id), v.Parts); }
-            Weapons ??= new List<OwnedWeapon>(); Arsenal.Sanitize(Weapons); if (Weapon == null || Weapons.Find(w => w.Id == Weapon) == null) Weapon = "";
+            Needs.Sanitize(this); Weapons ??= new List<OwnedWeapon>(); Arsenal.Sanitize(Weapons); if (Weapon == null || Weapons.Find(w => w.Id == Weapon) == null) Weapon = "";
             Properties ??= new List<string>(); Properties.RemoveAll(p => Catalog.Property(p) == null);
             BestDrift = F(BestDrift, 0, 1e7f, 0); BestMinami = F(BestMinami, 0, 1e7f, 0); LapMinami = F(LapMinami, 0, 3600, 0); BestLap = F(BestLap, 0, 3600, 0); BestDirt = F(BestDirt, 0, 3600, 0); Zones ??= new List<float>(); while (Zones.Count < 8) Zones.Add(0); for (int i = 0; i < Zones.Count; i++) Zones[i] = F(Zones[i], 0, 1e7f, 0);
             MissionsDone ??= new List<string>(); Markers ??= new List<int>(); KnownIds ??= new List<int>(); KnownOpinions ??= new List<float>();
@@ -179,6 +183,13 @@ namespace MarlowBay.Core
         /// <summary>Monte une préparation : on paie les pièces nouvelles, ou rien ne change.</summary>
         public bool Fit(OwnedVehicle v, List<int> parts) { var s = Catalog.Vehicle(v.Id); var to = Tuning.Clean(s, parts); int cost = Tuning.Cost(Tuning.Clean(s, v.Parts), to); if (cost > 0 && !Spend(cost, "Workshop")) return false; v.Parts = to; return true; }
         public bool UpgradeEngine(OwnedVehicle v) { if (v.Engine >= Catalog.MaxEngine || !Spend(Catalog.EnginePrice * (v.Engine + 1), "Engine tuning")) return false; v.Engine++; return true; }
+        /// <summary>L'argent déposé échappe aux amendes et aux frais d'hôpital, et rapporte 1 % par jour de jeu (au plus 500 $).</summary>
+        public bool Deposit(int amount) { if (amount <= 0 || S.Money < amount) return false; S.Money -= amount; S.Bank += amount; return true; }
+        public bool Withdraw(int amount) { if (amount <= 0 || S.Bank < amount) return false; S.Bank -= amount; S.Money += amount; return true; }
+        public int Interest() { int t = 0; while (S.BankDay < S.Day && t < 60) { S.BankDay++; t++; S.Bank += Math.Min(500, S.Bank / 100); } S.BankDay = S.Day; return t; }
+        /// <summary>Mise au casino, avec la limite de pertes quotidienne que le joueur s'est fixée.</summary>
+        public bool Bet(int stake) { if (S.LostDay != S.Day) { S.LostDay = S.Day; S.LostToday = 0; } if (stake <= 0 || S.LossLimit > 0 && S.LostToday + stake > S.LossLimit || S.Money < stake) return false; S.Money -= stake; S.LostToday += stake; S.Staked = (int)Math.Min(int.MaxValue / 2, (long)S.Staked + stake); return true; }
+        public void Win(int paid) { if (paid <= 0) return; S.Money += paid; S.LostToday = Math.Max(0, S.LostToday - paid); }
         public int CollectIncome(int days)
         {
             int t = 0; foreach (var id in S.Properties) t += Catalog.Property(id).DailyIncome;

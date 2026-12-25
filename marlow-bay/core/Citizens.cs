@@ -125,13 +125,13 @@ namespace MarlowBay.Core
         }
         static Venue VenueFor(Lot l, Rng r)
         {
-            var v = new Venue { Stock = r.Range(8f, 50f) }; (v.Opens, v.Closes) = l.Kind switch { LotKind.Nightclub => (18, 4), LotKind.Shop or LotKind.Mall or LotKind.Clothes or LotKind.Market => (7, 22), LotKind.Dealership => (8, 20), LotKind.School or LotKind.Library or LotKind.Museum => (7, 22), LotKind.Cinema => (11, 2), LotKind.Gym => (6, 23), LotKind.Restaurant or LotKind.Cafe => (6, 1), _ => (0, 24) };
+            var v = new Venue { Stock = r.Range(8f, 50f) }; (v.Opens, v.Closes) = l.Kind switch { LotKind.Nightclub => (18, 4), LotKind.Shop or LotKind.Mall or LotKind.Clothes or LotKind.Market => (7, 22), LotKind.Dealership => (8, 20), LotKind.School or LotKind.Library or LotKind.Museum => (7, 22), LotKind.Cinema => (11, 2), LotKind.Gym => (6, 23), LotKind.Restaurant or LotKind.Cafe => (6, 1), LotKind.Bank => (8, 18), LotKind.Barber => (8, 21), _ => (0, 24) };
             v.Sells = l.Kind is LotKind.Shop or LotKind.Mall or LotKind.Market or LotKind.Restaurant or LotKind.Cafe or LotKind.Clothes; return v;
         }
         public bool IsOpen(Lot l) { var v = Venues[l.Id]; float h = Hour; return v.Opens < v.Closes ? h >= v.Opens && h < v.Closes : h >= v.Opens || h < v.Closes; }
         static Job JobFor(LotKind k) => k switch
         {
-            LotKind.Restaurant or LotKind.Cafe => Job.Cook, LotKind.Nightclub => Job.Bartender, LotKind.Warehouse => Job.Docker, LotKind.Farm => Job.Farmer, LotKind.Hospital => Job.Nurse, LotKind.Garage => Job.Mechanic, LotKind.Gas => Job.Attendant, LotKind.Tower or LotKind.Office or LotKind.Police or LotKind.Hotel => Job.Clerk,
+            LotKind.Restaurant or LotKind.Cafe => Job.Cook, LotKind.Nightclub => Job.Bartender, LotKind.Warehouse => Job.Docker, LotKind.Farm => Job.Farmer, LotKind.Hospital => Job.Nurse, LotKind.Garage => Job.Mechanic, LotKind.Gas => Job.Attendant, LotKind.Casino => Job.Bartender, LotKind.Tower or LotKind.Office or LotKind.Police or LotKind.Hotel or LotKind.Bank => Job.Clerk,
             LotKind.School or LotKind.Library => Job.Teacher, LotKind.Factory => Job.Worker, LotKind.Gym or LotKind.Stadium => Job.Trainer, LotKind.Museum or LotKind.Cinema => Job.Artist, _ => Job.Seller
         };
         public float Noise() => rng.Value();

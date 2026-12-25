@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace MarlowBay.Core
 {
     public enum District { Countryside, Residential, Downtown, Shopping, Nightlife, Port, Villas, River, Industrial, OldTown, Campus, Greens }
-    public enum LotKind { House, Villa, Tower, Office, Shop, Mall, Restaurant, Gas, Nightclub, Warehouse, Farm, Park, Police, Hospital, Garage, Clothes, Dealership, Apartment, Factory, School, Library, Gym, Cinema, Stadium, Market, Cafe, Hotel, Museum, Beach, Armory, Airfield }
+    public enum LotKind { House, Villa, Tower, Office, Shop, Mall, Restaurant, Gas, Nightclub, Warehouse, Farm, Park, Police, Hospital, Garage, Clothes, Dealership, Apartment, Factory, School, Library, Gym, Cinema, Stadium, Market, Cafe, Hotel, Museum, Beach, Armory, Airfield, Bank, Casino, Barber }
 
     /// <summary>Terrain bâti ou aménagé : un rectangle plat, posé le long d'une rue et tourné vers elle.</summary>
     public sealed class Lot
@@ -98,6 +98,10 @@ namespace MarlowBay.Core
             Assign(LotKind.Police, District.Downtown, "Bay Constabulary", 0); Assign(LotKind.Police, District.Shopping, "Market Mile Station", 3); Assign(LotKind.Police, District.OldTown, "Old Quay Station", 7);
             Assign(LotKind.Hospital, District.Campus, "Campus Infirmary", 4); Assign(LotKind.Hospital, District.Nightlife, "Lantern Night Clinic", 2); Assign(LotKind.Garage, District.OldTown, "Cobble Lane Garage", 14); Assign(LotKind.Dealership, District.Industrial, "Foundry Motors", 5); Assign(LotKind.Clothes, District.OldTown, "Quayside Vintage", 20);
             Assign(LotKind.Hospital, District.Downtown, "Heron Street Clinic", 5); Assign(LotKind.Dealership, District.Shopping, "Tidewater Motors", 1); Assign(LotKind.Clothes, District.Shopping, "Salt & Thread", 6); Assign(LotKind.Clothes, District.Downtown, "Ledger Tailors", 12); Assign(LotKind.Garage, District.Port, "Rusty Gull Garage", 1); Assign(LotKind.Garage, District.Residential, "Corner Pit Garage", 9); Assign(LotKind.Armory, District.OldTown, "Harrow & Daughters Arms", 24); Assign(LotKind.Armory, District.Industrial, "Foundry Gun Works", 9); Assign(LotKind.Armory, District.Shopping, "Market Mile Outfitters", 11);
+            // Lieux ajoutés après tous les autres : les précédents gardent leur place et leur numéro.
+            Lot big = null; foreach (var l in Lots) if (l.District == District.Nightlife && l.Kind is LotKind.Nightclub or LotKind.Hotel && l.W < 50 && (big == null || l.W * l.D > big.W * big.D)) big = l; big.Kind = LotKind.Casino; big.Name = "The Gilded Tern Casino"; big.H = 15;
+            Assign(LotKind.Bank, District.Downtown, "Marlow Mutual Bank", 9); Assign(LotKind.Bank, District.Shopping, "Harbor & Vale Bank", 15); Assign(LotKind.Bank, District.OldTown, "Old Quay Savings", 33); foreach (var l in Lots) if (l.Kind == LotKind.Bank) l.H = Math.Clamp(l.H, 9, 13);
+            Assign(LotKind.Barber, District.OldTown, "Quill & Sons Barbers", 28); Assign(LotKind.Barber, District.Shopping, "Clipper's Corner", 18); Assign(LotKind.Barber, District.Nightlife, "Midnight Cuts", 9); Assign(LotKind.Barber, District.Downtown, "Heron Street Barbers", 16);
             foreach (var b in Blocks) { for (int k = 0; k < 9 && !b.Land; k++) b.Land = Map.Relief(b.Center + new P2((k % 3 - 1) * Size * .5f, (k / 3 - 1) * Size * .5f)) > Map.Sea - 2.5f; }
             foreach (var k in Map.Decks) for (float x = k.X0; x <= k.X1 + 59; x += 60) for (float z = k.Z0; z <= k.Z1 + 59; z += 60) { var b = BlockAt(new P2(Math.Min(x, k.X1), Math.Min(z, k.Z1))); if (b != null) b.Land = true; }
             foreach (var r in Map.Roads) { for (float s = 0; s <= r.Length; s += 20) { var b = BlockAt(r.At(s)); if (b != null) b.Land = true; } if (r.Class == RoadClass.Street || r.Class == RoadClass.Boulevard) Parking(r); }
@@ -173,9 +177,9 @@ namespace MarlowBay.Core
         void Assign(LotKind kind, District d, string name, int skip)
         {
             foreach (var l in Lots)
-                if (l.District == d && !l.Open && l.W < 50 && l.Kind != LotKind.Gas && l.Kind != LotKind.Clothes && l.Kind != LotKind.Garage && l.Kind != LotKind.Dealership && l.Kind != LotKind.Police && l.Kind != LotKind.Hospital && l.Kind != LotKind.Armory && skip-- <= 0)
+                if (l.District == d && !l.Open && l.W < 50 && l.Kind != LotKind.Gas && l.Kind != LotKind.Clothes && l.Kind != LotKind.Garage && l.Kind != LotKind.Dealership && l.Kind != LotKind.Police && l.Kind != LotKind.Hospital && l.Kind != LotKind.Armory && l.Kind < LotKind.Bank && skip-- <= 0)
                 {
-                    l.Kind = kind; l.Name = name; l.H = Math.Min(l.H, kind == LotKind.Hospital || kind == LotKind.Police ? 16f : 8f);
+                    l.Kind = kind; l.Name = name; l.H = Math.Min(l.H, kind == LotKind.Hospital || kind == LotKind.Police ? 16f : kind == LotKind.Casino ? 15f : kind == LotKind.Bank ? 10f : 8f);
                     return;
                 }
             throw new InvalidOperationException("Aucun terrain pour " + kind);
