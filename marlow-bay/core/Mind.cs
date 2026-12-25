@@ -7,7 +7,7 @@ namespace MarlowBay.Core
     [Flags]
     public enum Fact { None = 0, Cash = 1, Food = 2, Gift = 4, Fed = 8, Rested = 16, Social = 32, Fun = 64, Fit = 128, Worked = 256, Healthy = 512, Reported = 1024, Avenged = 2048, Wheels = 4096, Loved = 8192, Skilled = 16384, Savings = 32768, Stocked = 65536, Explored = 131072, Handled = 262144 }
 
-    public enum Place { Home, Work, Restaurant, Grocer, Boutique, Club, Green, Clinic, Station, Dealer, Friend, Partner, Rival, School, Gym, Cinema, Beach, Faraway, Crowd, LowStock, Doorstep, Beat, Incident, Docks }
+    public enum Place { Home, Work, Restaurant, Grocer, Boutique, Club, Green, Clinic, Station, Dealer, Friend, Partner, Rival, School, Gym, Cinema, Beach, Faraway, Crowd, LowStock, Doorstep, Beat, Incident, Docks, Window }
 
     public enum Want { Rest, Eat, Duty, Money, Company, Fun, Fitness, Skill, Discover, Heal, Report, Revenge, Love, Car, Pantry, Respond }
 
@@ -57,6 +57,9 @@ namespace MarlowBay.Core
             A("telly", Place.Home, 0, Fact.Fun, 1, 0, Activity.Relax, false, "unwinding at home", "unwind at home", (p, s) => s.Owl(p) ? 9 : s.Hour > 20 || s.Hour < 6 ? 0 : 2.5f),
             A("shopping", Place.Boutique, Fact.Cash, Fact.Fun, .7f, 45, Activity.Shop, false, "trying on clothes at {0}", "buy new clothes at {0}", (p, s) => p.Traits.Thrift * 6 - 2),
             A("stroll", Place.Green, 0, Fact.Fun, .8f, 0, Activity.Stroll, true, "enjoying the air at {0}", "take a walk to {0}", (p, s) => If(s.Hour > 6 && s.Hour < 22, .5f + Rain(s))),
+            A("window", Place.Window, 0, Fact.Fun, .45f, 0, Activity.Stroll, true, "looking around outside {0}", "wander over to {0}", (p, s) => If(s.Hour > 7 || s.Hour < 1.5f, (s.Hour > 19 || s.Hour < 1.5f ? -.2f - p.Traits.Outgoing * 2.4f : .8f) + Rain(s))),
+            A("porch", Place.Home, 0, Fact.Fun, .5f, 0, Activity.Relax, true, "getting some air outside home", "get some air outside", (p, s) => If(s.Hour > 6.5f && s.Hour < 22, 1.4f + p.Traits.Outgoing - p.Age * .012f + Rain(s))),
+            A("break", Place.Work, 0, 0, .18f, 0, Activity.Relax, true, "taking a break outside {0}", "step out for a break"),
             A("beach", Place.Beach, 0, Fact.Fun, 1.5f, 0, Activity.Stroll, true, "lying on the sand at {0}", "spend time on {0}", (p, s) => If(s.Hour > 8 && s.Hour < 20 && !s.Raining, -1.5f)),
             A("jog", Place.Green, 0, Fact.Fit, .8f, 0, Activity.Exercise, true, "working out at {0}", "jog to {0}", (p, s) => 1 + Rain(s)),
             A("gym", Place.Gym, Fact.Cash, Fact.Fit, 1, 10, Activity.Exercise, false, "lifting weights at {0}", "train at {0}"),

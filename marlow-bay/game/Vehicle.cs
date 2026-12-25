@@ -119,7 +119,7 @@ namespace MarlowBay
         {
             cool -= s.Step; if (cool > 0 || pending != null || s.GetContactCount() == 0) return; Vector3 dv = s.LinearVelocity - before; for (int i = 0; i < s.GetContactCount(); i++)
             {
-                var n = s.GetContactLocalNormal(i); if (Mathf.Abs(n.Y) > .75f) continue; var o = s.GetContactColliderObject(i) as Vehicle; float hit = Mathf.Abs(dv.Dot(n)); if (o != null) hit = Mathf.Max(hit, Mathf.Abs((before - o.before * (o.Freeze ? 0 : 1)).Dot(n)) * .8f); if (hit < 2.5f) continue; pending = (o, s.GetContactLocalPosition(i), n, hit); cool = .35f; return;
+                var n = s.GetContactLocalNormal(i); if (Mathf.Abs(n.Y) > .75f) continue; var o = s.GetContactColliderObject(i) as Vehicle; float hit = Mathf.Abs(dv.Dot(n)); if (o != null) hit = Mathf.Max(hit, Mathf.Abs((before - o.before * (o.Freeze ? 0 : 1)).Dot(n)) * .8f); if (hit < 2.5f) continue; if (o == null) { var at = s.GetContactLocalPosition(i); if (at.Y - U.GroundY(at) < .1f) continue; /* frotte la chaussée : freinage appuyé, bosse */ } pending = (o, s.GetContactLocalPosition(i), n, hit); cool = .35f; return;
             }
         }
         public override void _PhysicsProcess(double d)

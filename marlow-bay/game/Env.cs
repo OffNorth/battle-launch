@@ -36,7 +36,7 @@ namespace MarlowBay
         /// <summary>Lumière réaliste : un soleil fort, une ambiance donnée par le ciel, et une exposition qui s'adapte comme l'œil.</summary>
         void Daylight(float up, float day, float dusk, bool moon, float gloom, WeatherSystem w, float dt)
         {
-            drift += new Vector2(.0021f, .0009f) * dt * (1 + w.Rain * 2); RenderingServer.GlobalShaderParameterSet("drift", drift); RenderingServer.GlobalShaderParameterSet("sun_dir", Sun.Basis.Z); float e = (moon ? .16f : 2.1f * Mathf.Clamp(up * 5 + .12f, 0, 1)) * (1 - gloom * .82f); Sun.LightEnergy = e + flash * 2;
+            drift += new Vector2(.0021f, .0009f) * dt * (1 + w.Rain * 2); RenderingServer.GlobalShaderParameterSet("drift", drift); RenderingServer.GlobalShaderParameterSet("sun_dir", Sun.Basis.Z); float e = (moon ? .03f : 2.1f * Mathf.Clamp(up * 5 + .12f, 0, 1)) * (1 - gloom * .82f); Sun.LightEnergy = e + flash * 2;
             var warm = L(1, .94f, .84f).Lerp(L(1, .52f, .24f), dusk); Sun.LightColor = moon ? new Color(.62f, .74f, 1) : new Color(warm.X, warm.Y, warm.Z); E.TonemapExposure = Mathf.Lerp(1.6f, .86f, day) + dusk * .1f;
             // Moitié ciel, moitié lumière renvoyée par la rue et les murs : les ombres restent lisibles et à peine bleutées.
             var fill = L(.030f, .040f, .070f).Lerp(L(.60f, .60f, .60f), day).Lerp(L(.50f, .42f, .40f), dusk * .7f).Lerp(L(.40f, .42f, .44f) * (day + .05f), gloom); E.AmbientLightColor = new Color(fill.X, fill.Y, fill.Z).LinearToSrgb();
@@ -66,7 +66,7 @@ namespace MarlowBay
         public static int Suggest() { double ram = (double)OS.GetMemoryInfo()["physical"] / 1e9; int c = OS.GetProcessorCount(); return ram > 7 && c >= 8 ? 2 : ram > 3.6 ? 1 : 0; }
         public void Apply(int level, bool fps60, World3D w, Env e, Camera3D cam, Viewport vp)
         {
-            Level = Mathf.Clamp(level, 0, 3); Engine.MaxFps = fps60 ? 60 : 30; w.Radius = new[] { 150f, 210f, 280f, 380f }[Level]; MaxPeople = new[] { 12, 20, 30, 44 }[Level]; MaxCars = new[] { 7, 12, 18, 26 }[Level]; cam.Far = new[] { 700f, 1000f, 1500f, 2200f }[Level]; top = new[] { .7f, .85f, 1f, 1f }[Level]; scale = top; vp.Scaling3DScale = scale;
+            Level = Mathf.Clamp(level, 0, 3); Engine.MaxFps = fps60 ? 60 : 30; w.Radius = new[] { 150f, 210f, 280f, 380f }[Level]; MaxPeople = new[] { 14, 24, 36, 56 }[Level]; MaxCars = new[] { 7, 12, 18, 26 }[Level]; cam.Far = new[] { 700f, 1000f, 1500f, 2200f }[Level]; top = new[] { .7f, .85f, 1f, 1f }[Level]; scale = top; vp.Scaling3DScale = scale;
             vp.Msaa3D = Level >= 2 ? Viewport.Msaa.Msaa2X : Viewport.Msaa.Disabled; e.Sun.ShadowEnabled = Level > 0; e.Sun.DirectionalShadowMaxDistance = new[] { 30f, 50f, 90f, 150f }[Level]; RenderingServer.DirectionalShadowAtlasSetSize(new[] { 512, 1024, 2048, 4096 }[Level], true); RenderingServer.DirectionalSoftShadowFilterSetQuality(Level >= 2 ? RenderingServer.ShadowQuality.SoftLow : RenderingServer.ShadowQuality.Hard); e.E.GlowEnabled = Level >= 2; e.E.GlowIntensity = .5f; e.E.GlowHdrThreshold = Art.Rich ? 1.3f : 1.1f; e.Dress();
         }
         /// <summary>Baisse la résolution interne quand une image dépasse son budget, la remonte lentement sinon.</summary>

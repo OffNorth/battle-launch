@@ -21,7 +21,7 @@ namespace MarlowBay
         const int Size = 32;
         static Image albedo, glow; static ImageTexture albedoTex, glowTex;
         static readonly Dictionary<long, Vector2> cells = new(); static int used; static bool dirty;
-        public static StandardMaterial3D Palette; public static ShaderMaterial Water; public static readonly StandardMaterial3D[] Facades = new StandardMaterial3D[4];
+        public static StandardMaterial3D Palette; static ShaderMaterial pond, sea; public static ShaderMaterial Water => Rich ? sea : pond; public static readonly StandardMaterial3D[] Facades = new StandardMaterial3D[4];
         /// <summary>Vrai : rendu réaliste. Choisi par le niveau de qualité ; les maillages construits ensuite suivent.</summary>
         public static bool Rich { get; private set; }
         /// <summary>Objets mobiles, relief ; décor posé sur le sol de la ville ; façades ; feuillages ; ombres de contact ; vitres ; véhicules et leurs vitrages.</summary>
@@ -33,7 +33,7 @@ namespace MarlowBay
             albedo = Image.CreateEmpty(Size, Size, false, Image.Format.Rgb8); glow = Image.CreateEmpty(Size, Size, false, Image.Format.Rgb8); albedoTex = ImageTexture.CreateFromImage(albedo); glowTex = ImageTexture.CreateFromImage(glow);
             Palette = Mat(albedoTex, glowTex); Palette.TextureFilter = BaseMaterial3D.TextureFilterEnum.Nearest; Palette.Roughness = .62f;
             int[] walls = { 0xC9D3D6, 0xD8C7AE, 0x7F95A3, 0xB7674A }; for (int i = 0; i < 4; i++) Facades[i] = Facade(walls[i], i);
-            Water = new ShaderMaterial { Shader = GD.Load<Shader>("res://game/water.gdshader") };
+            pond = new ShaderMaterial { Shader = GD.Load<Shader>("res://game/water.gdshader") };
         }
         /// <summary>Change de jeu de matériaux. Rend vrai s'il faut reconstruire les maillages.</summary>
         public static bool SetRich(bool on)
@@ -42,7 +42,7 @@ namespace MarlowBay
             {
                 var color = GD.Load<TextureLayered>("res://assets/surf_color.jpg"); var relief = GD.Load<TextureLayered>("res://assets/surf_relief.jpg");
                 ShaderMaterial M(string file) { var m = new ShaderMaterial { Shader = GD.Load<Shader>("res://game/shaders/" + file + ".gdshader") }; m.SetShaderParameter("tex_color", color); m.SetShaderParameter("tex_relief", relief); return m; }
-                Surface = M("surface"); City = M("surface"); City.SetShaderParameter("ground", 1f); Walls = M("facade"); Walls.SetShaderParameter("tile", SurfTable.Size); Shade = M("shade"); Shade.RenderPriority = 1; Glass = M("glass"); Land = M("ground"); Land.SetShaderParameter("tile", SurfTable.Size); Car = new ShaderMaterial { Shader = GD.Load<Shader>("res://game/shaders/vehicle.gdshader") }; CarGlass = new ShaderMaterial { Shader = GD.Load<Shader>("res://game/shaders/carglass.gdshader") }; Leaves = M("leaves"); Leaves.SetShaderParameter("atlas", GD.Load<Texture2D>("res://assets/leaves.png"));
+                Surface = M("surface"); City = M("surface"); City.SetShaderParameter("ground", 1f); Walls = M("facade"); Walls.SetShaderParameter("tile", SurfTable.Size); Shade = M("shade"); Shade.RenderPriority = 1; Glass = M("glass"); Land = M("ground"); Land.SetShaderParameter("tile", SurfTable.Size); sea = new ShaderMaterial { Shader = GD.Load<Shader>("res://game/shaders/sea.gdshader") }; sea.SetShaderParameter("tex_wave", GD.Load<Texture2D>("res://assets/waves.png")); Car = new ShaderMaterial { Shader = GD.Load<Shader>("res://game/shaders/vehicle.gdshader") }; CarGlass = new ShaderMaterial { Shader = GD.Load<Shader>("res://game/shaders/carglass.gdshader") }; Leaves = M("leaves"); Leaves.SetShaderParameter("atlas", GD.Load<Texture2D>("res://assets/leaves.png"));
             }
             if (on == Rich) return false; Rich = on; return true;
         }
@@ -64,10 +64,10 @@ namespace MarlowBay
         }
         public static void Flush() { lock (cells) { if (!dirty) return; dirty = false; albedoTex.Update(albedo); glowTex.Update(glow); } }
         /// <summary>Cartes des lampadaires et du sol, partagées par tous les matériaux qui reçoivent la lumière de la rue.</summary>
-        public static void Light(Texture2D lamp, Texture2D head, Texture2D land) { maps = new[] { lamp, head, land }; foreach (var m in new[] { Surface, City, Walls, Leaves, Land, Car, CarGlass }) Lamps(m); }
+        public static void Light(Texture2D lamp, Texture2D head, Texture2D land) { maps = new[] { lamp, head, land }; foreach (var m in new[] { Surface, City, Walls, Leaves, Land, Car, CarGlass, sea }) Lamps(m); }
         static Texture2D[] maps;
         /// <summary>Branche un matériau sur ces cartes.</summary>
-        public static void Lamps(ShaderMaterial m) { if (maps == null) return;  m.SetShaderParameter("tex_lamp", maps[0]); m.SetShaderParameter("tex_head", maps[1]); m.SetShaderParameter("tex_land", maps[2]); }
+        public static void Lamps(ShaderMaterial m) { if (maps == null) return; m.SetShaderParameter("tex_lamp", maps[0]); m.SetShaderParameter("tex_head", maps[1]); m.SetShaderParameter("tex_land", maps[2]); }
         /// <summary>Obscurité actuelle, de 0 (jour) à 1 (nuit noire).</summary>
         public static float Night { get; private set; }
         public static void SetNight(float n) { Night = n; Palette.EmissionEnergyMultiplier = Mathf.Lerp(.35f, 2.6f, n); foreach (var f in Facades) f.EmissionEnergyMultiplier = n * 1.5f; RenderingServer.GlobalShaderParameterSet("night", n); }

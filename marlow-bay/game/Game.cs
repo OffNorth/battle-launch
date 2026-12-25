@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
+using System.Threading.Tasks;
 using Godot;
 using MarlowBay.Core;
 
@@ -62,17 +63,28 @@ namespace MarlowBay
     public sealed partial class Game : Node3D
     {
         public static Game I { get; private set; }
-        public City City; public World3D World; public Env Env; public Player Player; public FollowCamera Cam; public Society Society; public Population Population; public Police Police; public LawSystem Law = new(); public Economy Economy; public SaveData Save; public GameClock Clock = new(); public WeatherSystem Weather; public Quality Quality = new(); public TouchState Input = new(); public MissionRunner Runner = new(); public List<Mission> Missions; public Hud Hud; public Mission RandomEvent; public Favor Favor; Human passenger; Vehicle ferry;
+        public City City; public World3D World; public Env Env; public Player Player; public FollowCamera Cam; public Society Society; public Population Population; public Police Police; public LawSystem Law = new(); public Economy Economy; public SaveData Save; public GameClock Clock = new(); public WeatherSystem Weather; public Quality Quality = new(); public TouchState Input = new(); public MissionRunner Runner = new(); public List<Mission> Missions; public Hud Hud; public Birds Birds; public Mission RandomEvent; public Favor Favor; Human passenger; Vehicle ferry;
         public double LightTime, StepMs, StepWorst; float autosave = 45, eventIn = 60, reckless; bool ready, downed; int events; readonly Rng rng = new((int)(Time.GetTicksUsec() & 0xFFFF)); Node3D beacon, eventBeacon; readonly Dictionary<string, Node3D> starts = new(); readonly Dictionary<int, Node3D> markers = new();
 
-        public override void _Ready()
+        public override void _Ready() { I = this; GetTree().AutoAcceptQuit = false; GetTree().QuitOnGoBack = false; Boot(); }
+        /// <summary>Construit la partie sans jamais figer l'écran : les calculs tournent à part, la pose se fait par petites étapes.</summary>
+        async void Boot()
         {
-            I = this; GetTree().AutoAcceptQuit = false; GetTree().QuitOnGoBack = false; Art.Init(); Save = SaveFile.Load(); if (Save.Quality < 0) Save.Quality = Quality.Suggest(); Art.SetRich(Save.Quality > 0); Economy = new Economy(Save); Clock.Day = Save.Day; Clock.Hour = Save.Hour; City = new City(); Weather = new WeatherSystem(Save.Day * 31 + 4); Missions = Story.Build(City);
-            Society = new Society(City, Society.Size, 11); Society.Import(SaveFile.LoadLives()); for (int i = 0; i < Mathf.Min(Save.KnownIds.Count, Save.KnownOpinions.Count); i++) if (Save.KnownIds[i] >= 0 && Save.KnownIds[i] < Society.People.Count) Society.People[Save.KnownIds[i]].Relations[Citizen.PlayerId] = Mathf.Clamp(Save.KnownOpinions[i], -1, 1); Society.Start(Clock.Total);
-            Env = Env.Create(this); World = World3D.Create(City, this); Cam = FollowCamera.Create(this); Player = Player.Create(this); Player.Health = Save.Health; Player.Look.WearOutfit(Catalog.Outfit(Save.Outfit)); Police = Police.Create(this); Population = Population.Create(this); Hud = Hud.Create(this); ApplySettings();
-            var at = new P2(Save.X, Save.Z); World.LoadAround(at, 170); Player.Teleport(U.V(at, U.GroundY(at) + .1f)); Cam.Snap(Player); BuildMarkers();
-            Economy.MoneyChanged += (d, why) => { Hud.Toast((d > 0 ? "+$" : "-$") + Mathf.Abs(d) + "  " + why); if (d > 0) Sfx.Chime(); }; Law.Changed += OnLaw; Hud.Toast(Save.MissionsDone.Count == 0 ? "Welcome to Marlow Bay. Walk to the amber light to start your first job." : "Welcome back to Marlow Bay."); ready = true;
+            ProcessMode = ProcessModeEnum.Disabled; var splash = Splash.Create(this); async Task Frame() => await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); bool Gone() => !IsInstanceValid(this) || !IsInsideTree();
+            async Task<bool> Away(Task t) { while (!t.IsCompleted) { await Frame(); if (Gone()) return false; } if (t.IsFaulted) GD.PushError(t.Exception.InnerException?.ToString()); return !Gone(); }
+            await Frame(); await Frame(); if (Gone()) return; Art.Init(); Save = SaveFile.Load(); if (Save.Quality < 0) Save.Quality = Quality.Suggest(); splash.Show(.05f, "Mixing the paint"); await Frame(); if (Gone()) return; Art.SetRich(Save.Quality > 0); Economy = new Economy(Save); Clock.Day = Save.Day; Clock.Hour = Save.Hour; Weather = new WeatherSystem(Save.Day * 31 + 4);
+            splash.Show(.15f, "Drawing the coastline"); if (!await Away(Task.Run(() => City = new City()))) return; Missions = Story.Build(City); World = World3D.Create(City); splash.Show(.3f, "Paving the streets"); var build = Task.Run(World.Reckon);
+            if (!await Away(Task.Run(() =>
+            {
+                Society = new Society(City, Society.Size, 11); Society.Import(SaveFile.LoadLives()); for (int i = 0; i < Mathf.Min(Save.KnownIds.Count, Save.KnownOpinions.Count); i++) if (Save.KnownIds[i] >= 0 && Save.KnownIds[i] < Society.People.Count) Society.People[Save.KnownIds[i]].Relations[Citizen.PlayerId] = Mathf.Clamp(Save.KnownOpinions[i], -1, 1); Society.Start(Clock.Total);
+            })) || !await Away(build)) return;
+            Env = Env.Create(this); AddChild(World); foreach (int n in World.Raise()) { splash.Show(.55f + .3f * n / World3D.Steps, n < 3 ? "Planting the trees" : "Raising the skyline"); await Frame(); if (Gone()) return; }
+            splash.Show(.87f, "Waking everyone up"); await Frame(); if (Gone()) return; Cam = FollowCamera.Create(this); Player = Player.Create(this); Player.Health = Save.Health; Player.Look.WearOutfit(Catalog.Outfit(Save.Outfit)); Police = Police.Create(this); Population = Population.Create(this); Birds = Birds.Create(this); var at = new P2(Save.X, Save.Z); Player.Teleport(U.V(at, U.GroundY(at) + .1f));
+            splash.Show(.9f, "Parking the cars"); while (World.Fill(at, 170)) { await Frame(); if (Gone()) return; }
+            Hud = Hud.Create(this); ApplySettings(); Player.Teleport(U.V(at, U.GroundY(at) + .1f)); Cam.Snap(Player); BuildMarkers();
+            Economy.MoneyChanged += (d, why) => { Hud.Toast((d > 0 ? "+$" : "-$") + Mathf.Abs(d) + "  " + why); if (d > 0) Sfx.Chime(); }; Law.Changed += OnLaw; Hud.Toast(Save.MissionsDone.Count == 0 ? "Welcome to Marlow Bay. Walk to the amber light to start your first job." : "Welcome back to Marlow Bay."); ProcessMode = ProcessModeEnum.Pausable; ready = true;
             foreach (var arg in OS.GetCmdlineUserArgs()) if (arg == "--autotest") AddChild(new AutoTest()); else if (arg.StartsWith("--studio=")) AddChild(new Studio());
+            splash.Show(1, "Welcome"); for (int i = 0; i < 4; i++) { await Frame(); if (Gone()) return; } splash.QueueFree();
         }
         public void ApplySettings() { if (Art.SetRich(Save.Quality > 0)) { World.Rebuild(); Population.Redress(); Player.Look.WearOutfit(Catalog.Outfit(Save.Outfit)); World.LoadAround(Player.Pos, 90); } Quality.Apply(Save.Quality, Save.Fps60, World, Env, Cam, GetViewport()); AudioServer.SetBusVolumeDb(0, Save.Volume < .01f ? -80 : Mathf.LinearToDb(Save.Volume)); }
         Node3D Pillar(int color, float r, float h) { var k = new MeshKit(); for (int i = 0; i < 10; i++) { float a = i * Mathf.Pi / 5; k.Tube(new Vector3(Mathf.Cos(a) * r, 0, Mathf.Sin(a) * r), new Vector3(Mathf.Cos(a) * r, .5f, Mathf.Sin(a) * r), .06f, .06f, color, 4, true, true); } k.Loft(new Vector3(0, h, 0), Vector2.One * .05f, Vector2.One * .7f, .7f, Vector2.Zero, color, true); return k.Spawn("Marker", this, false); }
@@ -94,7 +106,7 @@ namespace MarlowBay
             Player.Tick(Input, Cam.Yaw, dt); World.Refresh(Player.Pos, LightTime); Population.Tick(dt); Police.Tick(dt); if (Law.Tick(dt, Player.Pos, Police.SeesPlayer, Police.Nearest, Player.Speed, v != null ? v.Id : -1)) Arrested(); if (Player.Health <= 0 && !downed) Collapse();
             TickMission(dt); TickEvents(dt); TickMarkers(); if (Input.TakeUse()) Use(); if ((autosave -= dt) <= 0) SaveNow(false); double ms = System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds; StepMs += (ms - StepMs) * .02; StepWorst = Math.Max(StepWorst, ms);
         }
-        public override void _Process(double d) { if (!ready) return; float dt = (float)d; Quality.Tick(dt, GetViewport()); Cam.Tick(Player, Input.Look, Save.LookSensitivity, dt); Input.Look = Vector2.Zero; Env.Refresh(Clock, Weather, Cam.GlobalPosition, dt); }
+        public override void _Process(double d) { if (!ready) return; float dt = (float)d; Quality.Tick(dt, GetViewport()); Cam.Tick(Player, Input.Look, Save.LookSensitivity, dt); Input.Look = Vector2.Zero; Env.Refresh(Clock, Weather, Cam.GlobalPosition, dt); Birds.Tick(dt, Player.GlobalPosition); }
 
         // ---- Missions disponibles ----------------------------------------------
         public bool Available(Mission m) => !Save.MissionsDone.Contains(m.Id) && (m.Requires == null || Save.MissionsDone.Contains(m.Requires));

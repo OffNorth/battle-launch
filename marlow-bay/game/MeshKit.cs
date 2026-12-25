@@ -57,7 +57,9 @@ namespace MarlowBay
         /// <summary>Polygone convexe, coins dans le sens horaire vu de face. `flat` : la matière est plaquée vue du dessus, sans rupture d'une pente à l'autre.</summary>
         public void Poly(Ink s, ReadOnlySpan<Pin> c, bool flat, bool far = true)
         {
-            int o = 0; float k = 1 / SurfTable.Size[(int)s.S]; var nor = flat ? Vector3.Up : c[0].N; for (int i = 0; i < c.Length; i++) { var u = new Ink(c[i].Rgb, s.S, s.Rough, s.Metal, s.Lit); int q = Add(c[i].P, c[i].N, u, flat ? new Vector2(c[i].P.X * k, -c[i].P.Z * k) : Tile(c[i].P, nor, u)); if (i == 0) o = q; }
+            // Palette d'origine : une seule teinte par facette, sinon la couleur glisserait d'une case de la palette à l'autre.
+            int one = -1; if (!Rich) { int cr = 0, cg = 0, cb = 0; foreach (var q in c) { cr += q.Rgb >> 16 & 255; cg += q.Rgb >> 8 & 255; cb += q.Rgb & 255; } int n = c.Length; one = (cr / n & 0xF8) << 16 | (cg / n & 0xF8) << 8 | cb / n & 0xF8; }
+            int o = 0; float k = 1 / SurfTable.Size[(int)s.S]; var nor = flat ? Vector3.Up : c[0].N; for (int i = 0; i < c.Length; i++) { var u = new Ink(one >= 0 ? one : c[i].Rgb, s.S, s.Rough, s.Metal, s.Lit); int q = Add(c[i].P, c[i].N, u, flat ? new Vector2(c[i].P.X * k, -c[i].P.Z * k) : Tile(c[i].P, nor, u)); if (i == 0) o = q; }
             var t = Of(Kind.Solid); for (int i = 1; i + 1 < c.Length; i++) { Tri(t.I, o, o + i, o + i + 1); if (far) { Tri(t.J, o, o + i, o + i + 1); Tri(t.K, o, o + i, o + i + 1); } }
         }
         static void Tri(List<int> t, int a, int b, int c) { t.Add(a); t.Add(b); t.Add(c); }

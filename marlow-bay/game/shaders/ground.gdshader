@@ -22,8 +22,8 @@ void fragment() {
 	float w[5]; w[0] = max(0.0, 1.0 - v_mix.r - v_mix.g - v_mix.b - v_mix.a); w[1] = v_mix.r; w[2] = v_mix.g; w[3] = v_mix.b; w[4] = v_mix.a;
 	int a = 0, b = 1; if (w[1] > w[0]) { a = 1; b = 0; } for (int i = 2; i < 5; i++) { if (w[i] > w[a]) { b = a; a = i; } else if (w[i] > w[b]) b = i; }
 	float layer[5]; layer[0] = wild > 0.5 ? 18.0 : 29.0; layer[1] = 20.0; layer[2] = 21.0; layer[3] = 19.0; layer[4] = pave;
-	vec3 tint[5]; vec3 dry = mix(vec3(0.62, 0.72, 0.62), vec3(1.42, 1.16, 0.92), smoothstep(0.55, 1.5, big));
-	tint[0] = mix(vec3(0.118, 0.254, 0.062), vec3(0.150, 0.262, 0.078), wild) * dry; tint[1] = vec3(0.262, 0.238, 0.195); tint[2] = vec3(0.577, 0.451, 0.238); tint[3] = vec3(0.330, 0.220, 0.120); tint[4] = pave == 26.0 ? vec3(0.254, 0.198, 0.144) : vec3(0.292, 0.272, 0.242);
+	vec3 tint[5]; float parch = smoothstep(0.35, 2.1, big);
+	tint[0] = mix(mix(vec3(0.052, 0.092, 0.024), vec3(0.088, 0.122, 0.034), parch), mix(vec3(0.062, 0.092, 0.030), vec3(0.205, 0.172, 0.082), parch), wild); tint[1] = vec3(0.262, 0.238, 0.195); tint[2] = vec3(0.577, 0.451, 0.238); tint[3] = vec3(0.330, 0.220, 0.120); tint[4] = pave == 26.0 ? vec3(0.254, 0.198, 0.144) : vec3(0.292, 0.272, 0.242);
 	vec2 ua = p / tile[int(layer[a])], ub = p / tile[int(layer[b])]; vec3 ca = to_lin(texture(tex_color, vec3(ua, layer[a])).rgb) * 4.0, ra = texture(tex_relief, vec3(ua, layer[a])).rgb; vec3 col = tint[a] * ca, re = ra; float soft = a == 4 ? 0.0 : 1.0;
 	if (w[b] > 0.02) { vec3 cb = to_lin(texture(tex_color, vec3(ub, layer[b])).rgb) * 4.0, rb = texture(tex_relief, vec3(ub, layer[b])).rgb; float t = smoothstep(-0.22, 0.22, w[b] - w[a] + (cb.g - ca.g) * 0.28 + (macro - 1.0) * 0.25); col = mix(col, tint[b] * cb, t); re = mix(re, rb, t); soft = mix(soft, b == 4 ? 0.0 : 1.0, t); }
 	col *= mix(0.85, macro * 0.85, 0.4); vec2 n = (re.xy * 2.0 - 1.0) * 0.9;

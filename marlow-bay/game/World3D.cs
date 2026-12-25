@@ -20,23 +20,35 @@ namespace MarlowBay
         readonly List<Chunk> chunks = new(); readonly List<Area> areas = new(); MeshInstance3D sea; static Net fine, coarse; readonly List<(P2 at, P2 sea)> cranes = new();
         public event Action<Block> BlockLoaded, BlockUnloaded;
 
-        public static World3D Create(City c, Node parent)
+        public static World3D Create(City c)
         {
-            U.City = c; var w = new World3D { City = c, Name = "World" }; parent.AddChild(w); w.Raise(); return w;
+            U.City = c; return new World3D { City = c, Name = "World" };
         }
-        void Raise()
+        /// <summary>Reste à construire, calculs d'abord (hors du fil principal), puis pose par petites étapes : l'écran de chargement reste vivant.</summary>
+        public static int Steps => 14;
+        /// <summary>Tous les calculs du décor. Peut tourner dans une tâche.</summary>
+        public void Reckon()
         {
             var w = System.Diagnostics.Stopwatch.StartNew(); long last = 0; void Lap(string n) { if (OS.HasEnvironment("STUDIO_TIME")) GD.Print($"  décor, {n} : {w.ElapsedMilliseconds - last} ms"); last = w.ElapsedMilliseconds; }
-            fine ??= new Net(true); coarse ??= new Net(false); Lap("réseaux"); if (lamps.Count == 0) { PlaceLamps(); PlaceCranes(); } Lap("lampadaires"); if (Art.Rich) Lighting(); Lap("cartes de lumière"); Saplings(); Waters(); BuildDocks(); BuildSignals(); Mast(); BayBridge(); Lap("repères"); Horizon(); Lap("horizon");
+            Map.Ready(); if (fine == null) Parallel.Invoke(() => fine = new Net(true), () => coarse = new Net(false)); Lap("réseaux"); if (lamps.Count == 0) { PlaceLamps(); PlaceCranes(); } Lap("lampadaires"); Parallel.Invoke(() => { if (Art.Rich && glare == null) Lighting(); }, Survey); Lap("lumière et horizon");
         }
+        /// <summary>Pose du décor calculé, étape par étape.</summary>
+        public IEnumerable<int> Raise()
+        {
+            if (Art.Rich && glare != null && !lampsLit) { lampsLit = true; Art.Light(Map3(glare[0], 1050, 785, Image.Format.Rgba8), Map3(glare[1], 1050, 785, Image.Format.Rgh), Map3(glare[2], 525, 393, Image.Format.Rgh)); } yield return 0;
+            Saplings(); yield return 1; Waters(); BuildDocks(); BuildSignals(); Mast(); BayBridge(); yield return 2; int n = 0, per = areas.Count / (Steps - 3) + 1; foreach (var a in areas) { Horizon(a); if (++n % per == 0) yield return 2 + n / per; } kits = null;
+        }
+        static ImageTexture Map3(byte[] d, int w, int h, Image.Format f) => ImageTexture.CreateFromImage(Image.CreateFromData(w, h, false, f, d));
         /// <summary>Reconstruit tout le décor quand on change de jeu de matériaux dans les réglages.</summary>
-        public void Rebuild() { foreach (var c in chunks) { if (c.Near != null) BlockUnloaded?.Invoke(c.B); try { c.Job?.Wait(); } catch (AggregateException e) { GD.PushError(e.InnerException?.ToString()); } } chunks.Clear(); areas.Clear(); foreach (var n in GetChildren()) { RemoveChild(n); n.QueueFree(); } Raise(); }
+        public void Rebuild() { foreach (var c in chunks) { if (c.Near != null) BlockUnloaded?.Invoke(c.B); try { c.Job?.Wait(); } catch (AggregateException e) { GD.PushError(e.InnerException?.ToString()); } } chunks.Clear(); areas.Clear(); foreach (var n in GetChildren()) { RemoveChild(n); n.QueueFree(); } Reckon(); foreach (var _ in Raise()) { } }
         /// <summary>Assembleur pour le décor posé sur le sol.</summary>
         static MeshKit Kit() => new() { Skin = Art.City };
 
         // ---- Chargement -------------------------------------------------------------------
         /// <summary>Charge tout de suite ce qui entoure un point : départ, réapparition, taxi.</summary>
         public void LoadAround(P2 p, float r) { var l = chunks.FindAll(c => c.Near == null && Gap(c.B, p) < r - City.Size * .5f); foreach (var c in l) Begin(c); foreach (var c in l) Finish(c); }
+        /// <summary>La même chose sans bloquer : lance les calculs, puis pose un carreau dès qu'il est prêt. Rend faux quand tout est posé.</summary>
+        public bool Fill(P2 p, float r) { Chunk go = null; bool left = false; foreach (var c in chunks) { if (c.Near != null || Gap(c.B, p) >= r - City.Size * .5f) continue; left = true; Begin(c); if (c.Job.IsCompleted) go ??= c; } if (go != null) Finish(go); return left; }
         /// <summary>Distance d'un point au bord d'un carreau.</summary>
         static float Gap(Block b, P2 p) { float x = Mathf.Max(0, Mathf.Abs(p.X - b.Center.X) - City.Size * .5f), z = Mathf.Max(0, Mathf.Abs(p.Z - b.Center.Z) - City.Size * .5f); return Mathf.Sqrt(x * x + z * z); }
         void Begin(Chunk c) { if (c.Job == null) { var b = c.B; c.Job = Task.Run(() => Sketch(b)); } }
@@ -83,12 +95,16 @@ namespace MarlowBay
 
         // ---- Horizon ----------------------------------------------------------------------
         /// <summary>Version lointaine de tout le monde, préparée sur tous les cœurs.</summary>
-        void Horizon()
+        (MeshKit k, List<MeshKit.Sapling> trees)[] kits;
+        void Survey()
         {
-            var kits = new (MeshKit k, List<MeshKit.Sapling> trees)[City.Blocks.Count]; Parallel.For(0, kits.Length, i => { var b = City.Blocks[i]; if (!b.Land) return; var k = Kit(); k.Bevel = 0; k.Grove = new(); var d = new Draft(b, coarse) { K = k, G = k, R = new Rng(b.Id * 31 + 9) }; Ground(d); Streets(d); Bridges(d); Furnish(d); Lots(d); Wilds(d); kits[i] = (k, k.Grove); });
+            kits = new (MeshKit k, List<MeshKit.Sapling> trees)[City.Blocks.Count]; Parallel.For(0, kits.Length, i => { var b = City.Blocks[i]; if (!b.Land) return; var k = Kit(); k.Bevel = 0; k.Grove = new(); var d = new Draft(b, coarse) { K = k, G = k, R = new Rng(b.Id * 31 + 9) }; Ground(d); Streets(d); Bridges(d); Furnish(d); Lots(d); Wilds(d); kits[i] = (k, k.Grove); });
             var at = new Dictionary<int, Area>(); foreach (var b in City.Blocks) { int id = b.I / 3 + b.J / 3 * 100; if (!at.TryGetValue(id, out var a)) { at[id] = a = new Area { Kit = Kit() }; areas.Add(a); } var c = new Chunk { B = b, A = a }; a.Tiles.Add(c); chunks.Add(c); if (kits[b.Id].k != null) a.Kit.Merge(kits[b.Id].k); }
             Parallel.ForEach(areas, a => { a.Kit.Cook(); foreach (var t in a.Tiles) kits[t.B.Id].k?.Cook(); });
-            foreach (var a in areas) { a.All = a.Kit.Spawn("Area", this, false); a.Kit = null; var all = new List<MeshKit.Sapling>(); foreach (var t in a.Tiles) { var (k, trees) = kits[t.B.Id]; if (k == null) continue; t.Far = k.Spawn("Far" + t.B.Id, this, false); t.Far.Visible = false; Plant(t.Far, trees, t.B, false); all.AddRange(trees); } Plant(a.All, all, a.Tiles[a.Tiles.Count / 2].B, false); }
+        }
+        void Horizon(Area a)
+        {
+            { a.All = a.Kit.Spawn("Area", this, false); a.Kit = null; var all = new List<MeshKit.Sapling>(); foreach (var t in a.Tiles) { var (k, trees) = kits[t.B.Id]; if (k == null) continue; t.Far = k.Spawn("Far" + t.B.Id, this, false); t.Far.Visible = false; Plant(t.Far, trees, t.B, false); all.AddRange(trees); } Plant(a.All, all, a.Tiles[a.Tiles.Count / 2].B, false); }
         }
 
         // ---- Arbres partagés ----------------------------------------------------------------
@@ -178,14 +194,14 @@ namespace MarlowBay
         /// Trois cartes lues par les matériaux : les deux lampes les plus proches de chaque case de 4 m, la hauteur de leurs têtes,
         /// et la hauteur du sol (poussière au pied des murs) avec la part de ville.
         /// </summary>
-        static bool lampsLit;
+        static bool lampsLit; static byte[][] glare;
         void Lighting()
         {
-            if (lampsLit) return; lampsLit = true; const int W = 1050, H = 785; const float C = 4, R = 31; var best = new float[W * H * 2]; Array.Fill(best, R * R); var who = new int[W * H * 2]; Array.Fill(who, -1); var head = new Vector3[lamps.Count];
+            const int W = 1050, H = 785; const float C = 4, R = 31; var best = new float[W * H * 2]; Array.Fill(best, R * R); var who = new int[W * H * 2]; Array.Fill(who, -1); var head = new Vector3[lamps.Count];
             for (int i = 0; i < head.Length; i++) { var l = lamps[i]; head[i] = l.Foot + l.Dir * (l.Tall ? 2.9f : 1.2f) + Vector3.Up * (l.Tall ? 8.8f : 5.9f); float x = (head[i].X - Map.MinX) / C, z = (head[i].Z - Map.MinZ) / C; for (int b = Math.Max(0, (int)(z - 8)); b <= Math.Min(H - 1, (int)(z + 8)); b++) for (int a = Math.Max(0, (int)(x - 8)); a <= Math.Min(W - 1, (int)(x + 8)); a++) { float dx = (a + .5f - x) * C, dz = (b + .5f - z) * C, q = dx * dx + dz * dz; int o = (b * W + a) * 2; if (q < best[o]) { best[o + 1] = best[o]; who[o + 1] = who[o]; best[o] = q; who[o] = i; } else if (q < best[o + 1]) { best[o + 1] = q; who[o + 1] = i; } } }
             var at = new byte[W * H * 4]; var up = new byte[W * H * 4]; for (int o = 0; o < W * H; o++) for (int s = 0; s < 2; s++) { int i = who[o * 2 + s]; if (i < 0) continue; float dx = head[i].X - Map.MinX - (o % W + .5f) * C, dz = head[i].Z - Map.MinZ - (o / W + .5f) * C; at[o * 4 + s * 2] = (byte)Mathf.Clamp(Mathf.RoundToInt(dx * 4) + 128, 1, 255); at[o * 4 + s * 2 + 1] = (byte)Mathf.Clamp(Mathf.RoundToInt(dz * 4) + 128, 1, 255); BitConverter.TryWriteBytes(new Span<byte>(up, o * 4 + s * 2, 2), (Half)head[i].Y); }
             const int LW = 525, LH = 393; var land = new byte[LW * LH * 4]; Parallel.For(0, LH, j => { for (int i = 0; i < LW; i++) { var p = new P2(Map.MinX + (i + .5f) * 8, Map.MinZ + (j + .5f) * 8); int o = (j * LW + i) * 4; float y = City.Bed(p, out _); Map.Plan(p, out float u, out float v); float town = City.DistrictAt(p) == District.Countryside || u < 0 || v < 0 || u > Map.U || v > Map.V ? 0 : 1; BitConverter.TryWriteBytes(new Span<byte>(land, o, 2), (Half)y); BitConverter.TryWriteBytes(new Span<byte>(land, o + 2, 2), (Half)town); } });
-            Art.Light(ImageTexture.CreateFromImage(Image.CreateFromData(W, H, false, Image.Format.Rgba8, at)), ImageTexture.CreateFromImage(Image.CreateFromData(W, H, false, Image.Format.Rgh, up)), ImageTexture.CreateFromImage(Image.CreateFromData(LW, LH, false, Image.Format.Rgh, land)));
+            glare = new[] { at, up, land };
         }
     }
 }

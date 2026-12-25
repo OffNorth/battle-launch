@@ -13,6 +13,7 @@ namespace MarlowBay
         static Materials()
         {
             // Chaussées et sols.
+            known[0x6E9151] = new Ink(0x565E3A, Surf.Grass, 1.4f, 0);
             Add(Surf.Asphalt, .55f, 1.5f, 0, 0x3E4246, 0x43474B); Add(Surf.Tar, .5f, 1.1f, 0, 0x34383C); Add(Surf.Asphalt, 0, 1, 1, 0xE6E2D3, 0xD9A93A);
             Add(Surf.Slabs, .35f, 1, 0, 0xA8A498, 0x969289); Add(Surf.Cobbles, .5f, 1, 0, 0x9E8A74); Add(Surf.Concrete, .3f, 1, 0, 0x85837B, 0x8E8C85, 0xA59E8E); Add(Surf.Plaza, .3f, 1, 0, 0xD8CCB0);
             Add(Surf.Lawn, .7f, 1, 0, 0x66854A, 0x6B8C52, 0x608A46, 0x718E58, 0x5C8A42, 0x4F8F3F); Add(Surf.Grass, .7f, 1.4f, 0, 0x6E9150, 0x688A4B, 0x749757, 0x9CA67E);

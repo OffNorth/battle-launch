@@ -37,9 +37,11 @@ namespace MarlowBay
             var me = g.Player.Pos; near.Clear(); foreach (var v in All) if (P2.Distance(v.Pos, me) < 220) near.Add(v);
             if ((scan -= dt) <= 0)
             {
-                scan = .4f; for (int i = Bodies.Count - 1; i >= 0; i--) { var b = Bodies[i]; if (P2.Distance(b.Pos, me) < 95 && (b.Busy || Seen(b.Who))) continue; b.Unbind(); Bodies.RemoveAt(i); pool.Push(b); }
+                scan = .4f; for (int i = Bodies.Count - 1; i >= 0; i--) { var b = Bodies[i]; if (P2.Distance(b.Pos, me) < 112 && (b.Busy || Seen(b.Who))) continue; b.Unbind(); Bodies.RemoveAt(i); pool.Push(b); }
                 // Les plus proches d'abord, quatre corps au plus par passage.
-                queue.Clear(); foreach (var c in g.Society.People) { if (c.Embodied || !Seen(c)) continue; float d = P2.Distance(c.Travelling || !c.At.Open ? c.Position : c.At.Center, me); if (d < 80 && d > 3) queue.Add((d, c)); } queue.Sort((a, b) => a.d.CompareTo(b.d)); for (int i = 0; i < queue.Count && i < 4 && Bodies.Count < g.Quality.MaxPeople; i++) { var b = pool.Count > 0 ? pool.Pop() : Body.Create(this); b.Bind(queue[i].c, g); Bodies.Add(b); }
+                queue.Clear(); foreach (var c in g.Society.People) { if (c.Embodied || !Seen(c)) continue; float d = P2.Distance(c.Travelling || !c.At.Open ? c.Position : c.At.Center, me); if (d < 95 && d > 3) queue.Add((d, c)); } queue.Sort((a, b) => a.d.CompareTo(b.d)); for (int i = 0; i < queue.Count && i < 4 && Bodies.Count < g.Quality.MaxPeople; i++) { var b = pool.Count > 0 ? pool.Pop() : Body.Create(this); b.Bind(queue[i].c, g); Bodies.Add(b); }
+                // Une rue trop vide pour l'heure et le quartier fait sortir les voisins, un ou deux à la fois.
+                int crowd = Mathf.RoundToInt(g.Quality.MaxPeople * g.Society.Bustle(me)) - Bodies.Count; if (crowd > 0 && g.Society.Stir(me) && crowd > 8) g.Society.Stir(me);
                 for (int i = Loose.Count - 1; i >= 0; i--) { var v = Loose[i]; if (!Ok(v)) Loose.RemoveAt(i); else if (v.Lost != null && !v.PlayerDriven && v.Speed < .6f && (v.Rest += .4f) > 4)
                     {   // Après un choc, le conducteur repart ; une épave est remorquée.
                         if (v.Wrecked || v.GlobalBasis.Y.Y < .7f) { if (v.Rest > 18 && P2.Distance(v.Pos, me) > 14) { v.QueueFree(); Loose.RemoveAt(i); } } else { var to = v.Lost.Target; v.Lost = null; v.SetRail(Routes.Drive(v.Pos, to, v.Dir, v.GlobalPosition.Y)); v.BrakeInput = 0; Loose.RemoveAt(i); Traffic.Add(v); }

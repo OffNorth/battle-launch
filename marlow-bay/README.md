@@ -24,9 +24,10 @@ Sur ordinateur : ZQSD (position WASD), Maj, Espace, E (action), V (vue), Échap 
 
 ## Ce qu'il y a dans le jeu
 
-- Une ville de 16 × 14 blocs : centre, quartiers, vieille ville, campus, usines, villas, port, plage, campagne, rivière
-  à ponts, collines et sommet.
-- 2 000 habitants autonomes (voir plus bas) ; les plus proches sont affichés, les autres continuent leur vie.
+- Une baie d'environ 4 km × 3 km aux rues courbes : centre, quartiers, vieille ville, campus, usines, villas, port,
+  plage et campagne ; boulevards, ronds-points, grands carrefours à feux, autoroute avec bretelles et viaducs, pont sur la
+  baie, rivière, trois lacs, collines et route de crête.
+- 3 200 habitants autonomes (voir plus bas) ; les plus proches sont affichés, les autres continuent leur vie.
 - Voitures, motos, camion, bus, taxi, ambulance, pick-up, buggy, bateau ; dégâts, circulation avec feux.
 - Courses en taxi et services rendus à des habitants qui en ont vraiment besoin.
 - Police : témoins, enquête, poursuite, recherche, arrestation.
@@ -52,7 +53,23 @@ Chacun garde un journal, des souvenirs, des lieux préférés et des avis sur le
 - `game/` : partie Godot (monde, véhicules, personnages, interface, tests).
 - `tools/` : tests des règles, test automatique, fabrication de l'APK, icône.
 
-Aucun fichier 3D, image ou son externe : tout est fabriqué par le code au démarrage.
+Le décor, les véhicules et les sons sont fabriqués par le code. Les matières, les corps et les gestes viennent de sources
+libres, préparées par `tools/assets/` et rangées dans `assets/` :
+
+| Quoi | Source | Licence |
+|---|---|---|
+| Matières (murs, sols, feuillages) | ambientCG | CC0 |
+| Corps, visages, cheveux, vêtements | MakeHuman (éléments système) et données MPFB | CC0 |
+| Animations | Quaternius, Universal Animation Library 1 et 2 | CC0 |
+| Gestes et démarches | Carnegie Mellon, base de capture de mouvement (mocap.cs.cmu.edu) | usage libre |
+
+## Niveaux de graphismes
+
+- **Low** : modèles et couleurs d'origine, les plus légers.
+- **Medium, High, Ultra** : matières photographiées, éclairage calculé, personnages détaillés ; la distance de vue, les ombres
+  et le nombre d'habitants et de voitures augmentent avec le niveau.
+
+La résolution baisse d'elle-même si le téléphone peine.
 
 ## Vérifier et fabriquer
 

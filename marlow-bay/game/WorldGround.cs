@@ -121,7 +121,7 @@ namespace MarlowBay
                         Vector3 ea = q == 0 ? va[0] : va[^1], eb = q == 0 ? vb[0] : vb[^1], ba = b.Back[i][q], bb = b.Back[i + 1][q]; var o = ((ba - ea) with { Y = 0 }).Normalized();
                         // L'accotement d'une voie rapide s'efface là où une bretelle s'y raccorde.
                         if (r.Class >= RoadClass.Ramp) { var mid = (ea + eb + ba + bb) * .25f; var at = Map.Look(Flat2(mid), mid.Y); if (at.Zone == Zone.Road && at.Road != r) continue; }
-                        Verge(d, r.Paved, ea, eb, ba, bb, na, nb, slab, kerb, r.Class == RoadClass.Track ? 0x6E9150 : 0x85837B, into, r.Name == "" ? 0 : 1);
+                        Verge(d, r.Paved, ea, eb, ba, bb, na, nb, slab, kerb, r.Class == RoadClass.Track ? 0x6E9151 : 0x85837B, into, r.Name == "" ? 0 : 1);
                         if (b.Deck[i]) { const float T = 1.05f; if (d.Has((ba + bb) * .5f)) { d.Wall(wall, ba, bb, ba.Y - T, bb.Y - T, o, wall.Rgb, wall.Rgb); } }
                         else { float fa = b.Foot[i][q], fb = b.Foot[i + 1][q]; if ((ba.Y - fa > .05f || bb.Y - fb > .05f) && d.Has((ba + bb) * .5f)) d.Wall(wall, ba, bb, Math.Min(ba.Y, fa) - .6f, Math.Min(bb.Y, fb) - .6f, o, wall.Rgb, wall.Rgb, fine); }
                     }

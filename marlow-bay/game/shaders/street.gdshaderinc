@@ -13,5 +13,5 @@ vec3 street_light(vec3 w, vec3 n, vec3 v, float rough, float on, out vec3 gloss)
 		vec3 d = vec3(q2.x, (i == 0 ? top.x : top.y) - w.y, -q2.y); float q = dot(d, d); if (q > 1150.0) continue; vec3 L = d * inversesqrt(q); float e = smoothstep(0.10, 0.62, L.y) * smoothstep(1100.0, 500.0, q) / (q + 2.0);
 		sum += e * (max(dot(n, L), 0.0) * 0.85 + 0.15); vec3 h = normalize(L + v); float nh = max(dot(n, h), 0.0), k = nh * nh * (a * a - 1.0) + 1.0; shine += e * min(a * a / (3.14159 * k * k), 60.0) * step(0.0, dot(n, L));
 	}
-	vec3 c = vec3(1.0, 0.72, 0.43) * 30.0 * on; gloss = c * shine * 0.045; return c * sum;
+	vec3 c = vec3(1.0, 0.74, 0.47) * 56.0 * on; gloss = c * shine * 0.045; return c * sum;
 }

@@ -96,16 +96,17 @@ namespace MarlowBay.Core
     public sealed partial class Society
     {
         /// <summary>Nombre d'habitants simulés dans la partie.</summary>
-        public const int Size = 2000;
+        public const int Size = 3200;
         public readonly List<Citizen> People = new List<Citizen>(); public readonly List<Incident> Incidents = new List<Incident>(); public readonly List<News> Wire = new List<News>(); public readonly Dictionary<int, Venue> Venues = new Dictionary<int, Venue>();
         public bool Raining; public float Now { get; private set; } public float Hour => Now % 24f; public event Action<News> Published; public int Plans, Failures, Deliveries, Thefts, Arrests, Couples;
-        readonly City city; readonly Rng rng; readonly Dictionary<LotKind, List<Lot>> byKind = new Dictionary<LotKind, List<Lot>>(); readonly Planner planner = new Planner(); readonly List<(Act, Lot)> found = new List<(Act, Lot)>(); int cursor, newsId, rentDay; float[] lastTick;
+        readonly City city; readonly Rng rng; readonly Dictionary<LotKind, List<Lot>> byKind = new Dictionary<LotKind, List<Lot>>(); readonly List<Lot> shops = new List<Lot>(); readonly Planner planner = new Planner(); readonly List<(Act, Lot)> found = new List<(Act, Lot)>(); int cursor, newsId, rentDay; float[] lastTick;
         static readonly string[] First = { "Ada", "Bruno", "Cleo", "Dario", "Edith", "Femi", "Greta", "Hugo", "Imani", "Jonas", "Kaya", "Luis", "Mina", "Noor", "Otis", "Priya", "Quinn", "Rosa", "Sami", "Tess", "Uma", "Viktor", "Wren", "Yusuf", "Zora", "Amir", "Bea", "Chidi", "Dina", "Emil", "Freya", "Goran", "Hana", "Ines", "Joao", "Kofi", "Lena", "Marek", "Nia", "Omar" };
         static readonly string[] Last = { "Abbott", "Baptiste", "Calder", "Duarte", "Ellery", "Farrow", "Grant", "Hollis", "Ibarra", "Joyner", "Keane", "Lindqvist", "Marsh", "Nakata", "Okafor", "Pell", "Reyes", "Sorel", "Tran", "Varga", "Winslow", "Yilmaz", "Zeller", "Achebe", "Bianchi", "Castellan", "Dubois", "Eriksen", "Flores", "Haddad", "Ito", "Jansen", "Kowal", "Laurent", "Mbeki", "Novak", "Osei", "Petrov", "Quist", "Rossi", "Santos", "Thorne", "Umar", "Vance", "Weiss", "Xu", "Yoon", "Zamora", "Amsel", "Brandt" };
 
         public Society(City c, int count, int seed)
         {
             city = c; rng = new Rng(seed); foreach (var l in c.Lots) { if (!byKind.TryGetValue(l.Kind, out var li)) byKind[l.Kind] = li = new List<Lot>(); li.Add(l); Venues[l.Id] = VenueFor(l, rng); }
+            foreach (var l in c.Lots) if (l.Kind is LotKind.Shop or LotKind.Clothes or LotKind.Mall or LotKind.Restaurant or LotKind.Cafe or LotKind.Nightclub or LotKind.Cinema or LotKind.Market) shops.Add(l);
             var homes = new List<Lot>(); foreach (var k in new[] { LotKind.House, LotKind.House, LotKind.Apartment, LotKind.Apartment, LotKind.Apartment, LotKind.Tower, LotKind.Villa, LotKind.Farm }) if (byKind.TryGetValue(k, out var l)) homes.AddRange(l);
             var jobs = new List<Lot>(); foreach (var l in c.Lots) if (l.Kind != LotKind.House && l.Kind != LotKind.Villa && l.Kind != LotKind.Apartment && !l.Open) jobs.Add(l);
             var police = byKind[LotKind.Police]; var clinics = byKind[LotKind.Hospital];
@@ -168,7 +169,7 @@ namespace MarlowBay.Core
             switch (p.Now)
             {
                 case Activity.Work: if (p.Doing.Id != "oddjob") { float pay = dt * (13f + p.Skill * 12f); p.Money += pay; if (p.Goal == Objective.SaveMoney) p.GoalProgress += pay; } p.Skill = Math.Min(1, p.Skill + dt * .0015f); break;
-                case Activity.Sleep: p.Fatigue = Math.Max(0, p.Fatigue - dt * .15f); if (p.Fatigue <= .02f && Hour > 5 && Hour < 21) p.Until = Now; break;
+                case Activity.Sleep: p.Injury = Math.Max(0, p.Injury - dt * .03f); p.Fatigue = Math.Max(0, p.Fatigue - dt * .15f); if (p.Fatigue <= .02f && Hour > 5 && Hour < 21) p.Until = Now; break;
                 case Activity.Party: case Activity.Stroll: case Activity.Relax: p.Boredom = Math.Max(0, p.Boredom - dt * .5f); break;
                 case Activity.Exercise: p.Injury = Math.Max(0, p.Injury - dt * .05f); break;
             }
@@ -189,11 +190,11 @@ namespace MarlowBay.Core
                 case Want.Respond: return p.Job == Job.Officer && p.WorksAt(h) && OpenIncident(p) != null ? 1.3f : 0;
                 case Want.Money: return p.Money < 45 ? .62f : p.Traits.Lawful < .12f && p.Money < 400 ? .4f : 0;
                 case Want.Company: return night ? 0 : p.Loneliness * (.55f + .5f * t.Outgoing) + amb(Objective.MakeFriends) * .5f + (p.Partner < 0 ? amb(Objective.FindLove) : 0);
-                case Want.Fun: return p.Boredom * (.6f + t.Outgoing * .35f) * (night && p.Age > 47 ? .4f : 1) + (Owl(p) && p.Boredom > .2f && p.Money > 60 ? .4f : 0);
+                case Want.Fun: return p.Boredom * (.6f + t.Outgoing * .35f) * (night && p.Age > 47 ? .4f : 1) + (Owl(p) && p.Boredom > .2f && p.Money > 60 ? .4f : 0) + (h > 17.5f && h < 23.5f && p.Age < 62 && p.Boredom > .25f ? .18f + t.Outgoing * .22f : 0);
                 case Want.Fitness: return night ? 0 : .12f + amb(Objective.StayFit) + p.Boredom * .2f;
                 case Want.Skill: return night || p.Skill >= 1 || p.Job == Job.Retired ? 0 : .08f + amb(Objective.GetPromoted) + (1 - p.Skill) * .1f;
                 case Want.Discover: return night ? 0 : .06f + amb(Objective.SeeTheCity) + p.Boredom * .2f;
-                case Want.Heal: return p.Injury > .15f ? .35f + p.Injury + (p.Injury > .4f ? .4f : 0) : 0;
+                case Want.Heal: return p.Injury > .15f ? .35f + p.Injury + (p.Injury > .3f ? .65f : 0) : 0;
                 case Want.Report: return Now - p.Witnessed < 5 && t.Lawful > .35f ? .5f + t.Lawful * .5f : 0;
                 case Want.Revenge: return p.Rival >= 0 && p.OpinionOf(p.Rival) < -.5f ? t.Courage * .75f * (1 - t.Warmth * .5f) : 0;
                 case Want.Love: return p.Partner >= 0 && !night ? p.Longing * .75f : 0;
@@ -248,6 +249,11 @@ namespace MarlowBay.Core
             string done = null; if (a.Id is "work" or "eatout" or "gym" && rng.Chance(.45f)) { var mate = Someone(p); if (mate != null) Chat(p, mate); }
             switch (a.Id)
             {
+                // Après quelques heures de poste, une pause devant la porte, souvent avec un collègue.
+                case "work": if (p.WorksAt(Hour) && !Raining && rng.Chance(.6f)) p.Plan.Insert(p.StepIndex + 1, (Act.Of("break"), p.Work)); break;
+                case "break": p.Boredom = Math.Max(0, p.Boredom - .25f); joy = .1f; var pal = Someone(p); if (pal != null && pal.Outside) Chat(p, pal); break;
+                case "window": p.Boredom = Math.Max(0, p.Boredom - .45f); joy = .25f + Math.Min(.4f, v.Visitors * .04f); done = "Looked around near " + at.Name; break;
+                case "porch": p.Boredom = Math.Max(0, p.Boredom - .5f); joy = 0; break;
                 case "haul": v.Stock = Math.Min(60, v.Stock + 25); Deliveries++; done = "Restocked " + at.Name; break;
                 case "parcel": Deliveries++; done = "Delivered a parcel to " + at.Name; break;
                 case "respond": Solve(p); break;
@@ -347,6 +353,10 @@ namespace MarlowBay.Core
                 case Place.Incident: { var i = OpenIncident(p); if (i == null) return null; i.Officer = p.Id; return i.Where; }
                 case Place.LowStock: { Lot b = null; float s = 34; foreach (var l in city.Lots) { var v = Venues[l.Id]; if (!v.Sells) continue; float x = v.Stock + P2.Distance(l.Door, p.Position) / 70f + rng.Value() * 6; if (x < s) { s = x; b = l; } } return b; }
                 case Place.Crowd: { Lot b = null; float s = 0; for (int i = 0; i < 14; i++) { var l = rng.Pick(city.Lots); float d = P2.Distance(l.Door, p.Position); if (d > 700) continue; float v = Venues[l.Id].Visitors + .2f - d / 900f + p.Liking(l); if (l.Kind == LotKind.Police) v = -9; if (v > s) { s = v; b = l; } } return b; }
+                case Place.Window:
+                {   // Les commerces le jour, les lumières de Nightlife le soir ; près de chez soi si possible.
+                    Lot b = null; float s = -9, h = Hour; bool eve = h > 18.5f || h < 2; for (int i = 0; i < 16; i++) { var l = rng.Pick(shops); var q = City.DistrictAt(l.Curb); float v = (q == District.Nightlife ? eve ? 2.6f : .3f : q == District.Shopping ? eve ? .5f : .9f : q is District.Downtown or District.OldTown ? .35f : .2f) - P2.Distance(l.Door, p.Position) / (p.HasCar ? 2200f : eve ? 1100f : 800f) + p.Liking(l) * .6f + rng.Value() * .5f; if (v > s) { s = v; b = l; } } return b;
+                }
                 case Place.Partner: return Meetable(p, Person(p.Partner)); case Place.Rival: return Meetable(p, Person(p.Rival));
                 case Place.Friend:
                     Citizen f = null; float bs = .1f; foreach (var kv in p.Relations) if (kv.Key >= 0 && kv.Key != p.Partner && kv.Value > .15f) { var o = People[kv.Key]; if (o.Travelling || o.Now == Activity.Jailed || o.Now == Activity.Sleep) continue; float s = kv.Value - P2.Distance(o.Position, p.Position) / 1500f; if (s > bs) { bs = s; f = o; } } return Meetable(p, f);
@@ -371,7 +381,7 @@ namespace MarlowBay.Core
 
         // ---- Paroles ------------------------------------------------------------------
         void Speak(Citizen p, string t) { if (string.IsNullOrEmpty(t)) return; p.Say = t; p.SayId++; }
-        string Opening(Citizen p) => p.Doing.Id switch { "haul" => "Where do you want these crates?", "parcel" => "Delivery!", "patrol" => Raining ? "Of course it rains on my shift." : "All quiet so far.", "respond" => "Tell me exactly what you saw.", "oddjob" => "Money is money.", "eatout" => "I'm starving.", "party" => "I love this song!", "beach" => "Now this is living.", "jog" => "One more set.", "explore" => "So this is " + p.At.Name + ".", "date" => "I brought you something.", "chat" => "There you are!", "confront" => "We need to talk.", "bench" => "My poor feet.", _ => "" };
+        string Opening(Citizen p) => p.Doing.Id switch { "haul" => "Where do you want these crates?", "parcel" => "Delivery!", "patrol" => Raining ? "Of course it rains on my shift." : "All quiet so far.", "respond" => "Tell me exactly what you saw.", "oddjob" => "Money is money.", "eatout" => "I'm starving.", "party" => "I love this song!", "beach" => "Now this is living.", "jog" => "One more set.", "explore" => "So this is " + p.At.Name + ".", "date" => "I brought you something.", "chat" => "There you are!", "confront" => "We need to talk.", "bench" => "My poor feet.", "break" => "Five minutes. I earned them.", "window" => Hour > 18 ? "Where is everyone going tonight?" : "Just looking.", "porch" => "Quiet street today.", _ => "" };
         string Topic(Citizen p)
         {
             News n = null; foreach (var x in p.Heard) if (Now - x.At < 48 && (n == null || Math.Abs(x.Weight) > Math.Abs(n.Weight))) n = x; if (n != null && rng.Chance(.65f)) return n.About == Citizen.PlayerId ? "That courier? " + n.Text : "Did you hear? " + n.Text;
