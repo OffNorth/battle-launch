@@ -15,7 +15,7 @@ namespace MarlowBay
         public bool Auto; public string Verdict { get; private set; } = ""; public float Gone => gone;
         public Drifting(Game g) => this.g = g;
         public bool Active => On != Kind.None; public bool Hold => Active && grid; public float Clock => grid ? 0 : t;
-        public bool Offer => !Active && !g.Race.Active && g.Runner.Active == null && g.Law.Heat <= 0 && g.Player.Speed < 3 && g.Player.Aboard is not { IsAir: true } && P2.Distance(g.Player.Pos, Desk) < (g.Player.Car == null ? 3.2f : 6);
+        public bool Offer => !Active && !g.Race.Active && !g.Engaged && g.Law.Heat <= 0 && g.Player.Speed < 3 && g.Player.Aboard is not { IsAir: true } && P2.Distance(g.Player.Pos, Desk) < (g.Player.Car == null ? 3.2f : 6);
 
         static void Put(Vehicle v, float s, float side) { var r = Map.Minami; s = Map.Wrap(s, r.Length); var at = r.At(s, side); float yaw = U.Yaw(r.Dir(s)); v.GlobalBasis = U.Lay(at, yaw, v.Spec.Length * .31f, v.Spec.Width * .4f); v.GlobalPosition = U.V(at, U.GroundY(at) + .06f); v.LinearVelocity = v.AngularVelocity = Vector3.Zero; v.ResetPhysicsInterpolation(); }
         public bool Start(Kind k)
@@ -30,14 +30,15 @@ namespace MarlowBay
 
         public void Tick(float dt)
         {
-            var v = g.Player.Car; if (v != null && !v.CanSlide) v = null; if (v != null) v.SlideMode = g.Save.Slide || Active;
+            float near = 99;
+            var v = g.Player.Car; if (v != null && !v.CanSlide) v = null; if (v != null) v.SlideMode = g.Save.Slide || Active || g.Duty is { Racing: true } && g.Duty.M.Now.Goals[0].Kind == Do.Drift; if (v != null && g.Online.On) foreach (var f in g.Online.Friends) if (f.Car != null && Alive(f.Car)) near = Mathf.Min(near, Mathf.Max(0, P2.Distance(f.Car.Pos, v.Pos) - v.Spec.Length));
             if (Active && (g.Ending != Game.Fate.None || v == null || v.Wrecked)) { Quit("Run over."); return; }
             if (grid) { t += dt; v.Throttle = v.Steer = 0; v.BrakeInput = 1; v.Handbrake = false; if (Lead != null) { Lead.Throttle = 0; Lead.BrakeInput = 1; Lead.Rouse(); } int left = 4 - (int)(t / 1.05f); if (left < count) { count = left; g.Hud.Banner(left > 0 ? left.ToString() : "GO!"); Sfx.Chime(); if (left <= 0) { grid = false; t = 0; } } return; }
             if (v == null) { if (Score.Run > 0) Score.Lose("BAILED"); Zone = null; return; }
-            var loop = Map.Minami; bool here = Map.Touge.Has(v.Pos, 20); float wall = 99, s = 0, side = 0, off = 99; if (here) { off = loop.Project(v.Pos, out s, out side); wall = Wall(v, loop, s, side); }
+            var loop = Map.Minami; bool here = Map.Touge.Has(v.Pos, 20); float wall = 99, s = 0, side = 0, off = 99; if (here) { off = loop.Project(v.Pos, out s, out side); wall = Wall(v, loop, s, side); } wall = Mathf.Min(wall, near); /* frôler un ami compte comme frôler le mur */
             if (Lead != null && Alive(Lead)) wall = Mathf.Min(wall, Mathf.Max(0, P2.Distance(Lead.Pos, v.Pos) - v.Spec.Length));
             float old = Score.Last; Score.Step(dt, v.Speed, v.SlipAngle, wall, v.Paved); if (here && off < 9) Corner(Score, 0, s, side); if (Score.Take() is { Length: > 0 } note) Said(note); if (Score.Last != old && Score.Last > 0) Cashed(Score.Last);
-            if (Active) Judge(v, dt, s, off); else Zones(v, dt);
+            if (Auto && !Active && g.Duty is { Racing: true, Hold: false }) Fly(v, dt, 1); if (Active) Judge(v, dt, s, off); else Zones(v, dt);
         }
         static bool Alive(Vehicle v) => GodotObject.IsInstanceValid(v) && !v.IsQueuedForDeletion();
         public string Word { get; private set; } = ""; public float WordAge { get; private set; } = 9; void Said(string w) { Word = w; WordAge = 0; } public void Age(float dt) => WordAge += dt;

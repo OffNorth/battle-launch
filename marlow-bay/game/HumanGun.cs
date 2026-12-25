@@ -41,17 +41,10 @@ namespace MarlowBay
         void HoldGun(float dt)
         {
             twist = Mathf.Lerp(twist, Holds && Aiming && Speed > .3f ? Mathf.Clamp(Stride, -.8f, .8f) : 0, U.Exp(9, dt)); if (Mathf.Abs(twist) > .01f) { var h = q[0]; q[0] = (new Quaternion(Vector3.Up, twist) * h).Normalized(); q[1] = (q[0].Inverse() * h * q[1]).Normalized(); }
-            var b = PlaceGun(dt, out var r, out var l); if (gunW <= 0 || model == null) return; var f = woman ? People.Woman : People.Man; Array.Copy(q, tmp, 21); bool two = model.Long || aim > .05f; float inv = 1 / Mathf.Max(.5f, Scale.Y); r *= 1; var palmR = b * new Vector3(.026f, -.02f, .075f); var palmL = model.Long ? b * new Vector3(-.055f, -.045f, .045f) : b * new Vector3(-.045f, -.04f, .055f);
+            var b = PlaceGun(dt, out var r, out var l); if (gunW <= 0 || model == null) return; var f = Frame; Array.Copy(q, tmp, 21); bool two = model.Long || aim > .05f; float inv = 1 / Mathf.Max(.5f, Scale.Y); r *= 1; var palmR = b * new Vector3(.026f, -.02f, .075f); var palmL = model.Long ? b * new Vector3(-.055f, -.045f, .045f) : b * new Vector3(-.045f, -.04f, .055f);
             var hold = new People.Hold { R = (r + palmR), L = two || reloadLen > 0 ? l + palmL : Vector3.Zero }; People.Grasp(tmp, f, hip, hold, false); People.Wrist(tmp, f, People.ArmR, b * new Vector3(-.12f, -.12f, -1), b * new Vector3(-1, 0, .1f)); if (two) People.Wrist(tmp, f, People.ArmL, b * (model.Long ? new Vector3(.8f, .1f, -.7f) : new Vector3(.3f, -.05f, -1)), b * (model.Long ? new Vector3(-.1f, 1, .1f) : new Vector3(1, .15f, .2f)));
             float w = gunW * gunW * (3 - 2 * gunW); for (int i = 1; i < 13; i++) q[i] = q[i].Slerp(tmp[i], w).Normalized();
         }
-        /// <summary>Version légère : chaque bras se tend vers sa prise.</summary>
-        void HoldGunLow(float dt)
-        {
-            PlaceGun(dt, out var r, out var l); if (gunW <= .4f || model == null) return; void Point(int arm, Vector3 at) { var d = at - Pivot[arm]; q[arm] = new Quaternion(Vector3.Down, d.Normalized()); q[arm + 1] = Quaternion.Identity; float len = d.Length(), full = .56f; if (len < full - .02f) { float bend = Mathf.Acos(Mathf.Clamp(len / full, -1, 1)); var x = d.Cross(Vector3.Down).Normalized(); if (x.LengthSquared() < .5f) x = Vector3.Right; q[arm] = (new Quaternion(x, bend) * q[arm]).Normalized(); q[arm + 1] = new Quaternion(q[arm].Inverse() * x, -2 * bend); } sk.SetBonePoseRotation(arm, q[arm]); sk.SetBonePoseRotation(arm + 1, q[arm + 1]); }
-            Point(5, r); if (model.Long || aim > .05f || reloadLen > 0) Point(3, l);
-        }
-
         // ---- Modèles ---------------------------------------------------------------------
         static GunModel Model(string id)
         {

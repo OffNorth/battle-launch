@@ -120,6 +120,12 @@ namespace MarlowBay.Core
         public float Food = 80, Rest = 80; public int WheelDay, Staked, LostDay, LostToday, LossLimit;
         /// <summary>Compte en banque, dernier jour d'intérêts, chambre louée (numéro du lieu et jour de départ).</summary>
         public int Bank, BankDay = 1, RoomAt = -1, RoomDay;
+        /// <summary>Apparence du joueur (voir Self) et vêtements déjà achetés ; `Made` : le créateur a été vu.</summary>
+        public List<int> Me, Wardrobe = new List<int>(); public bool Made;
+        /// <summary>Braquage en préparation (voir Heist), lieux déjà volés, coups réussis.</summary>
+        public List<int> Plan, Robbed = new List<int>(); public int HeistsDone;
+        /// <summary>Progression en ligne ; vide dans la sauvegarde de l'histoire.</summary>
+        public Career Career;
         public bool AutoGfx = true; public int GfxTop = 3;
         public List<OwnedWeapon> Weapons = new List<OwnedWeapon>(); public string Weapon = "";
         /// <summary>Jeu en ligne : surnom (rang), allure, adresse du serveur choisi.</summary>
@@ -142,7 +148,7 @@ namespace MarlowBay.Core
             Outfits ??= new List<string>(); if (!Outfits.Contains("courier")) Outfits.Add("courier"); if (!Outfits.Contains(Outfit)) Outfit = "courier";
             Vehicles ??= new List<OwnedVehicle>(); Vehicles.RemoveAll(v => v == null || Catalog.Vehicle(v.Id) == null);
             foreach (var v in Vehicles) { v.Engine = City.Clamp(v.Engine, 0, Catalog.MaxEngine); if (v.Parts != null) v.Parts = Tuning.Clean(Catalog.Vehicle(v.Id), v.Parts); }
-            Needs.Sanitize(this); Weapons ??= new List<OwnedWeapon>(); Arsenal.Sanitize(Weapons); if (Weapon == null || Weapons.Find(w => w.Id == Weapon) == null) Weapon = "";
+            Wardrobe ??= new List<int>(); Me = Me == null || Me.Count == 0 ? Self.From(Persona, Catalog.Outfit(Outfit)) : Self.Clean(Me); Needs.Sanitize(this); Heist.Sanitize(this); Career?.Sanitize(); Weapons ??= new List<OwnedWeapon>(); Arsenal.Sanitize(Weapons); if (Weapon == null || Weapons.Find(w => w.Id == Weapon) == null) Weapon = "";
             Properties ??= new List<string>(); Properties.RemoveAll(p => Catalog.Property(p) == null);
             BestDrift = F(BestDrift, 0, 1e7f, 0); BestMinami = F(BestMinami, 0, 1e7f, 0); LapMinami = F(LapMinami, 0, 3600, 0); BestLap = F(BestLap, 0, 3600, 0); BestDirt = F(BestDirt, 0, 3600, 0); Zones ??= new List<float>(); while (Zones.Count < 8) Zones.Add(0); for (int i = 0; i < Zones.Count; i++) Zones[i] = F(Zones[i], 0, 1e7f, 0);
             MissionsDone ??= new List<string>(); Markers ??= new List<int>(); KnownIds ??= new List<int>(); KnownOpinions ??= new List<float>();
@@ -154,7 +160,7 @@ namespace MarlowBay.Core
     /// <summary>Toutes les dépenses passent ici : un achat réussit entièrement ou pas du tout.</summary>
     public sealed class Economy
     {
-        public readonly SaveData S;
+        public SaveData S;
         public event Action<int, string> MoneyChanged;
         public Economy(SaveData s) { S = s; }
         public void Earn(int amount, string why) { if (amount <= 0) return; S.Money += amount; MoneyChanged?.Invoke(amount, why); }
@@ -162,7 +168,7 @@ namespace MarlowBay.Core
         public int Fine(int amount, string why) { int a = Math.Min(S.Money, amount); Spend(a, why); return a; }
         public bool BuyVehicle(string id, int paint)
         {
-            var v = Catalog.Vehicle(id); if (v == null || v.Price <= 0 || !Spend(v.Price, v.Name)) return false;
+            var v = Catalog.Vehicle(id); if (v == null || v.Price <= 0 || Low(Ranks.ForCar(v), v.Name) || !Spend(v.Price, v.Name)) return false;
             S.Vehicles.Add(new OwnedVehicle { Id = id, Paint = paint }); return true;
         }
         public bool BuyProperty(string id)
@@ -181,7 +187,9 @@ namespace MarlowBay.Core
             var k = Arsenal.Of(id); if (k == null) return false; bool own = S.Weapons.Exists(w => w.Id == id); if (own && S.Weapons.Find(w => w.Id == id).Ammo >= k.MaxAmmo || !Spend(own ? k.PackPrice : k.Price, own ? "Ammunition" : k.Name)) return false; return Arsenal.Give(S, id, own ? 1 : 2);
         }
         /// <summary>Monte une préparation : on paie les pièces nouvelles, ou rien ne change.</summary>
-        public bool Fit(OwnedVehicle v, List<int> parts) { var s = Catalog.Vehicle(v.Id); var to = Tuning.Clean(s, parts); int cost = Tuning.Cost(Tuning.Clean(s, v.Parts), to); if (cost > 0 && !Spend(cost, "Workshop")) return false; v.Parts = to; return true; }
+        /// <summary>Raison du dernier refus lié au niveau en ligne ; null si seul l'argent manque.</summary>
+        public string Refusal { get; private set; } bool Low(int level, string what) { Refusal = null; if (S.Career == null || S.Career.Level >= level) return false; Refusal = $"{what} needs level {level}."; return true; }
+        public bool Fit(OwnedVehicle v, List<int> parts) { var s = Catalog.Vehicle(v.Id); var to = Tuning.Clean(s, parts); var had = Tuning.Clean(s, v.Parts); if (S.Career != null) foreach (var p in Tuning.Parts) { int n = (int)p.Id; if (to[n] != had[n] && Low(Ranks.ForPart(Tuning.Step(p.Id, to[n])), p.Name)) return false; } int cost = Tuning.Cost(had, to); if (S.Career != null) cost = (int)(cost * (1 - Ranks.Discount(S.Career.Level))); if (cost > 0 && !Spend(cost, "Workshop")) return false; v.Parts = to; return true; }
         public bool UpgradeEngine(OwnedVehicle v) { if (v.Engine >= Catalog.MaxEngine || !Spend(Catalog.EnginePrice * (v.Engine + 1), "Engine tuning")) return false; v.Engine++; return true; }
         /// <summary>L'argent déposé échappe aux amendes et aux frais d'hôpital, et rapporte 1 % par jour de jeu (au plus 500 $).</summary>
         public bool Deposit(int amount) { if (amount <= 0 || S.Money < amount) return false; S.Money -= amount; S.Bank += amount; return true; }

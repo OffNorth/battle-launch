@@ -24,11 +24,11 @@ namespace MarlowBay
         public static string Url(string s) { s = s.Trim().TrimEnd('/'); if (s == "") return ""; if (s.StartsWith("ws://") || s.StartsWith("wss://")) return s + "/play"; foreach (var p in new[] { "https://", "http://" }) if (s.StartsWith(p)) s = s[p.Length..]; return "wss://" + s + "/play"; }
         public bool Host(bool lan, bool fire)
         {
-            Leave(null); create = true; fireAsked = fire; Lan = lan; asked = ""; if (lan) { string ip = Door.Address(), c = Codes.Wifi(ip); if (c == null) { g.Hud.Toast("Connect to Wi-Fi or turn on your hotspot first."); return false; } door = new Door(c); if (!door.Listen()) { door = null; g.Hud.Toast("This phone cannot host a game right now."); return false; } } return Dial();
+            int kind = lan || mode < 0 ? Wire.Private : mode; Leave(null); mode = kind; create = true; fireAsked = fire; Lan = lan; asked = ""; if (lan) { string ip = Door.Address(), c = Codes.Wifi(ip); if (c == null) { g.Hud.Toast("Connect to Wi-Fi or turn on your hotspot first."); return false; } door = new Door(c); if (!door.Listen()) { door = null; g.Hud.Toast("This phone cannot host a game right now."); return false; } } return Dial();
         }
         public bool Join(string c)
         {
-            Leave(null); create = false; asked = c; if (Codes.IsNet(c)) { Lan = false; if (Server == "") { g.Hud.Toast("Internet games need a server address first."); return false; } } else { string ip = Codes.Address(c); if (ip == null) { g.Hud.Toast("This code is not right. Check every sign."); return false; } Lan = true; url = $"ws://{(ip == Door.Force ? "127.0.0.1" : ip)}:{Wire.Port}/play"; } return Dial();
+            Leave(null); mode = -1; create = false; asked = c; if (Codes.IsNet(c)) { Lan = false; if (Server == "") { g.Hud.Toast("Internet games need a server address first."); return false; } } else { string ip = Codes.Address(c); if (ip == null) { g.Hud.Toast("This code is not right. Check every sign."); return false; } Lan = true; url = $"ws://{(ip == Door.Force ? "127.0.0.1" : ip)}:{Wire.Port}/play"; } return Dial();
         }
         bool Dial()
         {
@@ -38,15 +38,15 @@ namespace MarlowBay
         /// <summary>Quitte la partie ; `why` : message à l'écran, null pour rien dire.</summary>
         public void Leave(string why)
         {
-            bool was = phase != Phase.Off; phase = Phase.Off; if (g.Player?.Lift != null) g.Player.Hopoff(); foreach (var f in Friends) f.Vanish(); Friends.Clear(); pipe?.Close(); if (pipe is SockPipe s) s.Poll(); pipe = null; door?.Close(); door = null; Me = HostId = Score = 0; code = ""; tries = 0; if (was && why != null) g.Hud.Toast(why); if (was) g.Hud.Linked(why);
+            bool was = phase != Phase.Off; phase = Phase.Off; Empty(); if (g.Player?.Lift != null) g.Player.Hopoff(); foreach (var f in Friends) f.Vanish(); Friends.Clear(); pipe?.Close(); if (pipe is SockPipe s) s.Poll(); pipe = null; door?.Close(); door = null; Me = HostId = Score = 0; code = ""; tries = 0; if (was && why != null) g.Hud.Toast(why); if (was) { g.Swap(false); g.Hud.Linked(why); }
         }
         void Drop(string why) { bool open = phase == Phase.Lost || phase == Phase.In && door == null; if (!open) { Leave(why); return; } pipe?.Close(); pipe = null; if (phase == Phase.In) { phase = Phase.Lost; tries = 0; g.Hud.Toast("Connection lost. Trying to get back in..."); } if (++tries > 6) { Leave("The game is over: no connection."); return; } retry = now + (tries == 1 ? .5 : 3); create = false; asked = code; }
         public override void _ExitTree() { pipe?.Close(); door?.Close(); }
 
         public override void _Process(double d)
         {
-            now += d; if (phase == Phase.Off) return; door?.Poll(now); if (phase == Phase.Lost && pipe == null) { if (now > retry) Dial(); return; } if (pipe == null) return; pipe.Poll();
-            if (pipe.State == Pipe.Is.Open && !hello) { hello = true; heard = now; pipe.Send(Wire.Greet(create ? "" : asked, Save.Nick, fireAsked)); } while (pipe != null && pipe.Take(out var m)) { heard = now; Got++; Read(m); }
+            now += d; Search(); Gaze((float)d); if (phase == Phase.Off) return; door?.Poll(now); if (phase == Phase.Lost && pipe == null) { if (now > retry) Dial(); return; } if (pipe == null) return; pipe.Poll();
+            if (pipe.State == Pipe.Is.Open && !hello) { hello = true; heard = now; pipe.Send(Hi()); } while (pipe != null && pipe.Take(out var m)) { heard = now; Got++; Read(m); }
             if (pipe == null) return; if (pipe.State == Pipe.Is.Closed) { Drop(Lan ? "Nobody answers. Are both phones on the same Wi-Fi?" : "The server does not answer."); return; } if (!hello) { if (now - since > (Lan ? 7 : 72)) Drop("No answer. Try again."); return; }
             if (door == null && now - heard > 12) { Drop("No answer. Try again."); return; } if (now - pinged > 2 && phase == Phase.In) { pinged = now; pipe.Send(new Packer().U8(Wire.Ping).U32((uint)(now * 1000)).Done()); }
         }
@@ -57,17 +57,18 @@ namespace MarlowBay
             var u = new Unpacker(d); switch (u.U8())
             {
                 case Wire.Welcome: Enter(ref u); break; case Wire.Refused: { int why = u.U8(); phase = Phase.Linking; Leave(why == Wire.Unknown && tries > 0 ? "The game is over." : Wire.Why(why)); break; }
-                case Wire.Joined: { int id = u.U8(), n = u.U16(); if (!u.Bad) { var f = Add(id, n); g.Hud.Toast(f.Title + " joined the game."); Sfx.Chime(); sent = 0; world = -9; } break; }
+                case Wire.Joined: { int id = u.U8(), n = u.U16(); uint tag = u.U32(), crew = u.U32(); if (!u.Bad) { var f = Add(id, n, tag, crew); styled = -9; g.Hud.Toast(f.Title + " joined the game."); Sfx.Chime(); sent = 0; world = -9; } break; }
                 case Wire.Left: { var f = Find(u.U8()); if (f != null) { g.Hud.Toast(f.Title + " left the game."); Friends.Remove(f); f.Vanish(); } break; }
                 case Wire.Host: HostId = u.U8(); if (HostId == Me) g.Hud.Toast("You are the host now."); break; case Wire.Ping: Delay = Math.Max(1, (int)(now * 1000 - u.U32())); break;
                 case Wire.All: { var f = Find(u.U8()); if (f != null && !u.Bad && u.Left > 0) Hear(f, u.Rest); break; }
+                default: if (!g.Busy) Desk(d[0], ref u); break;
             }
         }
         void Enter(ref Unpacker u)
         {
-            int me = u.U8(), host = u.U8(); bool fire = u.U8() != 0; string c = u.Code(); int n = u.U8(); if (u.Bad || n > Wire.MaxPlayers) { Leave("The server sent something odd."); return; } foreach (var f in Friends) f.Vanish(); Friends.Clear(); bool back = phase == Phase.Lost; Me = me; HostId = host; Fire = fire; code = c; for (int i = 0; i < n; i++) { int id = u.U8(), nick = u.U16(); if (!u.Bad) Add(id, nick); } phase = Phase.In; tries = 0; sent = 0; world = -9; pinged = now - 1.5; safe = now + 3; if (back) g.Hud.Toast("Back in the game."); g.Hud.Linked();
+            int me = u.U8(), host = u.U8(); bool fire = u.U8() != 0; string c = u.Code(); int n = u.U8(); if (u.Bad || n > Wire.MaxPlayers) { Leave("The server sent something odd."); return; } foreach (var f in Friends) f.Vanish(); Friends.Clear(); bool back = phase == Phase.Lost; Me = me; HostId = host; Fire = fire; code = c; for (int i = 0; i < n; i++) { int id = u.U8(), nick = u.U16(); uint tag = u.U32(), crew = u.U32(); if (!u.Bad) Add(id, nick, tag, crew); } phase = Phase.In; if (!back) Empty(); styled = -9; g.Swap(true); tries = 0; sent = 0; world = -9; pinged = now - 1.5; safe = now + 3; if (back) g.Hud.Toast("Back in the game."); g.Hud.Linked();
         }
-        Friend Add(int id, int nick) { Friends.RemoveAll(f => { if (f.Id != id) return false; f.Vanish(); return true; }); var n = Friend.Create(g, id, nick); Friends.Add(n); return n; }
+        Friend Add(int id, int nick, uint tag, uint crew) { Friends.RemoveAll(f => { if (f.Id != id) return false; f.Vanish(); return true; }); var n = Friend.Create(g, id, nick); n.Tag = tag; n.Crew = crew; Friends.Add(n); return n; }
         public Friend Find(int id) => Friends.Find(f => f.Id == id);
         void Hear(Friend f, ReadOnlySpan<byte> d)
         {
@@ -80,6 +81,7 @@ namespace MarlowBay
                 case Talk.Down when f.Often(ref f.DownT, 3): { int by = u.U8(); var k = Find(by); if (by == Me) { Score++; f.Beaten++; g.Hud.Toast("You took out " + f.Title + "."); Sfx.Chime(); } else g.Hud.Toast(k != null && k != f ? $"{k.Title} took out {f.Title}." : f.Title + " is down."); break; }
                 case Talk.Say when f.Often(ref f.SayT, .8f): f.Say(u.U8()); break;
                 case Talk.World when f.Id == HostId: { float hour = u.F32(), light = u.F32(); int w = u.U8(); if (!u.Bad && hour >= 0 && hour < 24 && light >= 0 && w < 5) Align(hour, light, (Weather)w); break; }
+                case Talk.Style or Talk.Cops: Hear2(f, kind, ref u); break;
                 case Talk.Took: { int who = u.U8(), id = u.U16(); if (!u.Bad) Taken(f, who, id); break; }
             }
         }
@@ -89,13 +91,13 @@ namespace MarlowBay
         // ---- À chaque pas du jeu ------------------------------------------------------------
         public void Tick(float dt)
         {
-            tick += dt; if (Math.Abs(tick - now) > .12) tick = now; if (!On) return; foreach (var f in Friends) f.Show(dt, tick); if (phase != Phase.In) return; var s = Mine(); bool busy = s.Speed > .05f || s.Has(Mark3.Aiming | Mark3.Falling) || s.Car > 0 && Mathf.Abs(s.Steer) > .02f; moving = busy ? .7f : moving - dt; if (now - sent >= (moving > 0 ? 1 / 15.0 : .3) - .002) { sent = now; Tell(s.Pack()); }
+            tick += dt; if (Math.Abs(tick - now) > .12) tick = now; if (!On) return; foreach (var f in Friends) f.Show(dt, tick); if (phase != Phase.In) return; var s = Shown(); bool busy = s.Speed > .05f || s.Has(Mark3.Aiming | Mark3.Falling) || s.Car > 0 && Mathf.Abs(s.Steer) > .02f; moving = busy ? .7f : moving - dt; if (now - sent >= (moving > 0 ? 1 / 15.0 : .3) - .002) { sent = now; Tell(s.Pack()); } Dress(); Pack3();
             if (HostId == Me && now - world > 3) { world = now; Tell(new Packer().U8(Talk.World).F32(g.Clock.Hour).F32((float)(g.LightTime % 100000)).U8((int)g.Weather.Current).Done()); }
         }
-        Snap Mine()
+        public Snap Shown()
         {
             var p = g.Player; var v = p.Car; var b = v ?? (Node3D)p; var o = b.GlobalPosition; var s = new Snap { T = (uint)(now * 1000), X = o.X, Y = o.Y, Z = o.Z, Yaw = p.Heading, Speed = v != null ? Mathf.Abs(v.Forward) : p.Lift != null ? 0 : p.Look.Speed, Health = p.Health, Outfit = Mathf.Max(0, Array.FindIndex(Catalog.Outfits, x => x.Id == Save.Outfit)), Persona = Save.Persona, Weapon = p.Look.Armed != null ? Arsenal.IndexOf(p.Look.Armed) + 1 : 0, Pitch = p.Look.AimPitch, Qw = 1 };
-            if (p.Look.Aiming) s.Marks |= Mark3.Aiming; if (p.Swimming) s.Marks |= Mark3.Swimming; if (p.Falling) s.Marks |= Mark3.Falling; if (p.Canopy) s.Marks |= Mark3.Canopy; if (g.Law.State == LawState.Pursuit) s.Marks |= Mark3.Hunted; if (p.Lift != null && p.Pilot != null) { s.RideOf = p.Pilot.Id; s.Seat = p.LiftSeat; }
+            if (p.Look.Aiming) s.Marks |= Mark3.Aiming; if (p.Swimming) s.Marks |= Mark3.Swimming; if (p.Falling) s.Marks |= Mark3.Falling; if (p.Canopy) s.Marks |= Mark3.Canopy; if (g.Inn.Active) s.Marks |= Mark3.Indoors; if (g.Duty is { Working: true }) s.Marks |= Mark3.Working; if (g.Law.State == LawState.Pursuit) s.Marks |= Mark3.Hunted; if (p.Lift != null && p.Pilot != null) { s.RideOf = p.Pilot.Id; s.Seat = p.LiftSeat; }
             if (v == null) return s; var q = v.GlobalBasis.GetRotationQuaternion(); var l = v.LinearVelocity; s.Car = Array.IndexOf(Catalog.Vehicles, v.Stock) + 1; s.Paint = v.Paint % 8; s.CarId = v.Id & 0xFFFF; s.Qx = q.X; s.Qy = q.Y; s.Qz = q.Z; s.Qw = q.W; s.Vx = l.X; s.Vy = l.Y; s.Vz = l.Z; s.Steer = v.Helm; s.Gas = v.IsAir ? v.Power : Mathf.Abs(v.Throttle); s.CarHealth = v.Health; if (v.BrakeInput > .05f || v.Handbrake) s.Marks |= Mark3.Braking; return s;
         }
         /// <summary>Même heure, mêmes feux et même temps que l'hôte. Le temps ne recule jamais : en avance, on l'attend ; en retard, on le rejoint.</summary>
@@ -140,7 +142,7 @@ namespace MarlowBay
         /// <summary>Rejoint un ami là où il est ; rend la raison si ce n'est pas possible.</summary>
         public string Visit(Friend f)
         {
-            if (!f.Here) return "Not in the city yet."; if (g.Runner.Active != null) return "Finish your job first."; if (g.Law.State == LawState.Pursuit) return "Lose the constables first."; var p = f.GlobalPosition; if (p.Y - U.GroundY(p) > 6) return f.Title + " is in the air. Wait for the landing."; if (U.GroundY(p) < Map.WaterLevel(U.P(p)) - .5f) return f.Title + " is on the water."; g.Visit(p + f.GlobalBasis.X * 2.6f + f.GlobalBasis.Z * 1.5f, f.Title); return null;
+            if (!f.Here) return "Not in the city yet."; if (g.Engaged) return "Finish your job first."; if (g.Law.State == LawState.Pursuit) return "Lose the constables first."; var p = f.GlobalPosition; if (p.Y - U.GroundY(p) > 6) return f.Title + " is in the air. Wait for the landing."; if (U.GroundY(p) < Map.WaterLevel(U.P(p)) - .5f) return f.Title + " is on the water."; g.Visit(p + f.GlobalBasis.X * 2.6f + f.GlobalBasis.Z * 1.5f, f.Title); return null;
         }
         public void Redress() { foreach (var f in Friends) f.Redress(); }
     }

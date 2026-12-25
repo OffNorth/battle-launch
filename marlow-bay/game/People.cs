@@ -42,7 +42,13 @@ namespace MarlowBay
         /// <summary>Squelette au repos : homme ou femme.</summary>
         public sealed class Frame { public readonly Vector3[] Joint = new Vector3[Bones], Local = new Vector3[Bones]; public Vector3 Lid, Eye; public Skin Skin; }
 
-        static byte[] data; static readonly Dictionary<string, Part> parts = new(); static readonly Dictionary<string, Clip> clips = new(); static readonly Vector3[] tones = new Vector3[18]; public static readonly Frame Man = new(), Woman = new(); static ShaderMaterial mat; static readonly Dictionary<Look, (ArrayMesh, ArrayMesh)> cache = new();
+        /// <summary>Squelette aux proportions réglées : écart des épaules et longueur des jambes. La peau suit, liée au modèle d'origine.</summary>
+        public static Frame Shape(bool woman, float shoulders, float legs)
+        {
+            Load(); var o = woman ? Woman : Man; var f = new Frame { Lid = o.Lid, Eye = o.Eye, Skin = o.Skin }; Array.Copy(o.Local, f.Local, Bones); f.Local[ArmL].X *= shoulders; f.Local[ArmR].X *= shoulders; foreach (int leg in new[] { 13, 17 }) { f.Local[0].Y += (legs - 1) * -(o.Local[leg + 1].Y + o.Local[leg + 2].Y) * .5f; f.Local[leg + 1] *= legs; f.Local[leg + 2] *= legs; } for (int i = 0; i < Bones; i++) f.Joint[i] = f.Local[i] + (Up[i] < 0 ? Vector3.Zero : f.Joint[Up[i]]); return f;
+        }
+
+        static byte[] data; static readonly Dictionary<string, Part> parts = new(); static readonly Dictionary<string, Clip> clips = new(); static readonly Vector3[] tones = new Vector3[18]; public static readonly Frame Man = new(), Woman = new(); static ShaderMaterial full, lite; static readonly Dictionary<Look, (ArrayMesh, ArrayMesh)> cache = new();
         static float F(ReadOnlySpan<byte> s, ref int o) { float v = MemoryMarshal.Read<float>(s[o..]); o += 4; return v; }
         static int I(ReadOnlySpan<byte> s, ref int o) { int v = MemoryMarshal.Read<int>(s[o..]); o += 4; return v; }
         static Vector3 V(ReadOnlySpan<byte> s, ref int o) { float x = F(s, ref o), y = F(s, ref o), z = F(s, ref o); return new Vector3(x, y, z); }
@@ -60,10 +66,19 @@ namespace MarlowBay
                 var q = MemoryMarshal.Cast<byte, short>(m.Slice(o, c.N * 168)); o += c.N * 168; for (int i = 0; i < c.Q.Length; i++) c.Q[i] = new Quaternion(q[i * 4], q[i * 4 + 1], q[i * 4 + 2], q[i * 4 + 3]).Normalized(); clips[c.Name] = c;
             }
             foreach (var n in Wide) Narrow(clips[n], n == "look" ? .55f : .6f, .35f);
-            mat = new ShaderMaterial { Shader = GD.Load<Shader>("res://game/shaders/people.gdshader") }; mat.SetShaderParameter("tex_color", GD.Load<TextureLayered>("res://assets/people_color.jpg")); mat.SetShaderParameter("tex_cloth", GD.Load<TextureLayered>("res://assets/people_normal.jpg")); Lit();
+        }
+        /// <summary>Qualité basse : mêmes personnes, moins de triangles, textures de 256 points et éclairage simple.</summary>
+        public static bool Lite => !Art.Rich;
+        static ShaderMaterial Mat
+        {
+            get
+            {
+                if (Lite) { if (lite == null) { lite = new ShaderMaterial { Shader = GD.Load<Shader>("res://game/shaders/people_low.gdshader") }; lite.SetShaderParameter("tex_color", GD.Load<TextureLayered>("res://assets/people_low.jpg")); } return lite; }
+                if (full == null) { full = new ShaderMaterial { Shader = GD.Load<Shader>("res://game/shaders/people.gdshader") }; full.SetShaderParameter("tex_color", GD.Load<TextureLayered>("res://assets/people_color.jpg")); full.SetShaderParameter("tex_cloth", GD.Load<TextureLayered>("res://assets/people_normal.jpg")); Lit(); } return full;
+            }
         }
         /// <summary>Donne aux personnages les lampadaires de la ville.</summary>
-        public static void Lit() { if (mat != null) Art.Lamps(mat); }
+        public static void Lit() { if (full != null) Art.Lamps(full); }
         static readonly string[] Wide = { "idle0", "talk0", "phone", "arms", "no", "drink", "yes", "pick", "use", "water", "hit", "hithead", "look" };
         /// <summary>Gestes debout de la bibliothèque : les pieds, écartés de 60 cm comme un héros de dessin animé, sont ramenés sous les hanches. Le bassin remonte d'autant.</summary>
         static void Narrow(Clip c, float kx, float kz)
@@ -94,7 +109,7 @@ namespace MarlowBay
             var A2 = (Arc(u, up) * A).Normalized(); var B2 = (A2 * q[leg + 1]).Normalized(); B2 = (Arc(B2 * f.Local[leg + 2], low) * B2).Normalized(); q[leg] = q[leg].Slerp((g.Inverse() * A2).Normalized(), w).Normalized(); q[leg + 1] = q[leg + 1].Slerp((A2.Inverse() * B2).Normalized(), w).Normalized(); q[leg + 2] = q[leg + 2].Slerp((B2.Inverse() * foot).Normalized(), w).Normalized();
         }
         public static bool Has(string part) => parts.ContainsKey(part);
-        public static void Forget() => cache.Clear();
+        public static void Forget() { cache.Clear(); if (Lite) full = null; else lite = null; }
         static float Lin(float c) => c <= .04045f ? c / 12.92f : Mathf.Pow((c + .055f) / 1.055f, 2.4f);
         static Vector3 Lin(int rgb) => new(Lin((rgb >> 16 & 255) / 255f), Lin((rgb >> 8 & 255) / 255f), Lin((rgb & 255) / 255f));
         /// <summary>Ramène une teinte de la palette d'origine vers les rapports de couleurs mesurés sur de vraies peaux, à luminosité égale.</summary>
@@ -102,9 +117,9 @@ namespace MarlowBay
         static Color Tint(Vector3 c, float ao) => new(Mathf.Pow(Mathf.Clamp(c.X * .5f, 0, 1), 1 / 2.2f), Mathf.Pow(Mathf.Clamp(c.Y * .5f, 0, 1), 1 / 2.2f), Mathf.Pow(Mathf.Clamp(c.Z * .5f, 0, 1), 1 / 2.2f), ao);
 
         /// <summary>Maillage de près (tous les détails) et de loin (allégé).</summary>
-        public static (ArrayMesh Near, ArrayMesh Far) Mesh(Look l) { if (cache.TryGetValue(l, out var m)) return m; if (cache.Count > 90) cache.Clear(); return cache[l] = (Merge(l, 0, 2), Merge(l, 2, 4)); }
+        public static (ArrayMesh Near, ArrayMesh Far) Mesh(Look l) { if (cache.TryGetValue(l, out var m)) return m; if (cache.Count > 90) cache.Clear(); return cache[l] = Lite ? (Merge(l, 2, 2), Merge(l, 3, 4)) : (Merge(l, 0, 2), Merge(l, 2, 4)); }
         /// <summary>Personne figée dans un geste (conducteurs, passagers) : un maillage simple, sans squelette. `at` : déplacement final.</summary>
-        public static ArrayMesh Statue(Look l, string clip, float t, int lod, Vector3 at, float hips = 0, Hold hold = null) { Load(); var c = Move(clip); return Merge(l, lod, lod + 1, (c, t % c.Length, at, hips, hold)); }
+        public static ArrayMesh Statue(Look l, string clip, float t, int lod, Vector3 at, float hips = 0, Hold hold = null) { Load(); var c = Move(clip); if (Lite) lod = Mathf.Max(lod, 3); return Merge(l, lod, lod + 1, (c, t % c.Length, at, hips, hold)); }
         /// <summary>Mains sur un volant ou un guidon : poignets, dans le repère du corps (zéro : mains libres), buste penché (radians), jambes allongées (0 à 1).</summary>
         public sealed class Hold { public Vector3 L, R; public float Lean, Stretch; }
         /// <summary>Penche le buste et amène les mains sur leurs prises, en partant du geste en cours.</summary>
@@ -135,7 +150,7 @@ namespace MarlowBay
             var v = new List<Vector3>(); var n = new List<Vector3>(); var uv = new List<Vector2>(); var col = new List<Color>(); var c0 = new List<float>(); var c1 = new List<float>(); var ix = new List<int>();
             foreach (var m in all) { var a = m.SurfaceGetArrays(0); int o = v.Count; v.AddRange((Vector3[])a[(int)Godot.Mesh.ArrayType.Vertex]); n.AddRange((Vector3[])a[(int)Godot.Mesh.ArrayType.Normal]); uv.AddRange((Vector2[])a[(int)Godot.Mesh.ArrayType.TexUV]); col.AddRange((Color[])a[(int)Godot.Mesh.ArrayType.Color]); c0.AddRange((float[])a[(int)Godot.Mesh.ArrayType.Custom0]); c1.AddRange((float[])a[(int)Godot.Mesh.ArrayType.Custom1]); foreach (int i in (int[])a[(int)Godot.Mesh.ArrayType.Index]) ix.Add(i + o); }
             var arr = new Godot.Collections.Array(); arr.Resize((int)Godot.Mesh.ArrayType.Max); arr[(int)Godot.Mesh.ArrayType.Vertex] = v.ToArray(); arr[(int)Godot.Mesh.ArrayType.Normal] = n.ToArray(); arr[(int)Godot.Mesh.ArrayType.TexUV] = uv.ToArray(); arr[(int)Godot.Mesh.ArrayType.Color] = col.ToArray(); arr[(int)Godot.Mesh.ArrayType.Custom0] = c0.ToArray(); arr[(int)Godot.Mesh.ArrayType.Custom1] = c1.ToArray(); arr[(int)Godot.Mesh.ArrayType.Index] = ix.ToArray();
-            var g = new ArrayMesh(); g.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arr, null, null, Extra); g.SurfaceSetMaterial(0, mat); return g;
+            var g = new ArrayMesh(); g.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arr, null, null, Extra); g.SurfaceSetMaterial(0, Mat); return g;
         }
         const Mesh.ArrayFormat Extra = (Mesh.ArrayFormat)((long)Godot.Mesh.ArrayCustomFormat.RFloat << (int)Godot.Mesh.ArrayFormat.FormatCustom0Shift | (long)Godot.Mesh.ArrayCustomFormat.RgbFloat << (int)Godot.Mesh.ArrayFormat.FormatCustom1Shift);
         /// <summary>Referme à demi les doigts, modelés tendus : la main paraît détendue le long du corps et serre ce qu'elle tient.</summary>
@@ -156,7 +171,7 @@ namespace MarlowBay
                 var p = use[i]; var map = maps[i] = new int[p.N]; Array.Fill(map, -1);
                 for (int k = first; k <= last; k++)
                 {
-                    int q = Mathf.Min(k, p.Lods.Length - 1); var (e, at, n) = p.Lods[q]; if (q > 0) err[k - first] = Mathf.Max(err[k - first], e); var ix = MemoryMarshal.Cast<byte, ushort>(data.AsSpan(at, n * 2)); var o = tris[k - first];
+                    int q = Mathf.Min(Lite && k == 2 && i > 0 ? 1 : k, p.Lods.Length - 1); var (e, at, n) = p.Lods[q]; if (q > 0) err[k - first] = Mathf.Max(err[k - first], e); var ix = MemoryMarshal.Cast<byte, ushort>(data.AsSpan(at, n * 2)); var o = tris[k - first];
                     for (int j = 0; j < n; j += 3) { int a = ix[j], b = ix[j + 1], c = ix[j + 2]; if (p == hair && p.P[a].Y > brim && p.P[b].Y > brim && p.P[c].Y > brim) continue; if (map[a] < 0) map[a] = total++; if (map[b] < 0) map[b] = total++; if (map[c] < 0) map[c] = total++; o.Add(map[a]); o.Add(map[c]); o.Add(map[b]); }
                 }
             }
@@ -166,7 +181,7 @@ namespace MarlowBay
                 var p = use[i]; var map = maps[i]; for (int j = 0; j < p.N; j++)
                 {
                     int k = map[j]; if (k < 0) continue; int z = p.Zone[j], lay = p.Layer[j]; var pos = p.P[j]; v[k] = pos; nr[k] = p.Nr[j]; if (z == (int)Zone.Skin) Curl(frame, p, j, ref v[k], ref nr[k]); var u = p.Uv[j]; if (z == (int)Zone.Eye) u += new Vector2(l.Iris % 2 * .25f, l.Iris / 2 * .25f); uv[k] = u; col[k] = Tint(tint[z], p.Ao[j] / 255f);
-                    bool body = z == (int)Zone.Skin; if (lay == 255) lay = l.Skin; else if (lay == 254) lay = 63; int deco = body ? l.Beard : z is (int)Zone.Top or (int)Zone.Legs ? l.Deco : 0; c0[k] = lay + 64 * z + 1024 * (p.Sway[j] * 31 / 255) + 32768 * deco; var r = body ? hairC : pos; c1[k * 3] = r.X; c1[k * 3 + 1] = r.Y; c1[k * 3 + 2] = r.Z;
+                    bool body = z == (int)Zone.Skin; if (lay == 255) lay = l.Skin; else if (lay == 254) lay = 63; bool arm = body && l.Beard > 15 && (p.Bone[j * 4] is 6 or 7 or 10 or 11 || p.Bone[j * 4] is HandL or HandR && p.Weight[j * 4] < 250); int deco = body ? arm ? l.Beard & 0x70 : l.Beard & 15 : z is (int)Zone.Top or (int)Zone.Legs ? l.Deco : 0; c0[k] = lay + 64 * z + 1024 * (p.Sway[j] * 31 / 255) + 32768 * deco; var r = body && !arm ? hairC : pos; c1[k * 3] = r.X; c1[k * 3 + 1] = r.Y; c1[k * 3 + 2] = r.Z;
                     for (int b = 0; b < 4; b++) { bo[k * 4 + b] = p.Bone[j * 4 + b]; we[k * 4 + b] = p.Weight[j * 4 + b] / 255f; }
                 }
             }
@@ -177,7 +192,7 @@ namespace MarlowBay
             }
             var arr = new Godot.Collections.Array(); arr.Resize((int)Godot.Mesh.ArrayType.Max); arr[(int)Godot.Mesh.ArrayType.Vertex] = v; arr[(int)Godot.Mesh.ArrayType.Normal] = nr; arr[(int)Godot.Mesh.ArrayType.TexUV] = uv; arr[(int)Godot.Mesh.ArrayType.Color] = col; arr[(int)Godot.Mesh.ArrayType.Custom0] = c0; arr[(int)Godot.Mesh.ArrayType.Custom1] = c1; if (still == null) { arr[(int)Godot.Mesh.ArrayType.Bones] = bo; arr[(int)Godot.Mesh.ArrayType.Weights] = we; } arr[(int)Godot.Mesh.ArrayType.Index] = tris[0].ToArray();
             var lods = new Godot.Collections.Dictionary(); float prev = err[0]; for (int k = 1; k < tris.Length; k++) if (tris[k].Count < tris[k - 1].Count) { prev = Mathf.Max(err[k], prev + .0005f); lods[prev] = tris[k].ToArray(); }
-            var m = new ArrayMesh(); m.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arr, null, lods, Extra); m.SurfaceSetMaterial(0, mat); return m;
+            var m = new ArrayMesh(); m.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arr, null, lods, Extra); m.SurfaceSetMaterial(0, Mat); return m;
         }
     }
 }

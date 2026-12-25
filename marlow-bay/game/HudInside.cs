@@ -36,8 +36,4 @@ namespace MarlowBay
         public void CarOffer(VehicleSpec v, int paint) { badge = "car"; Open(v.Name, $"{v.Class}. Top speed {v.TopSpeed * 3.6f:0} km/h, rating {Tuning.Rating(v, Tuning.Sheet(null), 1)}. You have ${g.Save.Money:N0}.", ($"Buy {v.Name}  ${v.Price:N0}", () => { if (!g.Economy.BuyVehicle(v.Id, paint)) { Toast("You can't afford that."); return; } g.Retrieve(g.Save.Vehicles[^1]); Close(); Toast(v.Name + " is yours. It is waiting outside."); g.SaveNow(false); }), ("Leave", Close)); }
         public void MyCar(OwnedVehicle o, Vehicle shown) { badge = "car"; Open(shown.Stock.Name, $"Class {Tuning.Class(shown.Rating)}, rating {shown.Rating}.", ("Bring it out front", () => { Close(); g.Retrieve(o); }), ("Leave", Close)); }
     }
-
-    /// <summary>Changement d'apparence (voir CharacterCreator).</summary>
-    public static class Dresser { public static void Open(Game g, string tab) => g.Hud.Shop(g.City.Nearest(LotKind.Clothes, g.Inn.Street)); }
-    public sealed class Heists { public Heists(Game g) { } public void Tick(float dt) { } public bool CanRob(Room r) => false; public void Till(Room r) { } public void Vault(Room r) { } }
 }

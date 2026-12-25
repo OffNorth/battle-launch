@@ -29,6 +29,8 @@ vec3 bump(vec3 n, vec3 p, vec2 uv, vec2 t) {
 }
 float line(float x, float w) { float d = abs(x), e = fwidth(x); return 1.0 - smoothstep(w - e, w + e, d); }
 
+#include "res://game/shaders/tattoo.gdshaderinc"
+
 void fragment() {
 	float layer = v_info.x, zone = v_info.y, deco = v_info.z;
 	vec3 tint = COLOR.rgb, c = tint, n = normalize(NORMAL); float ao = COLOR.a, rough = 0.85, spec = 0.35, metal = 0.0;
@@ -36,8 +38,9 @@ void fragment() {
 	if (zone < 0.5) { // peau
 		vec3 m = to_lin(texture(tex_color, vec3(UV, 41.0)).rgb); c = t.rgb * tint; vec3 hair = v_rest;
 		float g = dot(t.rgb, vec3(0.3, 0.6, 0.1)); vec2 h = vec2(dFdx(g), dFdy(g));
+		if (deco > 15.5) { c = mix(c, vec3(0.012, 0.022, 0.03), tattoo(v_rest, floor(deco / 16.0 + 0.1)) * 0.82); rough = 0.52; spec = 0.4; } else {
 		c = mix(c, hair * 0.7 * (0.6 + g), clamp(m.r * 1.15, 0.0, 0.92)); c = mix(c, hair * 0.8, m.g * deco / 15.0 * 0.95); c = mix(c, hair * 0.6, m.b * 0.92);
-		rough = mix(0.52, 0.8, max(m.g * deco / 15.0, m.b)); spec = 0.4;
+		rough = mix(0.52, 0.8, max(m.g * deco / 15.0, m.b)); spec = 0.4; }
 		BACKLIGHT = vec3(0.11, 0.035, 0.02) * (0.4 + c);
 	} else if (zone > 5.5 && zone < 6.5) { // cheveux
 		if (t.g < 0.42) discard;

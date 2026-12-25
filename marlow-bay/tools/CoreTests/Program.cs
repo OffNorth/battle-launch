@@ -8,7 +8,7 @@ using MarlowBay.Core;
 static class Program
 {
     static int failed, passed;
-    static void Test(string name, Action a) { try { a(); passed++; Console.WriteLine("ok    " + name); } catch (Exception e) { failed++; Console.WriteLine("ECHEC " + name + " : " + e.Message); } }
+    static string only; static void Test(string name, Action a) { if (only != null && !name.Contains(only)) return; try { a(); passed++; Console.WriteLine("ok    " + name); } catch (Exception e) { failed++; Console.WriteLine("ECHEC " + name + " : " + e.Message); } }
     static void Is(bool c, string m) { if (!c) throw new Exception(m); }
 
     static bool Inside(Lot l, P2 p) => !l.Open && l.Contains(p, -.02f);
@@ -18,7 +18,7 @@ static class Program
     static float Seconds(RouteFollower f) { float t = 0; while (!f.Done) { float v = Math.Max(2, f.Cap); f.Advance(v * .1f); t += .1f; } return t; }
 
     static int Main(string[] args)
-    {
+    { foreach (var a in args) if (a.StartsWith("--only=")) only = a[7..];
         if (args.Length > 1 && args[0] == "load") return Load.Run(args[1], args.Length > 2 ? int.Parse(args[2]) : 8).Result;
         if (Array.IndexOf(args, "net") >= 0) { NetTests.All(Test); Console.WriteLine($"\n{passed} réussis, {failed} en échec"); return failed == 0 ? 0 : 1; }
         var city = new City();
@@ -265,6 +265,12 @@ static class Program
         {
             var m = Story.Build(city).First(x => x.Id == "s1"); var r = new MissionRunner(); r.Begin(m); Is(r.Tick(.1f, new PlayerState { InVehicle = true, VehicleHealth = 10 }) == MissionEvent.Failed, "cargaison"); r.Begin(m); Is(r.Tick(9999, new PlayerState()) == MissionEvent.Failed, "temps");
         });
+        Test("apparence : choix permis, prix, armoire, remise en ordre", () =>
+        {
+            var r = new Rng(5); for (int i = 0; i < 400; i++) { var m = new List<int>(); int n = r.Range(0, 30); for (int k = 0; k < n; k++) m.Add(r.Range(-3, 40)); var c = Self.Clean(m); Is(c.Count == Self.Count, "taille"); foreach (var row in Self.Rows) Is(c[(int)row.Id] >= 0 && c[(int)row.Id] < row.Count, row.Name); Is(c[0] == 0 || c[(int)Trait.Beard] == 0, "barbe"); Is(string.Join(",", Self.Clean(c)) == string.Join(",", c), "instable"); }
+            for (int i = 0; i < Self.Count; i++) Is(Self.Of((Trait)i) != null, "trait " + (Trait)i); for (int i = 0; i < 8; i++) foreach (var o in Catalog.Outfits) { var m = Self.From(i, o); Is(string.Join(",", Self.Clean(m)) == string.Join(",", m), "persona " + i + " " + o.Id); }
+            var s = new SaveData { Money = 1000 }; s.Sanitize(); var e = new Economy(s); var want = new List<int>(s.Me); want[(int)Trait.Watch] = 1; Is(Self.Pay(e, want) && s.Money == 650, "montre " + s.Money); want = new List<int>(s.Me); want[(int)Trait.Watch] = 0; Is(Self.Pay(e, want) && s.Money == 650, "ôter"); want[(int)Trait.Watch] = 1; Is(Self.Pay(e, want) && s.Money == 650, "remettre"); want = new List<int>(s.Me); want[(int)Trait.Watch] = 2; Is(!Self.Pay(e, want) && s.Me[(int)Trait.Watch] == 1 && s.Money == 650, "trop cher");
+        });
         Test("armes : achat, munitions, sauvegarde remise en ordre", () =>
         {
             var s = new SaveData(); s.Weapons.Clear(); s.Money = 100000; var e = new Economy(s); foreach (var w in Arsenal.All) Is(e.BuyWeapon(w.Id), "achat " + w.Id); Is(s.Weapons.Count == Arsenal.All.Length, "nombre"); var p = s.Weapons[0]; var spec = Arsenal.Of(p.Id); p.Loaded = 0; p.Ammo = 5; Is(!Arsenal.Spend(p) && Arsenal.CanReload(p), "chargeur vide"); Arsenal.Reload(p); Is(p.Loaded == 5 && p.Ammo == 0, "recharge partielle");
@@ -283,7 +289,7 @@ static class Program
         Test("marqueurs accessibles", () => { foreach (var p in city.TideMarkers) Is(!Inside(city, p) && (City.OnLand(p) || Map.Look(p).Y > Map.WaterLevel(p) - 9), "inaccessible " + p); });
         Test("itinéraire depuis n'importe où : montagne, mer, lac, en l'air", () => { double worst = 0; int n = 0; var goal = city.Lots[40].Curb; for (float x = Map.MinX + 60; x < Map.MaxX; x += 210) for (float z = Map.MinZ + 60; z < Map.MaxZ; z += 210) foreach (float y in new[] { float.NaN, 0f, 60f }) { var w = System.Diagnostics.Stopwatch.StartNew(); var r = Routes.Drive(new P2(x, z), goal, null, y); worst = Math.Max(worst, w.Elapsed.TotalMilliseconds); n++; Is(r != null && r.Points.Count > 1 && P2.Distance(r.Target, goal) < 40, $"raté depuis {x},{z},{y}"); } Console.WriteLine($"      {n} trajets, le plus long à calculer : {worst:0.0} ms"); });
 
-        NetTests.All(Test);
+        JobTests.All(city, Test); RoomTests.All(city, Test); NetTests.All(Test);
         Console.WriteLine($"\n{passed} réussis, {failed} en échec"); return failed == 0 ? 0 : 1;
     }
 }

@@ -6,11 +6,11 @@ namespace MarlowBay.Core
     /// <summary>Contenu des messages entre joueurs.</summary>
     public static class Talk
     {
-        public const byte State = 10, Shot = 11, Hit = 12, Down = 13, Say = 14, World = 15, Boom = 16, Took = 17;
+        public const byte State = 10, Shot = 11, Hit = 12, Down = 13, Say = 14, World = 15, Boom = 16, Took = 17, Cops = 18, Style = 19;
         public static readonly string[] Lines = { "Follow me!", "Over here!", "Get in!", "Wait for me!", "Race you!", "Constables!", "Nice one!", "Sorry!", "Thanks!", "See you!" };
     }
 
-    [Flags] public enum Mark3 { None = 0, Aiming = 1, Swimming = 2, Canopy = 4, Braking = 8, Falling = 16, Hunted = 32 }
+    [Flags] public enum Mark3 { None = 0, Aiming = 1, Swimming = 2, Canopy = 4, Braking = 8, Falling = 16, Hunted = 32, Working = 64, Indoors = 128 }
 
     /// <summary>Ce qu'un joueur montre aux autres à un instant donné : lui-même, et son véhicule s'il conduit.</summary>
     public struct Snap

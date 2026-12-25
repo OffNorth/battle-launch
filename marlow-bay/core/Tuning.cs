@@ -70,6 +70,8 @@ namespace MarlowBay.Core
         public static string Class(int rating) => rating >= 800 ? "S" : rating >= 680 ? "A" : rating >= 560 ? "B" : rating >= 440 ? "C" : "D";
         /// <summary>Prix de ce qui change entre deux préparations : on ne paie que les pièces nouvelles.</summary>
         public static int Cost(List<int> from, List<int> to) { int sum = 0; for (int i = 0; i < Count; i++) { int a = Get(from, (Part)i), b = Get(to, (Part)i); if (a != b && b >= 0) sum += Parts[Index((Part)i)].Options[b].price; } return sum; }
+        /// <summary>Rang d'une option par son prix : 0 d'origine, 1 la moins chère… Les teintes, toutes au même prix, restent à 1.</summary>
+        public static int Step(Part p, int v) { var o = Parts[Index(p)].Options; if (v <= 0 || v >= o.Length) return 0; int n = 1; for (int i = 1; i < o.Length; i++) { if (o[i].price >= o[v].price) continue; bool seen = false; for (int k = 1; k < i; k++) if (o[k].price == o[i].price) seen = true; if (!seen) n++; } return n; }
         static int Index(Part p) { for (int i = 0; i < Parts.Length; i++) if (Parts[i].Id == p) return i; return 0; }
     }
 }

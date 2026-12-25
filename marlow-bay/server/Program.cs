@@ -13,10 +13,10 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
-// Relais Internet de Marlow Bay. Il met en relation des joueurs qui ont le même code et n'enregistre rien : ni compte, ni adresse, ni partie.
-// Réglages (variables d'environnement, toutes facultatives) : PORT, MAX_ROOMS, MAX_PER_ADDRESS, MAX_TRIES.
+// Relais Internet de Marlow Bay. Il met en relation des joueurs, juge les missions et tient les classements (pseudo et numéro anonyme). Ni compte, ni adresse, ni partie enregistrés.
+// Réglages (variables d'environnement, toutes facultatives) : PORT, MAX_ROOMS, MAX_PER_ADDRESS, MAX_TRIES, DATA_DIR (dossier des classements ; sans lui ils repartent à zéro au redémarrage).
 int Env(string n, int d) => int.TryParse(Environment.GetEnvironmentVariable(n), out int v) && v > 0 ? v : d;
-int port = Env("PORT", 8080), perAddress = Env("MAX_PER_ADDRESS", 24), perMinute = Env("MAX_TRIES", 30); var relay = new Relay(() => Codes.Random(RandomNumberGenerator.GetInt32), Env("MAX_ROOMS", 100)); var gate = new object(); var clock = System.Diagnostics.Stopwatch.StartNew(); double Now() => clock.Elapsed.TotalSeconds;
+int port = Env("PORT", 8080), perAddress = Env("MAX_PER_ADDRESS", 24), perMinute = Env("MAX_TRIES", 30); var relay = new Relay(() => Codes.Random(RandomNumberGenerator.GetInt32), Env("MAX_ROOMS", 100), new City(), () => (uint)RandomNumberGenerator.GetInt32(int.MaxValue) * 2u ^ (uint)RandomNumberGenerator.GetInt32(int.MaxValue), () => (int)(DateTime.UtcNow - new DateTime(2025, 1, 6)).TotalDays); var gate = new object(); var clock = System.Diagnostics.Stopwatch.StartNew(); double Now() => clock.Elapsed.TotalSeconds;
 var open = new ConcurrentDictionary<string, int>(); var tries = new ConcurrentDictionary<string, (double since, int n)>();
 
 var b = WebApplication.CreateSlimBuilder(args); b.Logging.ClearProviders(); b.Logging.AddSimpleConsole(); b.Logging.SetMinimumLevel(LogLevel.Warning); b.WebHost.ConfigureKestrel(k => { k.ListenAnyIP(port); k.Limits.MaxRequestBodySize = 1024; k.AddServerHeader = false; });
@@ -30,6 +30,11 @@ app.Map("/play", async (HttpContext c) =>
     try { using var ws = await c.WebSockets.AcceptWebSocketAsync(); await new Player(ws, relay, gate, Now).Run(app.Lifetime.ApplicationStopping); } finally { Done(who); }
 });
 using var broom = new Timer(_ => { lock (gate) relay.Sweep(Now()); double t = Now(); foreach (var (k, o) in tries) if (t - o.since > 120) tries.TryRemove(k, out var _); }, null, 1000, 1000);
+string dir = Environment.GetEnvironmentVariable("DATA_DIR"), file = string.IsNullOrEmpty(dir) ? null : System.IO.Path.Combine(dir, "boards.bin"); byte[] kept = null;
+if (file != null) try { System.IO.Directory.CreateDirectory(dir); if (System.IO.File.Exists(file)) lock (gate) relay.Boards.Load(System.IO.File.ReadAllBytes(file)); } catch (Exception e) { Console.Error.WriteLine("boards: " + e.GetType().Name); }
+// Écrit à côté puis remplace : une coupure ne laisse jamais un fichier à moitié plein.
+void Keep() { if (file == null) return; byte[] d; lock (gate) d = relay.Boards.Save(); if (kept != null && d.AsSpan().SequenceEqual(kept)) return; try { System.IO.File.WriteAllBytes(file + ".new", d); System.IO.File.Move(file + ".new", file, true); kept = d; } catch (Exception e) { Console.Error.WriteLine("boards: " + e.GetType().Name); } }
+using var pulse = new Timer(_ => { lock (gate) relay.Tick(Now()); }, null, 100, 100); using var scribe = new Timer(_ => Keep(), null, 20000, 20000); app.Lifetime.ApplicationStopping.Register(Keep);
 await app.RunAsync();
 
 void Done(string who) { if (open.AddOrUpdate(who, 0, (_, n) => n - 1) <= 0) open.TryRemove(new System.Collections.Generic.KeyValuePair<string, int>(who, 0)); }

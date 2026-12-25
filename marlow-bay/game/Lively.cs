@@ -111,7 +111,7 @@ namespace MarlowBay
         public void WearJob(int look, Job job)
         {
             var r = new Rng(look % 36 + 1); int skin = r.Pick(Skins), hair = r.Pick(Hairs), style = r.Range(0, 3); if (style == 2) style = 1; var (top, legs, hat, e) = job switch { Job.Docker or Job.Worker => (r.Pick(Tops), 0x33475B, 0xE0A030, Extra.Vest), Job.Mechanic => (0x3F5F7F, 0x3F5F7F, -1, Extra.None), Job.Cook => (0xF1F1EC, 0x3E4246, 0xF1F1EC, Extra.Apron), _ => (0xE8EEF2, 0x2B3A4A, -1, Extra.Tie) };
-            if (Art.Rich) Put(Design(look, look % 3 == 0, 34, 1, job, null, skin, hair, top, legs, 0x2A2522, hat, style, e), look, 34, 1); else Wear(skin, hair, top, legs, 0x2A2522, hat, style, e);
+            Put(Design(look, look % 3 == 0, 34, 1, job, null, skin, hair, top, legs, 0x2A2522, hat, style, e), look, 34, 1);
         }
     }
 }

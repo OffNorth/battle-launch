@@ -97,7 +97,7 @@ namespace MarlowBay
             float gl = 0, gr = 0, gd = 0; if (ground) { gl = Under(left, y); gr = Under(right, y); gd = Mathf.Clamp((Under(new Vector3(0, 0, -.3f), y) - Under(new Vector3(0, 0, .3f), y)) / .6f, -.5f, .5f); }
             float s = U.Exp(18, dt); footL = Mathf.Lerp(footL, gl, s); footR = Mathf.Lerp(footR, gr, s); grade = Mathf.Lerp(grade, gd, U.Exp(10, dt)); pelvis = Mathf.Lerp(pelvis, Mathf.Clamp(Mathf.Min(footL, footR), -.3f, 0), U.Exp(14, dt)); float w = footW;
             if (w <= .01f || Mathf.Abs(footL) + Mathf.Abs(footR) + dip * 4 + Mathf.Abs(grade) + Mathf.Abs(leanSide) + Mathf.Abs(leanFwd) < .006f) return;
-            var f = woman ? People.Woman : People.Man; hip.Y += pelvis * w - Mathf.Max(0, dip) * w; var tilt = new Quaternion(Vector3.Right, Mathf.Atan(grade) * w);
+            var f = Frame; hip.Y += pelvis * w - Mathf.Max(0, dip) * w; var tilt = new Quaternion(Vector3.Right, Mathf.Atan(grade) * w);
             People.Leg(q, f, hip, 13, left + Vector3.Up * footL * w, (tilt * turnL).Normalized(), w); People.Leg(q, f, hip, 17, right + Vector3.Up * footR * w, (tilt * turnR).Normalized(), w);
         }
     }

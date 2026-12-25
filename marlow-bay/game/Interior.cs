@@ -20,7 +20,7 @@ namespace MarlowBay
 
         public bool Enter(Lot l, int floor = 0)
         {
-            if (g.Law.State == LawState.Pursuit && l.Kind != LotKind.Police) { g.Hud.Toast("Not with the constables behind you."); return false; } if (!g.Society.IsOpen(l)) { g.Hud.Toast($"{l.Name} is closed. Opens at {(int)g.Society.Venues[l.Id].Opens}:00."); return false; }
+            if (g.Law.State == LawState.Pursuit && g.Duty?.Lot != l && l.Kind != LotKind.Police) { g.Hud.Toast("Not with the constables behind you."); return false; } if (!g.Society.IsOpen(l) && g.Duty?.Lot != l) { g.Hud.Toast($"{l.Name} is closed. Opens at {(int)g.Society.Venues[l.Id].Opens}:00."); return false; }
             Drop(); if (!Active) door = l.Door; Now?.QueueFree(); Lot = l; Floor = floor; g.Guns.PutAway(); Now = Room.Create(g, this, l, floor); Me.Teleport(Now.GlobalTransform * Now.Gate); Face(-Now.GlobalBasis.Z); g.Cam.Snap(Me); g.Cam.Pitch = 10; Hide(true); g.Hud.Blink(); Now.Fill(); return true;
         }
         public void Leave()
@@ -98,7 +98,7 @@ namespace MarlowBay
     {
         /// <summary>Qui occupe une place : le joueur, ou quelqu'un d'autre.</summary>
         public static readonly object Player = new(), Me = new();
-        public Human Look; public Citizen Who; public Room Room; public Room.Chair Chair; public Room.Post Job; public bool Leaving, Dead; readonly Queue<Vector3> path = new(); Vector3? face; float age, say, act, bite; string rest; Label3D bubble; MeshInstance3D dish; int seed; public bool Idle => path.Count == 0; public float Fear;
+        public Human Look; public Citizen Who; public Room Room; public Room.Chair Chair; public Room.Post Job; public bool Leaving, Dead, Crew; readonly Queue<Vector3> path = new(); Vector3? face; float age, say, act, bite; string rest; Label3D bubble; MeshInstance3D dish; int seed; public bool Idle => path.Count == 0; public float Fear;
         public static Patron Create(Room r, Citizen who, int seed, Job? job)
         {
             var p = new Patron { Room = r, Who = who, seed = seed, Name = "Patron" }; r.AddChild(p); p.Look = Human.Create(p); if (job is { } j) p.Look.WearJob(seed, j); else if (who != null) p.Look.Wear(who); else p.Look.WearRandom(seed); p.age = seed % 17; return p;
@@ -117,7 +117,7 @@ namespace MarlowBay
         public void Tick(float dt, Vector3 me)
         {
             age += dt; if (say > 0 && (say -= dt) <= 0) { bubble.Visible = false; Look.Speaking = false; } float d = me.DistanceTo(Position); Look.Watch = d < 2.6f && (age + seed) % 9 < 6 ? Room.ToGlobal(me + Vector3.Up * 1.6f) : null; if (act > 0 && (act -= dt) <= 0) Look.Act = null;
-            if (Fear > 0) { Fear -= dt; if (Chair == null) { path.Clear(); Look.Speed = 0; Look.Pose = Job != null ? Pose.Move : Pose.Cower; Look.Hands = Job != null ? Raised : null; if (Fear <= 0) Look.Hands = null; return; } }
+            if (Fear > 0 && !Crew) { Fear -= dt; if (Chair == null) { path.Clear(); Look.Speed = 0; Look.Pose = Job != null ? Pose.Move : Pose.Cower; Look.Hands = Job != null ? Raised : null; if (Fear <= 0) Look.Hands = null; return; } }
             if (path.Count > 0)
             {
                 var to = path.Peek() - Position; to.Y = 0; float l = to.Length(); if (l < .12f) { path.Dequeue(); if (path.Count == 0) { Look.Speed = 0; if (Leaving) Dead = true; if (Chair != null) Sit(Chair); } return; }
@@ -130,6 +130,7 @@ namespace MarlowBay
             if (face is { } f) { var o = f - Position; o.Y = 0; if (o.LengthSquared() > .01f) Basis = Basis.Orthonormalized().Slerp(Basis.LookingAt(o.Normalized(), Vector3.Up), U.Exp(7, dt)).Orthonormalized(); }
             if (Job != null && !Job.Waits && Job.A.DistanceTo(Job.B) > .3f && age > 7) { age = -seed % 4; bool b = Position.DistanceTo(Job.A) < Position.DistanceTo(Job.B); path.Enqueue(b ? Job.B : Job.A); return; }
             if (Job != null) { face = d < 3 && Job.Meets ? me : Position + Job.Face; if (act <= 0) Look.Act = Job.Act is "talk" or "dance" ? null : (age % 6 < 3 ? Job.Act : null); Look.Pose = Job.Act == "dance" ? Pose.Dance : Job.Act == "talk" ? Pose.Talk : Job.Act == "dance" ? Pose.Dance : Pose.Move; return; }
+            if (Crew) { Look.Pose = Pose.Move; return; }
             Look.Pose = rest switch { "dance" => Pose.Dance, "talk" => Pose.Talk, "phone" => Pose.Phone, "lift" => Pose.Lift, "stretch" => Pose.Stretch, "run" => Pose.Move, _ => Pose.Move }; if (rest == "run") Look.Speed = 2.6f; if (rest == "look" && act <= 0) { Look.Act = age % 10 < 4 ? "pick" : null; }
         }
     }

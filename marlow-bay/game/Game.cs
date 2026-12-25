@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
@@ -101,17 +102,18 @@ namespace MarlowBay
         {
             GetTree().Paused = true; GetViewport().Disable3D = true; /* pas ProcessMode.Disabled : Jolt donnerait des positions invalides aux corps créés ainsi */ var splash = Splash.Create(this); async Task Frame() => await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); bool Gone() => !IsInstanceValid(this) || !IsInsideTree();
             async Task<bool> Away(Task t) { while (!t.IsCompleted) { await Frame(); if (Gone()) return false; } if (t.IsFaulted) GD.PushError(t.Exception.InnerException?.ToString()); return !Gone(); }
-            await Frame(); await Frame(); if (Gone()) return; Art.Init(); Save = SaveFile.Load(); if (Save.Quality < 0) Save.Quality = Quality.Suggest(); int back = Trial.Failed(); bool eased = back >= 0 && back < Save.Quality; if (eased) { Save.Quality = back; Save.GfxTop = Mathf.Max(1, back); } Trial.Begin(Mathf.Max(0, Save.Quality - 1)); splash.Show(.05f, "Mixing the paint"); await Frame(); if (Gone()) return; Art.SetRich(Save.Quality > 0); Economy = new Economy(Save); Clock.Day = Save.Day; Clock.Hour = Save.Hour; Weather = new WeatherSystem(Save.Day * 31 + 4);
+            await Frame(); await Frame(); if (Gone()) return; Art.Init(); Save = SaveFile.Load(); Save.Me ??= Self.From(Save.Persona, Catalog.Outfit(Save.Outfit)); if (Save.Quality < 0) Save.Quality = Quality.Suggest(); int back = Trial.Failed(); bool eased = back >= 0 && back < Save.Quality; if (eased) { Save.Quality = back; Save.GfxTop = Mathf.Max(1, back); } Trial.Begin(Mathf.Max(0, Save.Quality - 1)); splash.Show(.05f, "Mixing the paint"); await Frame(); if (Gone()) return; Art.SetRich(Save.Quality > 0); Economy = new Economy(Save); Clock.Day = Save.Day; Clock.Hour = Save.Hour; Weather = new WeatherSystem(Save.Day * 31 + 4);
             splash.Show(.15f, "Drawing the coastline"); if (!await Away(Task.Run(() => City = new City()))) return; Missions = Story.Build(City); World = World3D.Create(City); splash.Show(.3f, "Paving the streets"); var build = Task.Run(World.Reckon);
             if (!await Away(Task.Run(() =>
             {
                 Society = new Society(City, Society.Size, 11); Society.Import(SaveFile.LoadLives()); for (int i = 0; i < Mathf.Min(Save.KnownIds.Count, Save.KnownOpinions.Count); i++) if (Save.KnownIds[i] >= 0 && Save.KnownIds[i] < Society.People.Count) Society.People[Save.KnownIds[i]].Relations[Citizen.PlayerId] = Mathf.Clamp(Save.KnownOpinions[i], -1, 1); Society.Start(Clock.Total);
             })) || !await Away(build)) return;
             Env = Env.Create(this); Finish = Finish.Create(this); AddChild(World); foreach (int n in World.Raise()) { splash.Show(.55f + .3f * n / World3D.Steps, n < 3 ? "Planting the trees" : "Raising the skyline"); await Frame(); if (Gone()) return; }
-            splash.Show(.87f, "Waking everyone up"); await Frame(); if (Gone()) return; Cam = FollowCamera.Create(this); Player = Player.Create(this); Player.Health = Save.Health; Player.Look.WearOutfit(Catalog.Outfit(Save.Outfit), Save.Persona); Police = Police.Create(this); Population = Population.Create(this); Birds = Birds.Create(this); Inn = new Interior(this); Heists = new Heists(this); Boarding = new Boarding(this); Fx = Fx.Create(this); Guns = new Guns(this); Garrison = new Garrison(this); Race = new Racing(this); Drift = new Drifting(this); Online = Online.Create(this); var at = new P2(Save.X, Save.Z); Player.Teleport(U.V(at, U.GroundY(at) + .1f));
+            splash.Show(.87f, "Waking everyone up"); await Frame(); if (Gone()) return; Cam = FollowCamera.Create(this); Player = Player.Create(this); Player.Health = Save.Health; Player.Look.WearMe(Save.Me); Police = Police.Create(this); Population = Population.Create(this); Birds = Birds.Create(this); Inn = new Interior(this); Heists = new Heists(this); Boarding = new Boarding(this); Fx = Fx.Create(this); Guns = new Guns(this); Garrison = new Garrison(this); Race = new Racing(this); Drift = new Drifting(this); Online = Online.Create(this); var at = new P2(Save.X, Save.Z); Player.Teleport(U.V(at, U.GroundY(at) + .1f));
             splash.Show(.9f, "Parking the cars"); foreach (int _ in Vehicle.Warm(Population, Population.Common)) { await Frame(); if (Gone()) return; } while (World.Fill(at, 170)) { await Frame(); if (Gone()) return; }
             if (!await Away(Task.Run(Tidy))) return; Hud = Hud.Create(this); ApplySettings(); Player.Teleport(U.V(at, U.GroundY(at) + .1f)); Cam.Snap(Player); BuildMarkers();
             Economy.MoneyChanged += (d, why) => { Hud.Toast((d > 0 ? "+$" : "-$") + Mathf.Abs(d) + "  " + why); if (d > 0) Sfx.Chime(); }; Law.Changed += OnLaw; Hud.Toast(Save.MissionsDone.Count == 0 ? "Welcome to Marlow Bay. Walk to the amber light to start your first job." : "Welcome back to Marlow Bay."); if (eased) Hud.Toast($"The game stopped suddenly last time. Graphics are now on {Quality.Names[Save.Quality]}."); GetTree().Paused = false; ready = true;
+            if (Save.MissionsDone.Count > 0) Save.Made = true; if (!Save.Made && OS.GetCmdlineUserArgs().Length == 0) Dresser.Open(this, Dresser.Place.New, "Body");
             foreach (var arg in OS.GetCmdlineUserArgs()) if (arg == "--autotest") { Save.AutoGfx = false; Quality.Hold = DisplayServer.GetName() != "headless"; AddChild(new AutoTest()); } else if (arg.StartsWith("--studio=")) { Save.AutoGfx = false; Quality.Hold = DisplayServer.GetName() != "headless"; AddChild(new Studio()); }
             GetViewport().Disable3D = false; splash.Show(1, "Welcome"); for (int i = 0; i < 4; i++) { await Frame(); if (Gone()) return; } splash.QueueFree();
         }
@@ -136,7 +138,7 @@ namespace MarlowBay
             Boarding.Finish(); SaveNow(false); ready = false; Hud.Close(); Input.Clear(); Hud.Visible = false; Hud.ProcessMode = ProcessModeEnum.Disabled; GetTree().Paused = true; GetViewport().Disable3D = true; var splash = Splash.Create(this); splash.Show(.05f, "Packing up the city"); await Frame(); await Frame(); if (Gone() || !await Away(World.Settle())) return;
             Population.Emptying = true; World.Clear(); Population.Emptying = false; await Frame(); await Frame(); if (Gone() || !await Away(Task.Run(Tidy))) return; splash.Show(.2f, "Mixing the paint"); await Frame(); if (Gone()) return; Save.Quality = level; Art.SetRich(level > 0); splash.Show(.3f, "Paving the streets"); if (!await Away(Task.Run(World.Reckon))) return;
             foreach (int n in World.Raise()) { splash.Show(.35f + .4f * n / World3D.Steps, n < 3 ? "Planting the trees" : "Raising the skyline"); await Frame(); if (Gone()) return; }
-            splash.Show(.8f, "Waking everyone up"); await Frame(); if (Gone()) return; Human.ForgetGuns(); Player.Look.Rearm(); Population.Redress(); Online.Redress(); Player.Look.WearOutfit(Catalog.Outfit(Save.Outfit), Save.Persona); splash.Show(.88f, "Parking the cars"); foreach (int _ in Vehicle.Warm(Population, Population.Common)) { await Frame(); if (Gone()) return; } while (World.Fill(Player.Pos, 170)) { await Frame(); if (Gone()) return; }
+            splash.Show(.8f, "Waking everyone up"); await Frame(); if (Gone()) return; Human.ForgetGuns(); Player.Look.Rearm(); Population.Redress(); Online.Redress(); Player.Look.WearMe(Save.Me); splash.Show(.88f, "Parking the cars"); foreach (int _ in Vehicle.Warm(Population, Population.Common)) { await Frame(); if (Gone()) return; } while (World.Fill(Player.Pos, 170)) { await Frame(); if (Gone()) return; }
             if (!await Away(Task.Run(Tidy))) return; ApplySettings(); Hud.ProcessMode = ProcessModeEnum.Always; Hud.Visible = true; GetTree().Paused = false; GetViewport().Disable3D = false; ready = true; SaveNow(false); Hud.Toast("Graphics: " + Quality.Names[level]); splash.Show(1, "Welcome"); for (int i = 0; i < 4; i++) { await Frame(); if (Gone()) return; } splash.QueueFree();
         }
         /// <summary>Rend au système la mémoire de travail d'un chargement : plusieurs centaines de Mo, précieux sur téléphone.</summary>
@@ -158,11 +160,11 @@ namespace MarlowBay
             {
                 bool back = Input.Brake && v.Forward < 1.5f; v.Throttle = Input.Gas ? 1 : back ? -.8f : 0; v.BrakeInput = Input.Brake && !back ? 1 : 0; v.Handbrake = Input.Handbrake; float turn = Mathf.Clamp(Input.Steer * Save.SteerSensitivity, -1, 1); v.Steer = turn * Mathf.Lerp(.4f, 1, Mathf.Abs(turn)); /* fin au centre, franc en butée */ if (v.IsAir) { v.Stick = Input.Move.Y; v.Lift = Input.Gas ? 1 : Input.Brake ? -1 : 0; v.Trigger = v.Spec.Armed && (Input.Fire || Input.Handbrake); if (v.Trigger) Guns.Cannon(v); }
                 if (v.Punctured && v.Speed > 15) v.Throttle = Mathf.Min(v.Throttle, 0);
-                if (Race.Hold) { v.Throttle = v.Steer = 0; v.BrakeInput = 1; v.Handbrake = false; }
-                if (v.Speed > 24 && !Race.Active && !Drift.Active && Police.SeesPlayer && Law.State == LawState.Clear && !v.IsBoat && !v.IsAir) { reckless += dt; if (reckless > 2.5f) { reckless = 0; Report(Crime.RecklessDriving, "Speeding past a patrol"); } } else reckless = Mathf.Max(0, reckless - dt);
+                if (Race.Hold || Duty is { Hold: true }) { v.Throttle = v.Steer = 0; v.BrakeInput = 1; v.Handbrake = false; }
+                if (v.Speed > 24 && !Race.Active && Duty is not { Racing: true } && !Drift.Active && Police.SeesPlayer && Law.State == LawState.Clear && !v.IsBoat && !v.IsAir) { reckless += dt; if (reckless > 2.5f) { reckless = 0; Report(Crime.RecklessDriving, "Speeding past a patrol"); } } else reckless = Mathf.Max(0, reckless - dt);
             }
             for (int i = later.Count - 1; i >= 0; i--) { var (t, act, who) = later[i]; if ((t -= dt) > 0) { later[i] = (t, act, who); continue; } later.RemoveAt(i); if (IsInstanceValid(who)) act(); }
-            Online.Tick(dt); Online.Trample(); Boarding.Tick(dt); { long m0 = Meter.Go(); Guns.Tick(Input, dt); Meter.End(Meter.Of.Guns, m0); } { long m0 = Meter.Go(); Player.Tick(Input, Cam.Yaw, dt); Meter.End(Meter.Of.Player, m0); } long mw = Meter.Go(); World.Refresh(Player.Pos, LightTime, Player.Aboard is { IsAir: true } || Player.Falling ? Player.GlobalPosition.Y - U.GroundY(Player.GlobalPosition) : 0); Meter.End(Meter.Of.World, mw); { long m0 = Meter.Go(); Garrison.Tick(dt); Meter.End(Meter.Of.Garrison, m0); } Inn.Tick(dt); Heists.Tick(dt); Needs.Tick(Save, dt * GameClock.HoursPerSecond, Player.Car == null && Player.Speed > 4 ? 1 : 0); Economy.Interest(); Population.Tick(dt); { long m0 = Meter.Go(); Race.Tick(dt); Drift.Tick(dt); Police.Tick(dt); Meter.End(Meter.Of.Police, m0); } if (Ending == Fate.None && Law.Tick(dt, Player.Pos, Police.SeesPlayer, Police.Nearest, Player.Speed, v != null ? v.Id : -1) && !Police.Cuff()) Arrested(); if (Player.Health <= 0 && Ending == Fate.None) Collapse(); TickEnd(dt);
+            Online.Tick(dt); Online.Trample(); Boarding.Tick(dt); { long m0 = Meter.Go(); Guns.Tick(Input, dt); Meter.End(Meter.Of.Guns, m0); } { long m0 = Meter.Go(); Player.Tick(Input, Cam.Yaw, dt); Meter.End(Meter.Of.Player, m0); } long mw = Meter.Go(); World.Refresh(Online.Focus, LightTime, Player.Aboard is { IsAir: true } || Player.Falling ? Player.GlobalPosition.Y - U.GroundY(Player.GlobalPosition) : 0); Meter.End(Meter.Of.World, mw); { long m0 = Meter.Go(); Garrison.Tick(dt); Meter.End(Meter.Of.Garrison, m0); } Inn.Tick(dt); Heists.Tick(dt); Needs.Tick(Save, dt * GameClock.HoursPerSecond, Player.Car == null && Player.Speed > 4 ? 1 : 0); Economy.Interest(); Population.Tick(dt); { long m0 = Meter.Go(); Race.Tick(dt); Drift.Tick(dt); Police.Tick(dt); Meter.End(Meter.Of.Police, m0); } if (Ending == Fate.None && Law.Tick(dt, Player.Pos, Police.SeesPlayer, Police.Nearest, Player.Speed, v != null ? v.Id : -1) && !Police.Cuff()) Arrested(); if (Player.Health <= 0 && Ending == Fate.None) Collapse(); TickEnd(dt);
             { long m0 = Meter.Go(); TickMission(dt); TickEvents(dt); TickMarkers(); Meter.End(Meter.Of.Mission, m0); } if (Input.TakeUse()) Use(); if ((autosave -= dt) <= 0) SaveNow(false); double ms = System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds; StepMs += (ms - StepMs) * .02; StepWorst = Math.Max(StepWorst, ms);
         }
         public override void _Process(double d) { if (!ready) return; float dt = (float)d; Trial.Tick(dt); Quality.Tick(dt, GetViewport()); Tune(dt); { long m0 = Meter.Go(); Cam.Tick(Player, Input.Look, Save.LookSensitivity, dt); Meter.End(Meter.Of.Camera, m0); } Input.Look = Vector2.Zero; { long m0 = Meter.Go(); Env.Refresh(Clock, Weather, Cam.GlobalPosition, dt); Meter.End(Meter.Of.Env, m0); } Birds.Tick(dt, Player.GlobalPosition); }
@@ -171,17 +173,17 @@ namespace MarlowBay
         public void Later(float s, Action act, Node who) => later.Add((s, act, who));
 
         // ---- Missions disponibles ----------------------------------------------
-        public bool Available(Mission m) => !Save.MissionsDone.Contains(m.Id) && (m.Requires == null || Save.MissionsDone.Contains(m.Requires));
+        public bool Available(Mission m) => !InOnlineLife && !Save.MissionsDone.Contains(m.Id) && (m.Requires == null || Save.MissionsDone.Contains(m.Requires));
         public Mission NextMain() { foreach (var m in Missions) if (m.Kind == MissionKind.Main && Available(m)) return m; return null; }
 
         // ---- Action contextuelle ---------------------------------------------
         public string Prompt()
         {
-            if (Boarding.Active || Player.Falling || Ending != Fate.None) return ""; if (Inn.Active) return Inn.Prompt(); if (Player.Lift is { } lift) return lift.IsAir && lift.Alt > 16 ? "BAIL" : lift.Speed < 6 && (!lift.IsAir || lift.Alt < 1.5f) ? "EXIT" : ""; if (Player.Car is { IsAir: true } a) return a.Alt < 1.2f && a.Speed < 5 ? "EXIT" : a.Alt > 16 ? "BAIL" : ""; if (Race.Offer != null) return "RACE"; if (Drift.Offer) return "DRIFT"; if (Player.Car != null) return MissionAt() != null ? "START" : ShopAt() is Lot g && g.Kind == LotKind.Garage ? "GARAGE" : "EXIT";
+            if (Boarding.Active || Player.Falling || Ending != Fate.None) return ""; if (Duty != null && (Duty.Working || Duty.Prompt() != null)) return Duty.Working ? "" : Duty.Prompt(); if (Heists.Prompt() is { } look) return look; if (Inn.Active) return Inn.Prompt(); if (Player.Lift is { } lift) return lift.IsAir && lift.Alt > 16 ? "BAIL" : lift.Speed < 6 && (!lift.IsAir || lift.Alt < 1.5f) ? "EXIT" : ""; if (Player.Car is { IsAir: true } a) return a.Alt < 1.2f && a.Speed < 5 ? "EXIT" : a.Alt > 16 ? "BAIL" : ""; if (Race.Offer != null) return "RACE"; if (Drift.Offer) return "DRIFT"; if (Player.Car != null) return MissionAt() != null ? "START" : ShopAt() is Lot g && g.Kind == LotKind.Garage ? "GARAGE" : "EXIT";
             if (NeedsTalk()) return "TALK"; if (Online.Offer().f != null) return "RIDE"; if (MissionAt() != null) return "START"; if (Population.ClosestVehicle(Player.GlobalPosition, 2.6f) is { } near) return near.IsAir ? "FLY" : "DRIVE"; if (Garrison.Supplies) return "TAKE"; if (Population.Closest(Player.Pos, 2.6f) != null) return "TALK"; var s = ShopAt(); return s != null ? "ENTER" : Police.CanYield ? "GIVE UP" : "";
         }
         bool NeedsTalk() => Runner.Active != null && Runner.Step.Kind == StepKind.Talk && P2.Distance(Player.Pos, Runner.Step.At) < Runner.Step.Radius;
-        Mission MissionAt() { if (Runner.Active != null || Player.Speed > 4) return null; if (RandomEvent != null && P2.Distance(RandomEvent.Start, Player.Pos) < 6) return RandomEvent; foreach (var m in Missions) if (Available(m) && P2.Distance(m.Start, Player.Pos) < 6) return m; return null; }
+        Mission MissionAt() { if (Runner.Active != null || Duty != null || Player.Speed > 4) return null; if (RandomEvent != null && P2.Distance(RandomEvent.Start, Player.Pos) < 6) return RandomEvent; foreach (var m in Missions) if (Available(m) && P2.Distance(m.Start, Player.Pos) < 6) return m; return null; }
         Lot ShopAt()
         {
             if (P2.Distance(City.Terminal.Door, Player.Pos) < 3.5f) return City.Terminal;
@@ -191,7 +193,7 @@ namespace MarlowBay
 
         void Use()
         {
-            if (Boarding.Active || Player.Falling || Ending != Fate.None) return; if (Inn.Active) { Inn.Use(); return; } if (Player.Lift is { } lift) { if (lift.IsAir ? lift.Alt > 16 || lift.Alt < 1.5f && lift.Speed < 6 : lift.Speed < 6) Player.Hopoff(); else Hud.Toast(lift.IsAir ? "Too low to jump." : "Too fast to get out."); return; } if (Player.Car is { IsAir: true } a) { if (a.Alt < 1.2f && a.Speed < 5) { Cam.Interior = false; Boarding.Leave(); } else if (a.Alt > 16) BailOut(); else Hud.Toast("Land and stop first."); return; } if (NeedsTalk()) { Runner.TalkRequested = true; return; } if (Online.Offer() is { f: { } friend } seat) { Player.Hop(friend, seat.seat); Hud.Toast("Riding with " + friend.Title + "."); return; } var m = MissionAt(); if (m != null) { Hud.MissionCard(m, () => Begin(m)); return; }
+            if (Boarding.Active || Player.Falling || Ending != Fate.None) return; if (Duty != null && Duty.Prompt() != null) { Duty.Use(); return; } if (Heists.Prompt() is { } look) { if (look != "") Heists.Use(); return; } if (Inn.Active) { Inn.Use(); return; } if (Player.Lift is { } lift) { if (lift.IsAir ? lift.Alt > 16 || lift.Alt < 1.5f && lift.Speed < 6 : lift.Speed < 6) Player.Hopoff(); else Hud.Toast(lift.IsAir ? "Too low to jump." : "Too fast to get out."); return; } if (Player.Car is { IsAir: true } a) { if (a.Alt < 1.2f && a.Speed < 5) { Cam.Interior = false; Boarding.Leave(); } else if (a.Alt > 16) BailOut(); else Hud.Toast("Land and stop first."); return; } if (NeedsTalk()) { Runner.TalkRequested = true; return; } if (Online.Offer() is { f: { } friend } seat) { Player.Hop(friend, seat.seat); Hud.Toast("Riding with " + friend.Title + "."); return; } var m = MissionAt(); if (m != null) { Hud.MissionCard(m, () => Begin(m)); return; }
             if (Race.Offer is { } track) { Hud.RaceMenu(track); return; } if (Drift.Offer) { Hud.DriftMenu(); return; } var s = ShopAt(); if (Player.Car != null) { if (s != null && s.Kind == LotKind.Garage && Player.Speed < 3) { Hud.Shop(s); return; } if (Player.Speed < 6) { Cam.Interior = false; Boarding.Leave(); } else Hud.Toast("Slow down first."); return; }
             var v = Population.ClosestVehicle(Player.GlobalPosition, 2.6f); if (v != null) { EnterCar(v); return; } if (Garrison.Supplies) { Garrison.Take(); return; } var b = Population.Closest(Player.Pos, 2.6f); if (b != null) { b.Chat(Player.GlobalPosition); Hud.Talk(b.Who); return; } if (s != null) Visit(s); else if (Police.CanYield) Police.Yield();
         }
@@ -219,6 +221,9 @@ namespace MarlowBay
         }
 
         // ---- Missions ---------------------------------------------------------
+        public void Take(Mission m) => Begin(m);
+        /// <summary>Contrat en cours (braquage, partie en ligne) et point à rejoindre, contrat ou mission.</summary>
+        public Duty Duty; public int[] LastWish = new int[2]; public P2? Aim => Duty != null ? Duty.Aim : Runner.Target; public bool Engaged => Duty != null || Runner.Active != null;
         void Begin(Mission m) { Runner.Begin(m); if (Favor != null && m == Favor.Job) Favor.Who.Hold = Favor.Kind == FavorKind.Ride ? 2 : 0; if (m == RandomEvent) eventBeacon.Visible = false; Hud.Banner(m.Title); StepStarted(); }
         void StepStarted() { var s = Runner.Step; if (s.RaisesHeat) Law.Report(Crime.EscapedArrest, Player.Pos, true, 0, Player.Car != null ? Player.Car.Id : -1); }
         void TickMission(float dt)
@@ -235,9 +240,10 @@ namespace MarlowBay
         void EndMission(bool win, string why)
         {
             var m = Runner.Active; Runner.Cancel(); if (m == RandomEvent) { RandomEvent = null; eventIn = InCab ? 6 : 45; } if (Favor != null && m == Favor.Job) { Ferry(null); Society.Settle(Favor, win); if (win) Hud.Say(Favor.Who.First + ": \"" + (Favor.Kind == FavorKind.Ride ? "You're a lifesaver. Thank you!" : Favor.Kind == FavorKind.Thief ? "I can't believe it. My money!" : "I won't forget this.") + "\""); Favor = null; }
-            if (win) { if (m.Kind != MissionKind.Event) Save.MissionsDone.Add(m.Id); Economy.Earn(m.Reward, m.Title); Hud.Banner("Job done: " + m.Title); if (m.Kind == MissionKind.Side) { var b = Population.Closest(Player.Pos, 25); if (b != null) b.Who.Remember(MemoryKind.Helped, Citizen.PlayerId, Clock.Total); } SaveNow(false); }
+            if (m == Heists.Errand) { if (win) Heists.Finished(m); else Hud.Banner("Job failed. " + why); return; } if (win) { if (m.Kind != MissionKind.Event) Save.MissionsDone.Add(m.Id); Economy.Earn(m.Reward, m.Title); Hud.Banner("Job done: " + m.Title); if (m.Kind == MissionKind.Side) { var b = Population.Closest(Player.Pos, 25); if (b != null) b.Who.Remember(MemoryKind.Helped, Citizen.PlayerId, Clock.Total); } SaveNow(false); }
             else Hud.Banner("Job failed. " + why);
         }
+        public void Quit() => Duty?.Leave("You walked away.");
         public void CancelMission() { if (Runner.Active != null) EndMission(false, "You walked away."); }
         bool InCab => Player.Car != null && Player.Car.Spec.Id == "cab";
         /// <summary>Montre le passager assis à droite du conducteur.</summary>
@@ -251,11 +257,11 @@ namespace MarlowBay
         {
             if (Favor != null && Runner.Active != RandomEvent && (Favor.Who.Fear > .5f || Favor.Who.Injury > .6f)) { Forget(); eventIn = 30; return; }
             if (RandomEvent != null) { bool idle = Runner.Active != RandomEvent; eventBeacon.Visible = idle && Runner.Active == null; if (idle && P2.Distance(RandomEvent.Start, Player.Pos) > 260) { Forget(); eventIn = 15; } return; }
-            if (Runner.Active != null || (eventIn -= dt * (InCab ? 5 : 1)) > 0) return; eventIn = 30; Favor = Society.FindFavor(Player.Pos, InCab); RandomEvent = Favor?.Job ?? (InCab ? null : Story.RandomEvent(City, Player.Pos, rng, events++)); if (RandomEvent == null) return; if (InCab) RandomEvent.Reward = RandomEvent.Reward * 3 / 2; eventBeacon.Position = U.V(RandomEvent.Start, U.GroundY(RandomEvent.Start)); Hud.Toast(Favor != null ? Favor.Who.Name + (InCab ? " is waving for a cab (white light)." : " needs a hand (white light).") : "Someone nearby needs a hand (white light).");
+            if (InOnlineLife || Engaged || (eventIn -= dt * (InCab ? 5 : 1)) > 0) return; eventIn = 30; Favor = Society.FindFavor(Player.Pos, InCab); RandomEvent = Favor?.Job ?? (InCab ? null : Story.RandomEvent(City, Player.Pos, rng, events++)); if (RandomEvent == null) return; if (InCab) RandomEvent.Reward = RandomEvent.Reward * 3 / 2; eventBeacon.Position = U.V(RandomEvent.Start, U.GroundY(RandomEvent.Start)); Hud.Toast(Favor != null ? Favor.Who.Name + (InCab ? " is waving for a cab (white light)." : " needs a hand (white light).") : "Someone nearby needs a hand (white light).");
         }
         void TickMarkers()
         {
-            int got = -1; foreach (var kv in markers) { kv.Value.RotateY(-.02f); if (P2.Distance(U.P(kv.Value.Position), Player.Pos) < 2.4f) got = kv.Key; } if (got < 0) return;
+            int got = -1; foreach (var kv in markers) { kv.Value.RotateY(-.02f); if (P2.Distance(U.P(kv.Value.Position), Player.Pos) < 2.4f) got = kv.Key; } if (got < 0 || InOnlineLife) return;
             markers[got].QueueFree(); markers.Remove(got); Save.Markers.Add(got); Economy.Earn(Save.Markers.Count == City.TideMarkers.Count ? 10000 : 250, "Tide marker " + Save.Markers.Count + "/" + City.TideMarkers.Count);
         }
 
@@ -289,7 +295,7 @@ namespace MarlowBay
         public bool SaveNow(bool tell)
         {
             autosave = 45; Save.X = Inn.Street.X; Save.Z = Inn.Street.Z; Save.Health = Player.Health > 0 ? Player.Health : 100; Save.Day = Clock.Day; Save.Hour = Clock.Hour; Save.KnownIds.Clear(); Save.KnownOpinions.Clear(); foreach (var c in Society.People) if (c.Relations.TryGetValue(Citizen.PlayerId, out float o)) { Save.KnownIds.Add(c.Id); Save.KnownOpinions.Add(o); }
-            SaveFile.WriteLives(Society.Export()); bool ok = SaveFile.Write(Save); if (tell || !ok) Hud.Toast(ok ? "Game saved." : "Could not save the game."); return ok;
+            if (!InOnlineLife) SaveFile.WriteLives(Society.Export()); bool ok = SaveFile.Write(Save); if (tell || !ok) Hud.Toast(ok ? "Game saved." : "Could not save the game."); return ok;
         }
         public override void _Notification(int what)
         {
@@ -298,6 +304,6 @@ namespace MarlowBay
             if (what == NotificationApplicationPaused && ready) { SaveNow(false); SaveFile.Flush(); } else if (what == NotificationWMCloseRequest) { if (ready) SaveNow(false); SaveFile.Flush(); GetTree().Quit(); } else if (what == NotificationWMGoBackRequest && ready) Hud.PauseMenu();
         }
         public override void _ExitTree() { if (I == this) I = null; }
-        public void NewGame() { Online.Leave(null); ready = false; SaveFile.Flush(); SaveFile.Erase(); SaveFile.Write(new SaveData { Quality = Save.Quality, AutoGfx = Save.AutoGfx, GfxTop = Save.GfxTop, Fps60 = Save.Fps60, Volume = Save.Volume, LookSensitivity = Save.LookSensitivity, SteerSensitivity = Save.SteerSensitivity, Wheel = Save.Wheel, SteerHelp = Save.SteerHelp, Nick = Save.Nick, Persona = Save.Persona, Server = Save.Server }); Trial.End(); GetTree().Paused = false; GetTree().ReloadCurrentScene(); }
+        public void NewGame() { Online.Leave(null); profile = null; ready = false; SaveFile.Flush(); SaveFile.Erase(); SaveFile.Write(new SaveData { Quality = Save.Quality, AutoGfx = Save.AutoGfx, GfxTop = Save.GfxTop, Fps60 = Save.Fps60, Volume = Save.Volume, LookSensitivity = Save.LookSensitivity, SteerSensitivity = Save.SteerSensitivity, Wheel = Save.Wheel, SteerHelp = Save.SteerHelp, Nick = Save.Nick, Persona = Save.Persona, Server = Save.Server }); Trial.End(); GetTree().Paused = false; GetTree().ReloadCurrentScene(); }
     }
 }

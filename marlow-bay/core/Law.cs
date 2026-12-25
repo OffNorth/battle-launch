@@ -2,7 +2,7 @@ using System;
 
 namespace MarlowBay.Core
 {
-    public enum Crime { RecklessDriving, HitPedestrian, CarTheft, PropertyDamage, RammedPolice, EscapedArrest, Shooting, ArmedAssault, Trespass, AircraftTheft }
+    public enum Crime { RecklessDriving, HitPedestrian, CarTheft, PropertyDamage, RammedPolice, EscapedArrest, Shooting, ArmedAssault, Trespass, AircraftTheft, Robbery }
     public enum LawState { Clear, Investigating, Pursuit, Searching, Stop }
 
     /// <summary>
@@ -27,12 +27,12 @@ namespace MarlowBay.Core
         /// <summary>Le joueur vient d'être pris.</summary>
         public bool Caught { get; private set; }
         readonly System.Collections.Generic.List<Crime> charges = new System.Collections.Generic.List<Crime>();
-        static string Say(Crime c) => c switch { Crime.RecklessDriving => "reckless driving", Crime.HitPedestrian => "running somebody over", Crime.CarTheft => "vehicle theft", Crime.PropertyDamage => "property damage", Crime.RammedPolice => "assaulting a constable", Crime.EscapedArrest => "fleeing the constables", Crime.Shooting => "firing a weapon", Crime.ArmedAssault => "armed assault", Crime.Trespass => "trespassing", _ => "aircraft theft" };
+        static string Say(Crime c) => c switch { Crime.RecklessDriving => "reckless driving", Crime.HitPedestrian => "running somebody over", Crime.CarTheft => "vehicle theft", Crime.PropertyDamage => "property damage", Crime.RammedPolice => "assaulting a constable", Crime.EscapedArrest => "fleeing the constables", Crime.Shooting => "firing a weapon", Crime.ArmedAssault => "armed assault", Crime.Trespass => "trespassing", Crime.Robbery => "robbery", _ => "aircraft theft" };
         /// <summary>Motifs retenus depuis que la police s'intéresse au joueur, les trois plus graves.</summary>
         public string Charges { get { var l = new System.Collections.Generic.List<Crime>(charges); l.Sort((a, b) => Weight(b).CompareTo(Weight(a))); if (l.Count > 3) l.RemoveRange(3, l.Count - 3); var s = ""; for (int i = 0; i < l.Count; i++) s += (i == 0 ? "" : i == l.Count - 1 ? " and " : ", ") + Say(l[i]); return s; } }
         public event Action<LawState> Changed;
 
-        static float Weight(Crime c) => c switch { Crime.RecklessDriving => 6, Crime.PropertyDamage => 8, Crime.CarTheft => 18, Crime.HitPedestrian => 24, Crime.RammedPolice => 26, Crime.Shooting => 9, Crime.ArmedAssault => 30, Crime.Trespass => 34, Crime.AircraftTheft => 40, _ => 15 };
+        static float Weight(Crime c) => c switch { Crime.RecklessDriving => 6, Crime.PropertyDamage => 8, Crime.CarTheft => 18, Crime.HitPedestrian => 24, Crime.RammedPolice => 26, Crime.Shooting => 9, Crime.ArmedAssault => 30, Crime.Trespass => 34, Crime.AircraftTheft => 40, Crime.Robbery => 36, _ => 15 };
 
         public void Report(Crime c, P2 where, bool seenByPolice, int callers, int vehicleId)
         {

@@ -69,24 +69,27 @@ namespace MarlowBay.Core
     /// <summary>Ce que le relais comprend. Le contenu des messages de jeu ne le regarde pas : il ajoute seulement qui parle.</summary>
     public static class Wire
     {
-        public const int Version = 1, MaxPlayers = 8, MaxBytes = 400, Port = 47810;
+        public const int Version = 2, MaxPlayers = 8, MaxBytes = 400, Port = 47810;
         // Du joueur au relais.
         public const byte Hello = 1, All = 2, One = 3, Ping = 4;
+        // Salon et partie : demandes au salon, liste des salons publics, amis en jeu, classements, message écrit (salon privé seulement).
+        public const byte Game = 20, Browse = 21, Seek = 22, Boards = 23, Chat = 24, Sheet = 25, Match = 26, Award = 27, Note = 28;
+        public const int MaxText = 120, Private = 0, ByCode = 1, Open = 2, Quick = 3, Any = 255;
         // Du relais au joueur (All et Ping gardent leur numéro).
         public const byte Welcome = 1, Refused = 5, Joined = 6, Left = 7, Host = 8;
         public const byte Full = 1, Unknown = 2, OldGame = 3, Busy = 4;
-        public static byte[] Greet(string code, int nick, bool fire) => new Packer().U8(Hello).U8(Version).U8(code == "" ? 0 : 1).Code(code).U16(nick).U8(fire ? 1 : 0).Done();
+        public static byte[] Greet(string code, int nick, bool fire, uint a = 0, uint b = 0, uint crew = 0, int mode = -1, int gig = Any, int level = Any) => new Packer().U8(Hello).U8(Version).U8(mode >= 0 ? mode : code == "" ? Private : ByCode).Code(code).U16(nick).U8(fire ? 1 : 0).U32(a).U32(b).U32(crew).U8(gig).U8(level).Done();
         public static string Why(int r) => r switch { Full => "This game is full.", Unknown => "No game has this code.", OldGame => "The game versions differ. Update both phones.", Busy => "The server is busy. Try again soon.", _ => "The connection was refused." };
     }
 
     /// <summary>Une liaison avec un joueur, quel que soit le moyen de transport.</summary>
     public abstract class Link
     {
-        internal Lounge Room; internal double Seen, Fill; internal float Tokens = 60; public int Id { get; internal set; } public int Nick { get; internal set; }
+        internal Lounge Room; internal double Seen, Fill; internal float Tokens = 60; public int Id { get; internal set; } public int Nick { get; internal set; } public uint Tag { get; internal set; } public uint Crew { get; internal set; } internal double Wrote = -9;
         public abstract void Send(byte[] data); public abstract void Drop();
     }
 
-    public sealed class Lounge { public string Code; public bool Fire; public int Host; public readonly List<Link> People = new List<Link>(); int next; internal int NextId() { do next = next % 250 + 1; while (People.Exists(p => p.Id == next)); return next; } }
+    public sealed class Lounge { public string Code; public bool Fire, Public; public int Host; public Umpire Umpire; public double Empty; public readonly List<Link> People = new List<Link>(); int next; internal int NextId() { do next = next % 250 + 1; while (People.Exists(p => p.Id == next)); return next; } }
 
     /// <summary>
     /// Le relais : des salons fermés de huit joueurs, rien d'enregistré. Il tourne tel quel dans le téléphone qui héberge (Wi-Fi) et sur le serveur
@@ -94,36 +97,47 @@ namespace MarlowBay.Core
     /// </summary>
     public sealed class Relay
     {
-        const float Rate = 45; const double Silence = 20, Shy = 6; readonly Dictionary<string, Lounge> rooms = new Dictionary<string, Lounge>(); readonly List<Link> links = new List<Link>(); readonly Func<string> name; readonly int maxRooms; public int Rooms => rooms.Count; public int Players { get { int n = 0; foreach (var r in rooms.Values) n += r.People.Count; return n; } }
+        const float Rate = 45; const double Silence = 20, Shy = 6; readonly Dictionary<string, Lounge> rooms = new Dictionary<string, Lounge>(); readonly List<Link> links = new List<Link>(); readonly Func<string> name; readonly int maxRooms; readonly City city; readonly Func<uint> dice; readonly Func<int> day; public readonly Boards Boards = new Boards(); public int Rooms => rooms.Count; public int Players { get { int n = 0; foreach (var r in rooms.Values) n += r.People.Count; return n; } }
         /// <param name="name">Donne le code d'un nouveau salon.</param>
-        public Relay(Func<string> name, int maxRooms) { this.name = name; this.maxRooms = maxRooms; }
+        /// <param name="city">Plan de la ville, pour juger les parties ; sans lui, le relais ne fait que transmettre.</param>
+        public Relay(Func<string> name, int maxRooms, City city = null, Func<uint> dice = null, Func<int> day = null) { this.name = name; this.maxRooms = maxRooms; this.city = city; var r = new Random(); this.dice = dice ?? (() => (uint)r.Next() * 2u ^ (uint)r.Next()); this.day = day ?? (() => (int)((DateTime.UtcNow - new DateTime(2025, 1, 6)).TotalDays)); }
         public void Open(Link l, double now) { l.Seen = l.Fill = now; links.Add(l); }
         void Refuse(Link l, byte why) { l.Send(new[] { Wire.Refused, why }); Close(l); l.Drop(); }
         public void Close(Link l)
         {
-            links.Remove(l); var r = l.Room; if (r == null) return; l.Room = null; r.People.Remove(l); if (r.People.Count == 0) { rooms.Remove(r.Code); return; } foreach (var p in r.People) p.Send(new[] { Wire.Left, (byte)l.Id });
+            links.Remove(l); var r = l.Room; if (r == null) return; l.Room = null; r.People.Remove(l); r.Umpire?.Leave(l, l.Seen); if (r.People.Count == 0) { r.Empty = l.Seen; if (r.Umpire == null || !r.Umpire.Playing) rooms.Remove(r.Code); return; } foreach (var p in r.People) p.Send(new[] { Wire.Left, (byte)l.Id });
             if (r.Host != l.Id) return; r.Host = r.People[0].Id; foreach (var p in r.People) p.Send(new[] { Wire.Host, (byte)r.Host });
         }
         /// <summary>Écarte les liaisons muettes.</summary>
-        public void Sweep(double now) { for (int i = links.Count - 1; i >= 0; i--) { if (i >= links.Count) continue; var l = links[i]; if (now - l.Seen > (l.Room == null ? Shy : Silence)) { Close(l); l.Drop(); } } }
+        public void Sweep(double now) { for (int i = links.Count - 1; i >= 0; i--) { if (i >= links.Count) continue; var l = links[i]; if (now - l.Seen > (l.Room == null ? Shy : Silence)) { Close(l); l.Drop(); } } if (rooms.Count > 0) foreach (var r in new List<Lounge>(rooms.Values)) if (r.People.Count == 0 && now - r.Empty > Umpire.Hold) rooms.Remove(r.Code); }
+        /// <summary>Fait avancer les parties en cours ; à appeler plusieurs fois par seconde.</summary>
+        public void Tick(double now) { foreach (var r in rooms.Values) r.Umpire?.Tick(now); }
         public void Receive(Link l, ReadOnlySpan<byte> d, double now)
         {
             if (d.Length == 0 || !links.Contains(l)) return; if (d.Length > Wire.MaxBytes) { Close(l); l.Drop(); return; } l.Tokens = Math.Min(60, l.Tokens + (float)(now - l.Fill) * Rate); l.Fill = now; l.Seen = now; if (l.Tokens < 1) return; /* trop bavard : le surplus est jeté */ l.Tokens--;
-            if (d[0] == Wire.Hello) { Enter(l, d.Slice(1)); return; } var r = l.Room; if (r == null) return;
+            if (d[0] == Wire.Hello) { Enter(l, d.Slice(1), now); return; } var r = l.Room; if (d[0] == Wire.Boards && d.Length > 1) { l.Send(Boards.Page(d[1], l.Tag)); return; } if (r == null) { if (d[0] == Wire.Browse) l.Send(List(d.Slice(1))); else if (d[0] == Wire.Seek) l.Send(Seek(d.Slice(1))); return; }
             switch (d[0])
             {
                 case Wire.Ping: l.Send(d.ToArray()); break;
-                case Wire.All when d.Length > 1: { var m = new byte[d.Length + 1]; m[0] = Wire.All; m[1] = (byte)l.Id; d.Slice(1).CopyTo(m.AsSpan(2)); foreach (var p in r.People.ToArray()) if (p != l) p.Send(m); break; }
+                case Wire.Game when d.Length > 1: r.Umpire?.Hear(l, d.Slice(1), now); break;
+                case Wire.Chat when d.Length > 1 && d.Length <= Wire.MaxText + 1 && !r.Public && now - l.Wrote > .7: { l.Wrote = now; var m = new Packer().U8(Wire.Chat).U8(l.Id).Bytes(d.Slice(1)).Done(); foreach (var p in r.People) if (p != l) p.Send(m); break; }
+                case Wire.All when d.Length > 1: { if (d[1] == Talk.State) r.Umpire?.Move(l.Id, d.Slice(2), now); var m = new byte[d.Length + 1]; m[0] = Wire.All; m[1] = (byte)l.Id; d.Slice(1).CopyTo(m.AsSpan(2)); foreach (var p in r.People.ToArray()) if (p != l) p.Send(m); break; }
                 case Wire.One when d.Length > 2: { int to = d[1]; var m = d.ToArray(); m[0] = Wire.All; m[1] = (byte)l.Id; r.People.Find(p => p.Id == to && p != l)?.Send(m); break; }
             }
         }
-        void Enter(Link l, ReadOnlySpan<byte> d)
+        /// <summary>Salons publics où il reste de la place, du plus rempli au moins rempli.</summary>
+        List<Lounge> Open(int gig, int level) { var a = new List<Lounge>(); foreach (var r in rooms.Values) if (r.Public && r.Umpire != null && r.People.Count is > 0 and < Wire.MaxPlayers && (gig == Wire.Any || r.Umpire.Gig == gig) && (level == Wire.Any || r.Umpire.Level == level)) a.Add(r); a.Sort((x, y) => x.Umpire.Playing != y.Umpire.Playing ? x.Umpire.Playing ? 1 : -1 : x.People.Count != y.People.Count ? y.People.Count.CompareTo(x.People.Count) : string.CompareOrdinal(x.Code, y.Code)); return a; }
+        static void Line(Packer w, Lounge r) => w.Code(r.Code).U8(r.Umpire.Gig).U8(r.Umpire.Level).U8(r.People.Count).U8(r.Umpire.Playing ? 1 : 0).U16(r.People[0].Nick);
+        byte[] List(ReadOnlySpan<byte> d) { var u = new Unpacker(d); int gig = u.U8(), level = u.U8(); var a = Open(gig, level); if (a.Count > 12) a.RemoveRange(12, a.Count - 12); var w = new Packer().U8(Wire.Browse).U8(a.Count); foreach (var r in a) Line(w, r); return w.Done(); }
+        /// <summary>Parmi ces étiquettes, qui joue en ce moment ? Un salon privé reste privé : on dit seulement que l'ami est là.</summary>
+        byte[] Seek(ReadOnlySpan<byte> d) { var u = new Unpacker(d); int n = Math.Min(24, u.U8()); var found = new List<(uint, Link)>(); for (int i = 0; i < n; i++) { uint t = u.U32(); if (u.Bad) break; foreach (var p in links) if (p.Room != null && p.Tag == t) { found.Add((t, p)); break; } } var w = new Packer().U8(Wire.Seek).U8(found.Count); foreach (var (t, p) in found) { bool open = p.Room.Public && p.Room.People.Count < Wire.MaxPlayers; w.U32(t).U16(p.Nick).Code(open ? p.Room.Code : ""); } return w.Done(); }
+        void Enter(Link l, ReadOnlySpan<byte> d, double now)
         {
-            if (l.Room != null) return; var u = new Unpacker(d); int v = u.U8(); bool create = u.U8() == 0; string code = u.Code(); int nick = u.U16(); bool fire = u.U8() != 0; if (v != Wire.Version || u.Bad) { Refuse(l, Wire.OldGame); return; } Lounge r;
-            if (create) { if (rooms.Count >= maxRooms) { Refuse(l, Wire.Busy); return; } code = name(); for (int i = 0; rooms.ContainsKey(code); i++) { if (i > 50) { Refuse(l, Wire.Busy); return; } code = name(); } r = rooms[code] = new Lounge { Code = code, Fire = fire }; }
-            else if (!rooms.TryGetValue(code, out r)) { Refuse(l, Wire.Unknown); return; } if (r.People.Count >= Wire.MaxPlayers) { Refuse(l, Wire.Full); return; }
-            l.Id = r.NextId(); l.Nick = nick % Core.Nick.Count; l.Room = r; if (r.People.Count == 0) r.Host = l.Id; var w = new Packer().U8(Wire.Welcome).U8(l.Id).U8(r.Host).U8(r.Fire ? 1 : 0).Code(r.Code).U8(r.People.Count); foreach (var p in r.People) w.U8(p.Id).U16(p.Nick); l.Send(w.Done());
-            var hey = new Packer().U8(Wire.Joined).U8(l.Id).U16(l.Nick).Done(); foreach (var p in r.People) p.Send(hey); r.People.Add(l);
+            if (l.Room != null) return; var u = new Unpacker(d); int v = u.U8(); int mode = u.U8(); string code = u.Code(); int nick = u.U16(); bool fire = u.U8() != 0; uint a = u.U32(), b = u.U32(), crew = u.U32(); int gig = u.U8(), level = u.U8(); if (v != Wire.Version || u.Bad) { Refuse(l, Wire.OldGame); return; } l.Tag = Tags.Of(a, b); l.Crew = crew; Lounge r; bool open = mode is Wire.Open or Wire.Quick, create = mode != Wire.ByCode; if (mode == Wire.Quick) { var found = Open(gig, level); if (found.Count > 0) { code = found[0].Code; create = false; } }
+            if (create) { if (rooms.Count >= maxRooms) { Refuse(l, Wire.Busy); return; } code = name(); for (int i = 0; rooms.ContainsKey(code); i++) { if (i > 50) { Refuse(l, Wire.Busy); return; } code = name(); } r = rooms[code] = new Lounge { Code = code, Fire = fire, Public = open }; if (city != null) { r.Umpire = new Umpire(r, city, Boards, dice, day); if (gig < Contract.All.Length) r.Umpire.Gig = gig; if (level < 4) r.Umpire.Level = level; } }
+            else if (!rooms.TryGetValue(code, out r)) { Refuse(l, Wire.Unknown); return; } if ((a | b) != 0 && r.People.Find(p => p.Tag == l.Tag) is { } old) { Close(old); old.Drop(); rooms[r.Code] = r; } /* revenu avant que sa coupure soit remarquée */ if (r.People.Count >= Wire.MaxPlayers) { Refuse(l, Wire.Full); return; }
+            l.Id = r.NextId(); l.Nick = nick % Core.Nick.Count; l.Room = r; if (r.People.Count == 0) r.Host = l.Id; var w = new Packer().U8(Wire.Welcome).U8(l.Id).U8(r.Host).U8(r.Fire ? 1 : 0).Code(r.Code).U8(r.People.Count); foreach (var p in r.People) w.U8(p.Id).U16(p.Nick).U32(p.Tag).U32(p.Crew); l.Send(w.Done());
+            var hey = new Packer().U8(Wire.Joined).U8(l.Id).U16(l.Nick).U32(l.Tag).U32(l.Crew).Done(); foreach (var p in r.People) p.Send(hey); r.People.Add(l); r.Umpire?.Join(l, now);
         }
     }
 }

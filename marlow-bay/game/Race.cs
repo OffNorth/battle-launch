@@ -28,7 +28,7 @@ namespace MarlowBay
         public bool Active => phase is Phase.Grid or Phase.Run; public bool Hold => phase == Phase.Grid; public bool Trial => trial; public float Clock => phase == Phase.Run ? t : 0;
         public IEnumerable<Vehicle> Cars { get { foreach (var r in field) if (!r.Me && GodotObject.IsInstanceValid(r.V) && !r.V.IsQueuedForDeletion()) yield return r.V; } }
         /// <summary>Course proposée ici, si l'on est devant un bureau d'inscription.</summary>
-        public Course Offer { get { if (phase != Phase.None || g.Runner.Active != null || g.Law.Heat > 0 || g.Player.Speed > 3 || g.Player.Aboard is { IsAir: true }) return null; foreach (var c in Courses) if (P2.Distance(g.Player.Pos, c.Desk) < (g.Player.Car == null ? 3.2f : 6)) return c; return null; } }
+        public Course Offer { get { if (phase != Phase.None || g.Engaged || g.Law.Heat > 0 || g.Player.Speed > 3 || g.Player.Aboard is { IsAir: true }) return null; foreach (var c in Courses) if (P2.Distance(g.Player.Pos, c.Desk) < (g.Player.Car == null ? 3.2f : 6)) return c; return null; } }
         public static float Record(SaveData s, Course c) => c.Id == "minami" ? s.LapMinami : c.Dirt ? s.BestDirt : s.BestLap;
         public static string Stamp(float s) => s <= 0 ? "--" : $"{(int)s / 60}:{s % 60:00.00}".Replace(',', '.');
         /// <summary>Place du joueur, 1 pour la tête.</summary>
@@ -47,7 +47,7 @@ namespace MarlowBay
         static (P2, float) Slot(Course c, int i) { float s = Map.Wrap(c.Line - Back(c, i), c.Loop.Length); return (c.Loop.At(s, i % 2 == 0 ? -c.Side : c.Side), U.Yaw(c.Loop.Dir(s))); }
         static void Put(Vehicle v, P2 at, float yaw) { v.GlobalTransform = new Transform3D(new Basis(Vector3.Up, -Mathf.DegToRad(yaw)), U.V(at, U.GroundY(at) + .08f)); v.LinearVelocity = v.AngularVelocity = Vector3.Zero; v.ResetPhysicsInterpolation(); }
         public void Clear() { foreach (var r in field) if (!r.Me && GodotObject.IsInstanceValid(r.V) && !r.V.PlayerDriven) r.V.QueueFree(); field.Clear(); Mine = null; On = null; phase = Phase.None; }
-        public void Quit(string why) { if (!Active) return; phase = Phase.After; t = 0; g.Hud.Banner(why); }
+        public void Quit(string why) { if (!Active) return; phase = Phase.After; t = 0; if (why != null) g.Hud.Banner(why); }
 
         public void Tick(float dt)
         {

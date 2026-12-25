@@ -36,7 +36,7 @@ namespace MarlowBay
     {
         sealed class Guest : Link { public readonly WebSocketPeer P = new() { InboundBufferSize = 1 << 16, OutboundBufferSize = 1 << 17 }; public bool Open, Dead; public double Since; public override void Send(byte[] d) { if (P.GetReadyState() == WebSocketPeer.State.Open) P.Send(d, WebSocketPeer.WriteMode.Binary); } public override void Drop() { Dead = true; P.Close(); } }
         readonly TcpServer tcp = new(); readonly List<Guest> guests = new(); public readonly Relay Relay; const int Most = 16; double swept;
-        public Door(string code) { Relay = new Relay(() => code, 1); } public bool Listen() => tcp.Listen(Wire.Port) == Error.Ok;
+        public Door(string code) { Relay = new Relay(() => code, 1, Game.I?.City); } public bool Listen() => tcp.Listen(Wire.Port) == Error.Ok;
         public void Poll(double now)
         {
             while (tcp.IsConnectionAvailable()) { var s = tcp.TakeConnection(); if (guests.Count >= Most) { s.DisconnectFromHost(); continue; } var n = new Guest { Since = now }; if (n.P.AcceptStream(s) == Error.Ok) guests.Add(n); }
@@ -44,7 +44,7 @@ namespace MarlowBay
             {
                 var c = guests[i]; c.P.Poll(); var st = c.P.GetReadyState(); if (st == WebSocketPeer.State.Open && !c.Open && !c.Dead) { c.Open = true; c.P.SetNoDelay(true); Relay.Open(c, now); } if (c.Open) while (!c.Dead && c.P.GetAvailablePacketCount() > 0) Relay.Receive(c, c.P.GetPacket(), now); if (st == WebSocketPeer.State.Closed || !c.Open && now - c.Since > 8) { Relay.Close(c); guests.RemoveAt(i); }
             }
-            if (now - swept > 1) { swept = now; Relay.Sweep(now); }
+            Relay.Tick(now); if (now - swept > 1) { swept = now; Relay.Sweep(now); }
         }
         public void Close() { foreach (var c in guests) c.P.Close(); foreach (var c in guests) c.P.Poll(); tcp.Stop(); }
 
