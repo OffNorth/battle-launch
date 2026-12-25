@@ -34,23 +34,38 @@ namespace MarlowBay
     /// <summary>Mini-carte : nord en haut, centrée sur le joueur.</summary>
     public sealed partial class MiniMap : Control
     {
-        const float Span = 2560, Ox = -820, Oz = -520; public Game G; Texture2D tex; public float Wide; public void Share(MiniMap o) { tex = o.tex; ClipContents = true; }
-        static readonly (string, P2)[] Places = { ("Fennel Flats", new(100, 350)), ("Orchard Rows", new(400, 300)), ("Old Quay", new(750, 150)), ("The Foundry", new(1100, 150)), ("Gull Harbor", new(1450, 150)), ("Ledger Hill", new(850, 450)), ("Lantern Strip", new(1400, 450)), ("Silverrun", new(800, 650)), ("Marlow Campus", new(400, 850)), ("Market Mile", new(1350, 850)), ("Heron Gardens", new(800, 1100)), ("Heron Point", new(1400, 1250)), ("Beacon Ridge", new(-430, 900)) };
+        readonly List<Vector2> line = new();
+        const float Cell = 6; const int W = 700, H = 524; public Game G; Texture2D tex; System.Threading.Tasks.Task<byte[]> job; public float Wide; public void Share(MiniMap o) { tex = o.tex; job = o.job; places = o.places; ClipContents = true; }
+        List<(string, P2)> places = new();
+        /// <summary>Fond de carte (relief, eau, ville) calculé en arrière-plan ; les rues et les bâtiments sont tracés par-dessus.</summary>
         public void Build()
         {
-            const int S = 800; var px = new byte[S * S * 3]; int sea = 0x2C5F70, sand = 0xD8C79A, grass = 0x6F8A5A, road = 0xE9E6DB, plate = 0x4A5A60, bld = 0x7D8C90, hw = 0xE0A030; void Set(int x, int y, int c) { int i = ((S - 1 - y) * S + x) * 3; px[i] = (byte)(c >> 16); px[i + 1] = (byte)(c >> 8); px[i + 2] = (byte)c; }
-            for (int y = 0; y < S; y++) for (int x = 0; x < S; x++) { var p = new P2(Ox + x * Span / S, Oz + y * Span / S); bool grid = p.X > -8 && p.X < City.EastEdge + 8 && p.Z > -8 && p.Z < City.NorthEdge + 8; float rx = Mathf.Abs(p.X - Mathf.Round(p.X / 100) * 100), rz = Mathf.Abs(p.Z - Mathf.Round(p.Z / 100) * 100); Set(x, y, !City.OnLand(p) || City.IsRiver(p) ? sea : !grid ? (p.X > City.EastEdge ? sand : Shade(grass, City.GroundHeight(p))) : rx < 7 ? (Mathf.Abs(p.X - 200) < 9 ? hw : road) : rz < 7 ? road : p.X < 200 || G.City.DistrictAt(p) == District.Greens ? grass : plate); }
-            foreach (var l in G.City.Lots) if (l.Kind == LotKind.Park) for (float z = -l.D / 2; z < l.D / 2; z += 2) for (float x = -l.W / 2; x < l.W / 2; x += 2) Set((int)((l.Center.X + x - Ox) / Span * S), (int)((l.Center.Z + z - Oz) / Span * S), grass); else if (!l.Open) for (float z = -l.D / 2; z < l.D / 2; z += 2) for (float x = -l.W / 2; x < l.W / 2; x += 2) Set((int)((l.Center.X + x - Ox) / Span * S), (int)((l.Center.Z + z - Oz) / Span * S), bld);
-            tex = ImageTexture.CreateFromImage(Image.CreateFromData(S, S, false, Image.Format.Rgb8, px)); ClipContents = true;
+            ClipContents = true; job = System.Threading.Tasks.Task.Run(() =>
+            {
+                var px = new byte[W * H * 3]; System.Threading.Tasks.Parallel.For(0, H, y =>
+                {
+                    for (int x = 0; x < W; x++) { var p = new P2(Map.MinX + (x + .5f) * Cell, Map.MinZ + (y + .5f) * Cell); float h = Map.Terrain(p), water = Map.WaterLevel(p); var d = City.DistrictAt(p); Map.River.Project(p, out float s, out float off); int c = h < water || Mathf.Abs(off) < Map.RiverHalf(s) - 3 && s > 1 && s < Map.River.Length - 1 ? 0x2C5F70 : City.OnBeach(p) ? 0xD8C79A : d is District.Countryside or District.River or District.Greens || City.PlaceName(p) != City.DistrictName(d) ? 0x6F8A5A : d is District.Residential or District.Villas or District.Campus ? 0x5F7560 : 0x4A5A60; float k = 1; if (h > water) { var e = new P2(9, -9); k = 1 + Mathf.Clamp((Map.Relief(p + e) - Map.Relief(p - e)) * -.028f, -.28f, .28f) + Mathf.Clamp(h / 300, 0, .3f); } int i = ((H - 1 - y) * W + x) * 3; for (int q = 0; q < 3; q++) px[i + q] = (byte)Mathf.Clamp((c >> (16 - q * 8) & 255) * k, 0, 255); }
+                }); return px;
+            });
+            var sum = new Dictionary<string, (P2 at, int n)>(); for (float z = Map.MinZ + 60; z < Map.MaxZ; z += 90) for (float x = Map.MinX + 60; x < Map.MaxX; x += 90) { var p = new P2(x, z); string n = City.PlaceName(p); sum.TryGetValue(n, out var v); sum[n] = (v.at + p, v.n + 1); }
+            foreach (var (n, v) in sum) if (v.n > 1) places.Add((n, v.at * (1f / v.n)));
         }
-        static int Shade(int c, float h) { float k = 1 + Mathf.Clamp(h / 90, 0, .6f); return Mathf.Min(255, (int)((c >> 16) * k)) << 16 | Mathf.Min(255, (int)((c >> 8 & 255) * k)) << 8 | Mathf.Min(255, (int)((c & 255) * k)); }
+        static Color Ink(Road r) => r.Class switch { RoadClass.Highway or RoadClass.Ramp => Art.Rgb(0xE0A030), RoadClass.Track => Art.Rgb(0xB59B6E), _ => Art.Rgb(0xE9E6DB) };
         public override void _Draw()
         {
-            float view = Wide > 0 ? Wide : G.Player.Car != null ? 420 : 260, k = Size.X / view; var me = Wide > 0 ? new P2(480, 700) : G.Player.Pos; var mid = Size / 2; DrawRect(new Rect2(Vector2.Zero, Size), Art.Rgb(0x2C5F70)); DrawTextureRect(tex, new Rect2(mid + new Vector2(Ox - me.X, me.Z - (Oz + Span)) * k, Vector2.One * Span * k), false);
+            if (tex == null && job is { IsCompletedSuccessfully: true }) tex = ImageTexture.CreateFromImage(Image.CreateFromData(W, H, false, Image.Format.Rgb8, job.Result));
+            float view = Wide > 0 ? Wide : G.Player.Car != null ? 420 : 260, k = Size.X / view; var me = Wide > 0 ? new P2((Map.MinX + Map.MaxX) * .5f, (Map.MinZ + Map.MaxZ) * .5f) : G.Player.Pos; var mid = Size / 2; Vector2 To(P2 p) => mid + new Vector2(p.X - me.X, me.Z - p.Z) * k; DrawRect(new Rect2(Vector2.Zero, Size), Art.Rgb(0x2C5F70)); if (tex != null) DrawTextureRect(tex, new Rect2(To(new P2(Map.MinX, Map.MinZ + H * Cell)), new Vector2(W, H) * Cell * k), false);
+            float far = Mathf.Max(Size.X, Size.Y) / k * .5f + 30; bool Near(P2 a, float m) => Mathf.Abs(a.X - me.X) < far + m && Mathf.Abs(a.Z - me.Z) < far + m;
+            if (Wide == 0) foreach (var l in G.City.Lots) if (Near(l.Center, 30) && l.Kind != LotKind.Beach) { float a = l.W * .5f, b = l.D * .5f; DrawColoredPolygon(new[] { To(l.At(-a, -b)), To(l.At(a, -b)), To(l.At(a, b)), To(l.At(-a, b)) }, l.Open ? Art.Rgb(0x6F9A5A) : Art.Rgb(0x8C9CA0)); }
+            for (int pass = 0; pass < 2; pass++) foreach (var r in Map.Roads) if (r.Class >= RoadClass.Ramp == (pass == 1))
+            {
+                if (Wide > 0 && r.Class == RoadClass.Lane) continue; int step = Wide > 0 ? 6 : 2; line.Clear(); void Flush() { if (line.Count > 1) DrawPolyline(line.ToArray(), Ink(r), Mathf.Max(Wide > 0 ? 1.6f : 2, r.Half * 2 * k)); line.Clear(); }
+                for (int i = 0; ; i += step) { if (i >= r.P.Length) i = r.P.Length - 1; if (Near(r.P[i], 25)) line.Add(To(r.P[i])); else Flush(); if (i == r.P.Length - 1) break; } Flush();
+            }
             void Blip(P2 p, Color c, float s, bool edge) { var d = new Vector2(p.X - me.X, me.Z - p.Z) * k; if (edge) { float m = Mathf.Max(Mathf.Abs(d.X), Mathf.Abs(d.Y)) / (mid.X - 14); if (m > 1) d /= m; } DrawCircle(mid + d, s + 2, new Color(.05f, .1f, .12f)); DrawCircle(mid + d, s, c); }
             if (G.Law.State != LawState.Clear) foreach (var c in G.Police.Cars) if (IsInstanceValid(c.V)) Blip(c.V.Pos, new Color(.3f, .55f, 1), 7, false); var t = G.Runner.Target;
             if (t != null) Blip(t.Value, new Color(.2f, .95f, .82f), 10, true); else if (G.Runner.Active == null) { var main = G.NextMain(); foreach (var m in G.Missions) if (m.Kind != MissionKind.Main && G.Available(m)) Blip(m.Start, m.Kind == MissionKind.Side ? new Color(.56f, .85f, .35f) : new Color(1, .42f, .24f), 7, false); if (G.RandomEvent != null) Blip(G.RandomEvent.Start, Colors.White, 8, true); if (main != null) Blip(main.Start, Hud.Amber, 10, true); }
-            var here = Wide > 0 ? mid + new Vector2(G.Player.Pos.X - me.X, me.Z - G.Player.Pos.Z) * k : mid; if (Wide > 0) foreach (var (n, at) in Places) DrawString(Hud.Bold, mid + new Vector2(at.X - me.X, me.Z - at.Z) * k - new Vector2(150, 0), n, HorizontalAlignment.Center, 300, 21, new Color(1, .95f, .8f)); DrawSetTransform(here, Mathf.DegToRad(G.Player.Heading)); DrawColoredPolygon(new[] { new Vector2(0, -15), new Vector2(10, 11), new Vector2(0, 5), new Vector2(-10, 11) }, Colors.White); DrawSetTransform(Vector2.Zero); DrawRect(new Rect2(Vector2.Zero, Size), new Color(.06f, .12f, .15f), false, 6);
+            var here = Wide > 0 ? mid + new Vector2(G.Player.Pos.X - me.X, me.Z - G.Player.Pos.Z) * k : mid; if (Wide > 0) foreach (var (n, at) in places) { DrawStringOutline(Hud.Bold, To(at) - new Vector2(150, 0), n, HorizontalAlignment.Center, 300, 20, 7, new Color(.05f, .1f, .12f, .85f)); DrawString(Hud.Bold, To(at) - new Vector2(150, 0), n, HorizontalAlignment.Center, 300, 20, new Color(1, .95f, .8f)); } DrawSetTransform(here, Mathf.DegToRad(G.Player.Heading)); DrawColoredPolygon(new[] { new Vector2(0, -15), new Vector2(10, 11), new Vector2(0, 5), new Vector2(-10, 11) }, Colors.White); DrawSetTransform(Vector2.Zero); DrawRect(new Rect2(Vector2.Zero, Size), new Color(.06f, .12f, .15f), false, 6);
         }
     }
 
@@ -89,14 +104,15 @@ namespace MarlowBay
             float X(Godot.Key a, Godot.Key b) => (Input.IsPhysicalKeyPressed(b) ? 1 : 0) - (Input.IsPhysicalKeyPressed(a) ? 1 : 0); var k = new Vector2(X(Godot.Key.A, Godot.Key.D), X(Godot.Key.S, Godot.Key.W)); if (k != Vector2.Zero) { s.Move = k; s.Steer = k.X; s.Gas |= k.Y > 0; s.Brake |= k.Y < 0; } s.Run |= Input.IsPhysicalKeyPressed(Godot.Key.Shift); s.Handbrake |= Input.IsPhysicalKeyPressed(Godot.Key.Space);
         }
         public override void _UnhandledKeyInput(InputEvent e) { if (e is not InputEventKey { Pressed: true, Echo: false } k) return; if (k.PhysicalKeycode == Godot.Key.Escape) PauseMenu(); else if (menu == null) { if (k.PhysicalKeycode == Godot.Key.Space) g.Input.Jump(); if (k.PhysicalKeycode == Godot.Key.E) g.Input.Use(); if (k.PhysicalKeycode == Godot.Key.V) g.Input.Cam(); } }
+        int frame;
         public override void _Process(double d)
         {
             if (g.Player == null || goal == null) return; float dt = (float)d; if ((promptT -= dt) <= 0) { promptT = .12f; action = g.Prompt(); var u = Pad["USE"]; if (u.Label != action || u.Shown != (action != "")) { u.Label = action; u.Shown = action != ""; Pad.QueueRedraw(); } } int h = (int)g.Clock.Hour, m = (int)((g.Clock.Hour - h) * 60); info.Text = $"${g.Save.Money:N0}\nDay {g.Clock.Day}  {h:00}:{m:00}  {Where(g.Player.Pos)}";
             health.Size = new Vector2(296 * g.Player.Health / 100, 14); heat.Size = new Vector2(58 * g.Law.Heat, 12); heat.Visible = g.Law.Heat > 0; heat.Color = g.Law.State == LawState.Searching && Time.GetTicksMsec() / 400 % 2 == 0 ? new Color(1, .8f, .6f) : new Color(1, .42f, .2f); var r = g.Runner;
             goal.Text = r.Active == null ? "" : r.Step.Text + (r.Step.Kind == StepKind.Race ? $"  ({r.GateIndex + 1}/{r.Step.Gates.Length})" : "") + (r.Step.Needs != null && (g.Player.Car == null || g.Player.Car.Spec.Class != r.Step.Needs) ? $"\nYou need a {r.Step.Needs.ToString().ToLowerInvariant()}" : "") + (r.Step.TimeLimit > 0 ? $"\n{(int)r.TimeLeft / 60}:{(int)r.TimeLeft % 60:00}" : ""); speed.Text = g.Player.Car != null ? $"{g.Player.Speed * 3.6f:0} km/h" : "";
-            if (toastT > 0) toastT -= dt; else if (toasts.Count > 0) { toast.Text = toasts.Dequeue(); toastT = 2.8f; } else toast.Text = ""; if ((bannerT -= dt) < 0) banner.Text = ""; if ((sayT -= dt) < 0) say.Text = ""; if (fadeT > 0) { fadeT -= dt; fade.Color = new Color(0, 0, 0, Mathf.Clamp(fadeT, 0, 1)); } map.QueueRedraw();
+            if (toastT > 0) toastT -= dt; else if (toasts.Count > 0) { toast.Text = toasts.Dequeue(); toastT = 2.8f; } else toast.Text = ""; if ((bannerT -= dt) < 0) banner.Text = ""; if ((sayT -= dt) < 0) say.Text = ""; if (fadeT > 0) { fadeT -= dt; fade.Color = new Color(0, 0, 0, Mathf.Clamp(fadeT, 0, 1)); } if (++frame % 2 == 0) map.QueueRedraw();
         }
-        string Where(P2 p) => p.X < -8 ? (p.X < -200 ? "Beacon Ridge" : "West Trail") : p.X > City.EastEdge + 8 ? (p.X > City.LandMaxX ? "Marlow Bay" : "Tide Beach") : City.DistrictName(g.City.DistrictAt(p));
+        static string Where(P2 p) => City.PlaceName(p);
         public void Toast(string t) { if (toasts.Count < 5) toasts.Enqueue(t); } public void Banner(string t) { banner.Text = t; bannerT = 4; } public void Say(string t) { say.Text = t; sayT = 5; } public void Fade(string t) { fadeT = 2; Banner(t); }
 
         // ---- Menus --------------------------------------------------------------
@@ -114,12 +130,12 @@ namespace MarlowBay
         }
         public void BigMap()
         {
-            Open("Marlow Bay", ""); var box = (VBoxContainer)menu.GetChild(0).GetChild(0).GetChild(0); var m = new MiniMap { G = g, Wide = 2500, CustomMinimumSize = new Vector2(1150, 760), MouseFilter = Control.MouseFilterEnum.Ignore }; m.Share(map); box.AddChild(m); var b = new Button { Text = "Back", CustomMinimumSize = new Vector2(0, 76), FocusMode = Control.FocusModeEnum.None }; Style(b, 29, 16); b.Pressed += Close; box.AddChild(b);
+            Open("Marlow Bay", ""); var box = (VBoxContainer)menu.GetChild(0).GetChild(0).GetChild(0); var m = new MiniMap { G = g, Wide = 4800, CustomMinimumSize = new Vector2(1150, 760), MouseFilter = Control.MouseFilterEnum.Ignore }; m.Share(map); box.AddChild(m); var b = new Button { Text = "Back", CustomMinimumSize = new Vector2(0, 76), FocusMode = Control.FocusModeEnum.None }; Style(b, 29, 16); b.Pressed += Close; box.AddChild(b);
         }
         void Cab()
         {
             if (g.Runner.Active != null || g.Law.State != LawState.Clear) { Close(); Toast(g.Runner.Active != null ? "Finish your job first." : "No cab will stop for you now."); return; } var l = new List<(string, Action)>();
-            foreach (var (k, at) in new[] { (LotKind.Garage, new P2(400, 300)), (LotKind.Market, new P2(850, 150)), (LotKind.Factory, new P2(1100, 150)), (LotKind.Garage, new P2(1400, 100)), (LotKind.Tower, new P2(850, 450)), (LotKind.Nightclub, new P2(1400, 400)), (LotKind.Museum, new P2(450, 850)), (LotKind.Mall, new P2(1250, 950)), (LotKind.Stadium, new P2(1050, 1050)), (LotKind.Villa, new P2(1400, 1250)) }) { var x = g.City.Nearest(k, at); l.Add(($"{x.Name}  ${20 + (int)(P2.Distance(x.Curb, g.Player.Pos) * .04f)}", () => { Close(); g.CabTo(x); })); }
+            foreach (var (k, d) in new[] { (LotKind.Garage, District.Residential), (LotKind.Market, District.OldTown), (LotKind.Factory, District.Industrial), (LotKind.Garage, District.Port), (LotKind.Tower, District.Downtown), (LotKind.Nightclub, District.Nightlife), (LotKind.Museum, District.Campus), (LotKind.Mall, District.Shopping), (LotKind.Stadium, District.Greens), (LotKind.Villa, District.Villas), (LotKind.Farm, District.Countryside), (LotKind.Beach, District.Countryside) }) { var x = g.City.Lots.Find(o => o.Kind == k && o.District == d) ?? g.City.Lots.Find(o => o.Kind == k); if (x != null) l.Add(($"{x.Name}  ${20 + (int)(P2.Distance(x.Curb, g.Player.Pos) * .04f)}", () => { Close(); g.CabTo(x); })); }
             l.Add(("Back", Close)); Open("Call a cab", "Where to?", l.ToArray());
         }
         public void News() { var t = new List<string>(); for (int i = g.Society.Wire.Count - 1; i >= 0 && t.Count < 9; i--) { var n = g.Society.Wire[i]; int ago = (int)(g.Clock.Total - n.At); t.Add($"{(ago < 1 ? "Just now" : ago < 24 ? ago + " h ago" : ago / 24 + " d ago")}: {n.Text}"); } Open("Town news", t.Count == 0 ? "A quiet day so far." : string.Join("\n", t), ("Back", Close)); }

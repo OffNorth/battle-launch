@@ -25,7 +25,7 @@ namespace MarlowBay
         /// <summary>Vrai : rendu réaliste. Choisi par le niveau de qualité ; les maillages construits ensuite suivent.</summary>
         public static bool Rich { get; private set; }
         /// <summary>Objets mobiles, relief ; décor posé sur le sol de la ville ; façades ; feuillages ; ombres de contact ; vitres ; véhicules et leurs vitrages.</summary>
-        public static ShaderMaterial Surface, City, Walls, Leaves, Shade, Glass, Car, CarGlass;
+        public static ShaderMaterial Surface, City, Walls, Leaves, Shade, Glass, Car, CarGlass, Land;
 
         public static void Init()
         {
@@ -42,7 +42,7 @@ namespace MarlowBay
             {
                 var color = GD.Load<TextureLayered>("res://assets/surf_color.jpg"); var relief = GD.Load<TextureLayered>("res://assets/surf_relief.jpg");
                 ShaderMaterial M(string file) { var m = new ShaderMaterial { Shader = GD.Load<Shader>("res://game/shaders/" + file + ".gdshader") }; m.SetShaderParameter("tex_color", color); m.SetShaderParameter("tex_relief", relief); return m; }
-                Surface = M("surface"); City = M("surface"); City.SetShaderParameter("ground", 1f); Walls = M("facade"); Walls.SetShaderParameter("tile", SurfTable.Size); Shade = M("shade"); Shade.RenderPriority = 1; Glass = M("glass"); Car = new ShaderMaterial { Shader = GD.Load<Shader>("res://game/shaders/vehicle.gdshader") }; CarGlass = new ShaderMaterial { Shader = GD.Load<Shader>("res://game/shaders/carglass.gdshader") }; Leaves = M("leaves"); Leaves.SetShaderParameter("atlas", GD.Load<Texture2D>("res://assets/leaves.png"));
+                Surface = M("surface"); City = M("surface"); City.SetShaderParameter("ground", 1f); Walls = M("facade"); Walls.SetShaderParameter("tile", SurfTable.Size); Shade = M("shade"); Shade.RenderPriority = 1; Glass = M("glass"); Land = M("ground"); Land.SetShaderParameter("tile", SurfTable.Size); Car = new ShaderMaterial { Shader = GD.Load<Shader>("res://game/shaders/vehicle.gdshader") }; CarGlass = new ShaderMaterial { Shader = GD.Load<Shader>("res://game/shaders/carglass.gdshader") }; Leaves = M("leaves"); Leaves.SetShaderParameter("atlas", GD.Load<Texture2D>("res://assets/leaves.png"));
             }
             if (on == Rich) return false; Rich = on; return true;
         }
@@ -56,11 +56,18 @@ namespace MarlowBay
         /// <summary>Coordonnée de la couleur dans la palette d'origine.</summary>
         public static Vector2 Cell(Ink k)
         {
+            lock (cells) {
             long key = (uint)k.Rgb | (k.Lit ? 1L << 32 : 0L); if (cells.TryGetValue(key, out var uv)) return uv;
             int i = Mathf.Min(used++, Size * Size - 1), x = i % Size, y = i / Size; albedo.SetPixel(x, y, Rgb(k.Rgb)); glow.SetPixel(x, y, k.Lit ? Rgb(k.Rgb) : Colors.Black); dirty = true;
             return cells[key] = new Vector2((x + .5f) / Size, (y + .5f) / Size);
+            }
         }
-        public static void Flush() { if (!dirty) return; dirty = false; albedoTex.Update(albedo); glowTex.Update(glow); }
+        public static void Flush() { lock (cells) { if (!dirty) return; dirty = false; albedoTex.Update(albedo); glowTex.Update(glow); } }
+        /// <summary>Cartes des lampadaires et du sol, partagées par tous les matériaux qui reçoivent la lumière de la rue.</summary>
+        public static void Light(Texture2D lamp, Texture2D head, Texture2D land) { maps = new[] { lamp, head, land }; foreach (var m in new[] { Surface, City, Walls, Leaves, Land, Car, CarGlass }) Lamps(m); }
+        static Texture2D[] maps;
+        /// <summary>Branche un matériau sur ces cartes.</summary>
+        public static void Lamps(ShaderMaterial m) { if (maps == null) return;  m.SetShaderParameter("tex_lamp", maps[0]); m.SetShaderParameter("tex_head", maps[1]); m.SetShaderParameter("tex_land", maps[2]); }
         /// <summary>Obscurité actuelle, de 0 (jour) à 1 (nuit noire).</summary>
         public static float Night { get; private set; }
         public static void SetNight(float n) { Night = n; Palette.EmissionEnergyMultiplier = Mathf.Lerp(.35f, 2.6f, n); foreach (var f in Facades) f.EmissionEnergyMultiplier = n * 1.5f; RenderingServer.GlobalShaderParameterSet("night", n); }

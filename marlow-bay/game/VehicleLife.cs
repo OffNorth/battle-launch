@@ -54,12 +54,10 @@ namespace MarlowBay
         void Lights()
         {
             if (coat == null) return; bool manned = (PlayerDriven || Rail != null || crew >= 0 && aboard) && !IsBoat, on = manned && Dark; float brake = 0, turn = 0;
-            if (Rail != null) { brake = slowing ? 1 : 0; if (Rail.ToNext < 32 && Rail.NextTurn() > .5f) turn = Bend(); } else if (PlayerDriven) { brake = BrakeInput > .05f || Handbrake ? 1 : 0; turn = Mathf.Abs(Steer) > .55f && Speed is > 1 and < 14 ? Mathf.Sign(Steer) : 0; } else if (Lost != null) turn = 2;
+            if (Rail != null) { brake = slowing ? 1 : 0; turn = -Rail.Signal(32); } else if (PlayerDriven) { brake = BrakeInput > .05f || Handbrake ? 1 : 0; turn = Mathf.Abs(Steer) > .55f && Speed is > 1 and < 14 ? Mathf.Sign(Steer) : 0; } else if (Lost != null) turn = 2;
             if (Health <= 0) { brake = turn = 0; on = false; } Signal(brake, turn, on ? 1 : 0, siren != null && siren.Playing ? 1 : 0);
             if (on && glow == null) { glow = new MeshInstance3D { Mesh = Beam(Spec), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = 240 }; visual.AddChild(glow); } if (glow != null) glow.Visible = on;
         }
-        /// <summary>Sens du prochain virage : 1 à droite, -1 à gauche.</summary>
-        float Bend() { var p = Rail.Points; int i = Rail.Index; if (i + 1 >= p.Count) return 0; var n = p[i + 1] - p[i]; return Rail.Dir.X * n.Z - Rail.Dir.Z * n.X < 0 ? 1 : -1; }
         static readonly Dictionary<string, ArrayMesh> beams = new(); static ShaderMaterial beam;
         /// <summary>Nappe de lumière devant les phares et halos, en un seul maillage additif. Couleur des sommets : nature du morceau.</summary>
         static ArrayMesh Beam(VehicleSpec s)

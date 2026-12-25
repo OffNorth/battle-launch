@@ -12,7 +12,7 @@ namespace MarlowBay
     public sealed partial class Vehicle : RigidBody3D
     {
         static int nextId; static readonly Dictionary<string, (ArrayMesh body, ArrayMesh cabin, ArrayMesh wheel, ArrayMesh far)> meshes = new();
-        public VehicleSpec Spec; public Node3D Seat, Eye; public OwnedVehicle Owned; public Citizen Driver; public RouteFollower Rail, Lost; public float Wait, Rest; public int Id, Paint; public float Throttle, Steer, BrakeInput, Health = 100; public bool Handbrake, PlayerDriven, Wrecked; public Action<Vehicle, Vehicle, float> Crashed;
+        public VehicleSpec Spec; public Node3D Seat, Eye; public OwnedVehicle Owned; public Citizen Driver; public RouteFollower Rail, Lost; public float Wait, Pause, Rest; public bool Held; public int Id, Paint; public float Throttle, Steer, BrakeInput, Health = 100; public bool Handbrake, PlayerDriven, Wrecked; public Action<Vehicle, Vehicle, float> Crashed;
         Node3D visual, parts, cabin, dash, rim; readonly Node3D[] wheels = new Node3D[4]; MeshInstance3D body; ArrayMesh own; SpotLight3D lamp; OmniLight3D red, blue; AudioStreamPlayer engine; AudioStreamPlayer3D siren; CpuParticles3D smoke;
         float idle, steerNow, spin, railSpeed, lean, cool; readonly float[] compress = new float[4]; int grounded; Vector3 before; (Vehicle other, Vector3 at, Vector3 normal, float hit)? pending;
         public float Speed => Rail != null ? railSpeed : LinearVelocity.Length(); public float Forward => Rail != null ? railSpeed : LinearVelocity.Dot(-GlobalBasis.Z);
@@ -69,13 +69,13 @@ namespace MarlowBay
         // ---- Conduite --------------------------------------------------------
         /// <summary>Libre : la physique décide. Sinon le véhicule est figé (trafic, stationnement).</summary>
         void Loose(bool free, float speed = 0) { idle = 0; Freeze = !free; if (free) { LinearVelocity = -GlobalBasis.Z * speed; AngularVelocity = Vector3.Zero; before = LinearVelocity; } }
-        public void SetRail(RouteFollower r) { Rail = r; railSpeed = 0; Loose(r == null); }
+        public void SetRail(RouteFollower r) { if (Rail == null) railSpeed = 0; Rail = r; Loose(r == null); }
         public void TakeWheel() { float s = Rail != null ? railSpeed : 0; Rail = Lost = null; Loose(true, s); PlayerDriven = true; Throttle = Steer = BrakeInput = 0; Crew(-1); engine ??= Sfx.Loop(this, Sfx.EngineLoop); }
         public void Release() { PlayerDriven = false; Throttle = Steer = 0; Handbrake = false; BrakeInput = 1; if (engine != null) Sfx.Volume(engine, 0); SetInterior(false); }
         public void Knock() { if (Rail == null) return; float s = railSpeed; Lost = Rail; Rest = 0; Rail = null; Loose(true, s); Throttle = 0; BrakeInput = .6f; }
         public void MoveRail(float target, float dt)
         {
-            slowing = target < railSpeed - .4f || railSpeed < .3f && target < .3f; railSpeed = Mathf.MoveToward(railSpeed, target, dt * (target < railSpeed ? 9 : 3)); Rail.Advance(railSpeed * dt); var p = U.V(Rail.Pos, U.GroundY(Rail.Pos)); steerNow = Mathf.MoveToward(steerNow, Mathf.Clamp(U.Delta(U.Yaw(GlobalBasis), U.Yaw(Rail.Dir)) * .8f, -34, 34), dt * 90); var look = new Basis(Vector3.Up, -Mathf.DegToRad(U.Yaw(Rail.Dir))); GlobalTransform = new Transform3D(GlobalBasis.Orthonormalized().Slerp(look, U.Exp(1 + railSpeed * .5f, dt)).Orthonormalized(), GlobalPosition.Lerp(p, U.Exp(9, dt)));
+            slowing = target < railSpeed - .4f || railSpeed < .3f && target < .3f; railSpeed = Mathf.MoveToward(railSpeed, target, dt * (target < railSpeed ? 9 : 3)); Rail.Advance(railSpeed * dt); var p = U.V(Rail.Pos, U.GroundY(Rail.Pos, Rail.Level + .3f)); steerNow = Mathf.MoveToward(steerNow, Mathf.Clamp(U.Delta(U.Yaw(GlobalBasis), U.Yaw(Rail.Dir)) * .8f, -34, 34), dt * 90); var look = U.Lay(Rail.Pos, U.Yaw(Rail.Dir), Spec.Length * .31f, Spec.Width * .4f, Rail.Level + .3f); GlobalTransform = new Transform3D(GlobalBasis.Orthonormalized().Slerp(look, U.Exp(1 + railSpeed * .5f, dt)).Orthonormalized(), GlobalPosition.Lerp(p, U.Exp(9, dt)));
         }
 
         public override void _IntegrateForces(PhysicsDirectBodyState3D s)
@@ -89,10 +89,10 @@ namespace MarlowBay
             {
                 bool front = i < 2; var local = Bike ? new Vector3((i % 2 == 0 ? -1 : 1) * .16f, 0, (front ? -.36f : .36f) * Spec.Length) : WheelPos(i); local.Y = Spec.WheelRadius + rest * .65f; var top = t * local; if (up.Y < .3f) { compress[i] = 0; continue; }
                 // Sol connu par calcul : pas de lancer de rayon.
-                var foot = top - up * (rest + Spec.WheelRadius); var gp = U.P(foot); float gy = U.GroundY(gp), dist = (top.Y - gy) / up.Y; if (dist > rest + Spec.WheelRadius || dist < -.6f) { compress[i] = 0; continue; } grounded++; compress[i] = Mathf.Min(rest, rest + Spec.WheelRadius - dist);
-                var n = new Vector3(gy - U.GroundY(gp + new P2(1, 0)), 1, U.GroundY(gp + new P2(0, 1)) - gy); if ((Mathf.Abs(n.X) > .2f || Mathf.Abs(n.Z) > .2f) && City.InGrid(gp) && !City.IsRiver(gp)) n = Vector3.Up; /* bord de trottoir */ n = n.Normalized();
+                var foot = top - up * (rest + Spec.WheelRadius); var gp = U.P(foot); float gy = U.City.Height(gp, top.Y, out var spot), dist = (top.Y - gy) / up.Y; if (dist > rest + Spec.WheelRadius || dist < -.6f) { compress[i] = 0; continue; } grounded++; compress[i] = Mathf.Min(rest, rest + Spec.WheelRadius - dist);
+                bool paved = spot.Zone is Zone.Road or Zone.Walk; var n = new Vector3((gy - U.GroundY(gp + new P2(.5f, 0), top.Y)) * 2, 1, (U.GroundY(gp + new P2(0, .5f), top.Y) - gy) * 2); if ((Mathf.Abs(n.X) > .2f || Mathf.Abs(n.Z) > .2f) && (paved || spot.Edge < 1)) n = up; /* bord de trottoir */ n = n.Normalized();
                 var v = vel + s.AngularVelocity.Cross(top - com); float load = Mathf.Clamp(k * compress[i] - damp * v.Dot(up), 0, Mass * 9.81f); var dir = front ? fwd3.Rotated(up.Normalized(), -Mathf.DegToRad(steerNow)) : fwd3; dir = (dir - n * dir.Dot(n)).Normalized(); var side = dir.Cross(n); float along = v.Dot(dir);
-                float grip = Spec.Grip * wet * (City.InGrid(gp) || Spec.Class == VehicleClass.Buggy ? 1 : .78f) * (Handbrake && !front ? .38f : 1), lat = -v.Dot(side) * Mass / 4 / dt * .55f, lon = 0; if (alive && Throttle > 0) lon += Throttle * Spec.Accel * Boost * Mass / 4 * Mathf.Clamp(1 - Mathf.Pow(Mathf.Max(0, fwd) / max, 3), 0, 1); else if (alive && Throttle < 0 && fwd > -9) lon += Throttle * Spec.Accel * .6f * Mass / 4;
+                float grip = Spec.Grip * wet * (paved || Spec.Class == VehicleClass.Buggy ? 1 : .78f) * (Handbrake && !front ? .38f : 1), lat = -v.Dot(side) * Mass / 4 / dt * .55f, lon = 0; if (alive && Throttle > 0) lon += Throttle * Spec.Accel * Boost * Mass / 4 * Mathf.Clamp(1 - Mathf.Pow(Mathf.Max(0, fwd) / max, 3), 0, 1); else if (alive && Throttle < 0 && fwd > -9) lon += Throttle * Spec.Accel * .6f * Mass / 4;
                 float brake = (Mathf.Max(BrakeInput, Handbrake && !front ? .8f : 0) * Spec.Brake + (Mathf.Abs(Throttle) < .05f ? .7f : 0)) * Mass / 4; lon -= Mathf.Clamp(along * Mass / 4 / dt * .6f, -brake, brake);
                 // Cercle d'adhérence : freiner fort en virage fait glisser.
                 var f = new Vector2(lat, lon).LimitLength(load * grip * 1.25f); var at = foot.Lerp(top, .45f); s.ApplyForce(n * load + side * f.X + dir * f.Y, at - t.Origin);
@@ -100,7 +100,7 @@ namespace MarlowBay
             s.ApplyCentralForce(-vel * (vel.Length() * .35f)); if (grounded > 2) s.ApplyCentralForce(-up * speed * speed * .25f * (Mass / 1300));
             if (Bike || grounded == 0) { var fix = up.Cross(Vector3.Up) * (Bike ? 38 : 2); if (Bike) fix -= fwd3 * s.AngularVelocity.Dot(fwd3) * 9; Twist(s, fix); }
             if (PlayerDriven && up.Y < .3f && vel.Length() < 2) { s.Transform = new Transform3D(new Basis(Vector3.Up, -Mathf.DegToRad(U.Yaw(t.Basis))), t.Origin + Vector3.Up * .8f); s.AngularVelocity = Vector3.Zero; }
-            if (t.Origin.Y < City.SeaLevel - .8f) { Damage(dt * 25); s.ApplyCentralForce(-vel * 1.5f * Mass); }
+            if (t.Origin.Y < Map.WaterLevel(U.P(t.Origin)) - .8f) { Damage(dt * 25); s.ApplyCentralForce(-vel * 1.5f * Mass); }
         }
         /// <summary>Accélération angulaire (rad/s²), indépendante de la forme du véhicule.</summary>
         static void Twist(PhysicsDirectBodyState3D s, Vector3 acc) => s.AngularVelocity += acc * s.Step;

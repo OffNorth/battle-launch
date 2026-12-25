@@ -1,139 +1,191 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Godot;
 using MarlowBay.Core;
 
 namespace MarlowBay
 {
     /// <summary>
-    /// Monde continu, sans écran de chargement. Chaque bloc a une version lointaine (volumes simples, toujours là) et une version
-    /// détaillée avec collisions, construite à raison d'un bloc par pas quand le joueur approche.
+    /// Monde continu, sans écran de chargement. Le monde est découpé en carreaux de 120 m : une version lointaine toujours prête (relief,
+    /// rues et volumes simples), et une version détaillée avec collisions, dessinée en arrière-plan quand le joueur approche.
     /// </summary>
     public sealed partial class World3D : Node3D
     {
+        /// <summary>Hauteur du trottoir au-dessus de la chaussée.</summary>
         public const float Plate = .12f; public City City; public float Radius = 260;
-        sealed class Chunk { public Block B; public Node3D Far, Near; }
-        readonly List<Chunk> chunks = new(); readonly ArrayMesh[] signalMeshes = new ArrayMesh[3]; readonly MeshInstance3D[] signals = new MeshInstance3D[4]; MeshInstance3D sea;
+        sealed class Chunk { public Block B; public Area A; public MeshInstance3D Far; public Node3D Near; public Task<Draft> Job; }
+        /// <summary>Neuf carreaux lointains réunis en un seul maillage tant qu'aucun n'est affiché en détail.</summary>
+        sealed class Area { public readonly List<Chunk> Tiles = new(); public MeshInstance3D All; public int Near; public MeshKit Kit; }
+        readonly List<Chunk> chunks = new(); readonly List<Area> areas = new(); MeshInstance3D sea; static Net fine, coarse; readonly List<(P2 at, P2 sea)> cranes = new();
         public event Action<Block> BlockLoaded, BlockUnloaded;
 
         public static World3D Create(City c, Node parent)
         {
-            var w = new World3D { City = c, Name = "World" }; parent.AddChild(w); w.Raise(); return w;
+            U.City = c; var w = new World3D { City = c, Name = "World" }; parent.AddChild(w); w.Raise(); return w;
         }
-        void Raise() { BuildGround(); BuildRoads(); BuildDocks(); BuildSignals(); foreach (var b in City.Blocks) chunks.Add(new Chunk { B = b, Far = Far(b, this) }); }
+        void Raise()
+        {
+            var w = System.Diagnostics.Stopwatch.StartNew(); long last = 0; void Lap(string n) { if (OS.HasEnvironment("STUDIO_TIME")) GD.Print($"  décor, {n} : {w.ElapsedMilliseconds - last} ms"); last = w.ElapsedMilliseconds; }
+            fine ??= new Net(true); coarse ??= new Net(false); Lap("réseaux"); if (lamps.Count == 0) { PlaceLamps(); PlaceCranes(); } Lap("lampadaires"); if (Art.Rich) Lighting(); Lap("cartes de lumière"); Saplings(); Waters(); BuildDocks(); BuildSignals(); Mast(); BayBridge(); Lap("repères"); Horizon(); Lap("horizon");
+        }
         /// <summary>Reconstruit tout le décor quand on change de jeu de matériaux dans les réglages.</summary>
-        public void Rebuild() { foreach (var c in chunks) if (c.Near != null) BlockUnloaded?.Invoke(c.B); chunks.Clear(); foreach (var n in GetChildren()) { RemoveChild(n); n.QueueFree(); } Raise(); }
-        /// <summary>Assembleur pour le décor posé sur le sol plat de la ville.</summary>
+        public void Rebuild() { foreach (var c in chunks) { if (c.Near != null) BlockUnloaded?.Invoke(c.B); try { c.Job?.Wait(); } catch (AggregateException e) { GD.PushError(e.InnerException?.ToString()); } } chunks.Clear(); areas.Clear(); foreach (var n in GetChildren()) { RemoveChild(n); n.QueueFree(); } Raise(); }
+        /// <summary>Assembleur pour le décor posé sur le sol.</summary>
         static MeshKit Kit() => new() { Skin = Art.City };
-        public void LoadAround(P2 p, float r) { foreach (var c in chunks) if (c.Near == null && P2.Distance(c.B.Center, p) < r) Load(c); }
+
+        // ---- Chargement -------------------------------------------------------------------
+        /// <summary>Charge tout de suite ce qui entoure un point : départ, réapparition, taxi.</summary>
+        public void LoadAround(P2 p, float r) { var l = chunks.FindAll(c => c.Near == null && Gap(c.B, p) < r - City.Size * .5f); foreach (var c in l) Begin(c); foreach (var c in l) Finish(c); }
+        /// <summary>Distance d'un point au bord d'un carreau.</summary>
+        static float Gap(Block b, P2 p) { float x = Mathf.Max(0, Mathf.Abs(p.X - b.Center.X) - City.Size * .5f), z = Mathf.Max(0, Mathf.Abs(p.Z - b.Center.Z) - City.Size * .5f); return Mathf.Sqrt(x * x + z * z); }
+        void Begin(Chunk c) { if (c.Job == null) { var b = c.B; c.Job = Task.Run(() => Sketch(b)); } }
         public void Refresh(P2 p, double time)
         {
-            Chunk best = null; float bd = float.MaxValue;
+            Chunk next = null, ready = null; float nd = float.MaxValue, rd = float.MaxValue, reach = Radius - City.Size * .5f; int busy = 0;
             foreach (var c in chunks)
             {
-                float d = P2.Distance(c.B.Center, p);
-                if (c.Near != null) { if (d > Radius + 60) { BlockUnloaded?.Invoke(c.B); c.Near.QueueFree(); c.Near = null; c.Far.Visible = true; } } else if (d < Radius && d < bd) { bd = d; best = c; }
+                float d = Gap(c.B, p); if (c.Near != null) { if (d > reach + 50) Drop(c); continue; }
+                if (c.Job != null) { if (!c.Job.IsCompleted) { busy++; continue; } if (d > reach + 50) { c.Job = null; continue; } if (d < rd) { rd = d; ready = c; } } else if (d < reach && d < nd) { nd = d; next = c; }
             }
-            if (best != null) Load(best); sea.Position = new Vector3(p.X, City.SeaLevel, -p.Z); UpdateSignals(p, time);
+            // Le sol sous les pieds du joueur passe avant tout.
+            if (ready != null) Finish(ready); else if (next != null && nd < 12) { Begin(next); Finish(next); next = null; } if (next != null && busy < 2) Begin(next);
+            sea.Position = new Vector3(p.X, City.SeaLevel, -p.Z); UpdateSignals(p, time);
         }
-        void Load(Chunk c) { c.Near = Near(c.B, this); c.Far.Visible = false; BlockLoaded?.Invoke(c.B); }
+        void Drop(Chunk c) { BlockUnloaded?.Invoke(c.B); c.Near.QueueFree(); c.Near = null; if (--c.A.Near == 0) { c.A.All.Visible = true; foreach (var t in c.A.Tiles) if (t.Far != null) t.Far.Visible = false; } else if (c.Far != null) c.Far.Visible = true; }
+        void Finish(Chunk c)
+        {
+            Draft d; try { d = c.Job.Result; } catch (AggregateException e) { GD.PushError(e.InnerException?.ToString() ?? e.Message); d = new Draft(c.B, fine) { K = Kit(), G = Kit() }; } c.Job = null; c.Near = Place(d);
+            if (c.A.Near++ == 0) { c.A.All.Visible = false; foreach (var t in c.A.Tiles) if (t.Far != null && t.Near == null) t.Far.Visible = true; } if (c.Far != null) c.Far.Visible = false; BlockLoaded?.Invoke(c.B);
+        }
 
-        void Body(Node3D g, Mesh m) { var body = new StaticBody3D { CollisionLayer = U.World, CollisionMask = 0 }; body.AddChild(new CollisionShape3D { Shape = m.CreateTrimeshShape() }); g.AddChild(body); }
-        void BuildGround()
+        // ---- Dessin d'un carreau ----------------------------------------------------------
+        Draft Sketch(Block b)
         {
-            float E = City.EastEdge, N = City.NorthEdge; float[] xs = { -2200, -860, -800, -5, E + 5, City.LandMaxX, City.LandMaxX + 100, 3600 }, zs = { -2000, -260, -200, City.LandMinZ, -5, N + 5, City.LandMaxZ, 1600, 1660, 3600 }; var k = new MeshKit();
-            for (int i = 0; i < 7; i++) for (int j = 0; j < 9; j++)
+            var d = new Draft(b, fine) { K = Kit(), G = Kit(), R = new Rng(b.Id * 31 + 9) }; d.K.Grove = new(); Ground(d); Streets(d); Paint(d); Bridges(d); Lamps(d); Furnish(d); Isles(d); Lots(d); Wilds(d); foreach (var (at, to) in cranes) if (d.Has(at)) { d.K.Stand(V3(at, City.Bed(at, out _)), new Vector3(-to.Z, 0, to.X)); Quarter(d, d.K.O); Crane(d.K, Vector3.Zero, d.Solid); d.K.Rest(); }
+            d.K.Cook(); d.G.Cook(); return d;
+        }
+        Node3D Place(Draft d)
+        {
+            var g = d.K.Spawn("Near" + d.B.Id, this); d.G.Spawn("Ground", g, false); var body = new StaticBody3D { CollisionLayer = U.World, CollisionMask = 0 };
+            if (d.Faces.Count > 0) { var f = d.Faces.ToArray(); for (int i = 0; i < f.Length; i++) f[i].Z = -f[i].Z; var s = new ConcavePolygonShape3D { BackfaceCollision = true }; s.SetFaces(f); body.AddChild(new CollisionShape3D { Shape = s }); }
+            Solids(body, d.Boxes); g.AddChild(body); Plant(g, d.K.Grove, d.B, true); foreach (var (text, at, dir, width, dark) in d.Signs) g.AddChild(new Label3D { Text = text, Font = Hud.Bold, FontSize = 64, PixelSize = Mathf.Min(.011f, width / (text.Length * 44f)), Modulate = dark ? new Color(1, .95f, .82f) : new Color(.08f, .12f, .15f), OutlineSize = dark ? 12 : 0, OutlineModulate = new Color(.08f, .12f, .15f), VisibilityRangeEnd = 70, DoubleSided = false, Transform = new Transform3D(Mirror(new Basis(Vector3.Up.Cross(dir), Vector3.Up, dir)) * new Basis(Vector3.Up, Mathf.Pi), new Vector3(at.X, at.Y, -at.Z)), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+            return g;
+        }
+        /// <summary>Même rotation, du repère de dessin (z nord) au repère du moteur (z sud).</summary>
+        static Basis Mirror(Basis m) { Vector3 F(Vector3 v) => new(v.X, v.Y, -v.Z); return new Basis(F(m.X), F(m.Y), -F(m.Z)); }
+        static Transform3D Frame(Basis m, Vector3 p) => new(Mirror(m), new Vector3(p.X, p.Y, -p.Z));
+        /// <summary>Collisions en repère de dessin ; les gros volumes cachent aussi ce qui est derrière eux.</summary>
+        static void Solids(StaticBody3D body, List<(Vector3 c, Vector3 s, Basis b)> boxes)
+        {
+            foreach (var (c, s, b) in boxes) { var t = Frame(b, c); body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = s }, Transform = t }); if (s.Y > 9 && s.X > 12 && s.Z > 6) body.AddChild(new OccluderInstance3D { Occluder = new BoxOccluder3D { Size = s * new Vector3(.72f, .95f, .72f) }, Transform = t }); }
+        }
+
+        // ---- Horizon ----------------------------------------------------------------------
+        /// <summary>Version lointaine de tout le monde, préparée sur tous les cœurs.</summary>
+        void Horizon()
+        {
+            var kits = new (MeshKit k, List<MeshKit.Sapling> trees)[City.Blocks.Count]; Parallel.For(0, kits.Length, i => { var b = City.Blocks[i]; if (!b.Land) return; var k = Kit(); k.Bevel = 0; k.Grove = new(); var d = new Draft(b, coarse) { K = k, G = k, R = new Rng(b.Id * 31 + 9) }; Ground(d); Streets(d); Bridges(d); Furnish(d); Lots(d); Wilds(d); kits[i] = (k, k.Grove); });
+            var at = new Dictionary<int, Area>(); foreach (var b in City.Blocks) { int id = b.I / 3 + b.J / 3 * 100; if (!at.TryGetValue(id, out var a)) { at[id] = a = new Area { Kit = Kit() }; areas.Add(a); } var c = new Chunk { B = b, A = a }; a.Tiles.Add(c); chunks.Add(c); if (kits[b.Id].k != null) a.Kit.Merge(kits[b.Id].k); }
+            Parallel.ForEach(areas, a => { a.Kit.Cook(); foreach (var t in a.Tiles) kits[t.B.Id].k?.Cook(); });
+            foreach (var a in areas) { a.All = a.Kit.Spawn("Area", this, false); a.Kit = null; var all = new List<MeshKit.Sapling>(); foreach (var t in a.Tiles) { var (k, trees) = kits[t.B.Id]; if (k == null) continue; t.Far = k.Spawn("Far" + t.B.Id, this, false); t.Far.Visible = false; Plant(t.Far, trees, t.B, false); all.AddRange(trees); } Plant(a.All, all, a.Tiles[a.Tiles.Count / 2].B, false); }
+        }
+
+        // ---- Arbres partagés ----------------------------------------------------------------
+        const int Variants = 3; readonly Mesh[,,] sapling = new Mesh[3, Variants, 2]; readonly Mesh[] distant = new Mesh[3];
+        void Saplings()
+        {
+            for (int s = 0; s < 3; s++)
             {
-                if (i == 3 && j == 4 || i == 2 && j >= 2 && j <= 6) continue; Vector3 V(int a, int b) => new(xs[a], City.GroundHeight(new P2(xs[a], zs[b])), zs[b]); k.Quad(V(i, j), V(i, j + 1), V(i + 1, j + 1), V(i + 1, j), Art.Uv(0xC8B386));
+                for (int v = 0; v < Variants; v++) { var k = Kit(); var r = new Rng(900 + s * 31 + v * 7); if (s == 2) { if (k.Rich) k.Conifer(Vector3.Zero, r); else { k.Tube(Vector3.Zero, Vector3.Up * 1.4f, .16f, .14f, 0x6B4E36, 5, false); for (int l = 0; l < 3; l++) k.Tube(Vector3.Up * (1.1f + l * 1.5f), Vector3.Up * (3.3f + l * 1.5f), 1.9f - l * .5f, .05f, l % 2 == 0 ? 0x3E6B41 : 0x467548, 7, false); } } else k.Tree(Vector3.Zero, s == 1, r); var (near, detail) = k.Pair(); sapling[s, v, 0] = near; sapling[s, v, 1] = detail; }
+                var f = Kit(); f.Bevel = 0; var leaf = f.Rich ? new Ink(new[] { 0x55713A, 0x587A3C, 0x33502F }[s], Surf.Forest, 1) : new Ink(new[] { 0x4C7F3C, 0x3F7D3A, 0x3E6B41 }[s]); f.Ao = .8f;
+                if (s == 1) { f.Tube(Vector3.Zero, Vector3.Up * 7.4f, .18f, .12f, 0x8A6B4A, 3, false); for (int i = 0; i < 5; i++) { float g = i * Mathf.Tau / 5; var o = new Vector3(Mathf.Cos(g), 0, Mathf.Sin(g)); var w = new Vector3(-o.Z, 0, o.X) * .55f; Vector3 a = Vector3.Up * 7.4f, m = a + o * 1.5f + Vector3.Up * .3f, t = a + o * 2.9f - Vector3.Up * .9f; f.Quad(a, m - w, t, m + w, leaf); f.Quad(a, m + w, t, m - w, leaf); } }
+                else if (s == 2) f.Tube(Vector3.Up * .7f, Vector3.Up * 6.2f, 1.9f, .05f, leaf, 5, false); else { f.Tube(Vector3.Up * 1.5f, Vector3.Up * 3.6f, .9f, 2.3f, leaf, 6, false); f.Tube(Vector3.Up * 3.6f, Vector3.Up * 5.9f, 2.3f, .6f, leaf, 6, false); f.Tube(Vector3.Zero, Vector3.Up * 1.6f, .16f, .13f, 0x6B4E36, 3, false); }
+                distant[s] = f.Build();
             }
-            var g = k.Spawn("Ground", this, false); Body(g, g.Mesh); BuildHills(); BuildRiver();
-            // Sol de la ville, interrompu par la rivière ; chaque avenue la franchit sur un pont.
-            float r0 = City.RiverRow * 100 + 8.5f, r1 = r0 + 83; var solids = new List<(Vector3, Vector3)> { (new Vector3(E * .5f, -1, (r0 - 5) * .5f), new Vector3(E + 10, 2, r0 + 5)), (new Vector3(E * .5f, -1, (r1 + N + 5) * .5f), new Vector3(E + 10, 2, N + 5 - r1)) };
-            for (int i = 0; i <= City.BlocksX; i++) solids.Add((new Vector3(i * 100, -2.9f, r0 + 41.5f), new Vector3(17, 5.8f, 83))); Solids(this, solids);
+        }
+        /// <summary>Pose les arbres d'un carreau par lots d'instances : un seul dessin par espèce.</summary>
+        void Plant(Node3D g, List<MeshKit.Sapling> trees, Block b, bool near)
+        {
+            if (trees.Count == 0) return; void Lay(Mesh m, List<MeshKit.Sapling> l, float end, bool shadow)
+            {
+                if (m == null || l.Count == 0) return; var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = m, InstanceCount = l.Count }; var buf = new float[l.Count * 12]; for (int i = 0; i < l.Count; i++) { var t = l[i]; float c = Mathf.Cos(t.Turn) * t.Size, s = Mathf.Sin(t.Turn) * t.Size; int o = i * 12; buf[o] = c; buf[o + 2] = s; buf[o + 3] = t.P.X; buf[o + 5] = t.Size; buf[o + 7] = t.P.Y; buf[o + 8] = -s; buf[o + 10] = c; buf[o + 11] = -t.P.Z; } mm.Buffer = buf;
+                g.AddChild(new MultiMeshInstance3D { Multimesh = mm, VisibilityRangeEnd = end, CastShadow = shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off });
+            }
+            for (int s = 0; s < 3; s++)
+            {
+                var all = trees.FindAll(t => t.Kind == s); if (all.Count == 0) continue; if (!near) { Lay(distant[s], all, 1100, false); continue; } int v = (b.I * 7 + b.J * 3 + s) % Variants; Lay(sapling[s, v, 0], all, 0, true); if (sapling[s, v, 1] == null) continue;
+                for (int q = 0; q < 4; q++) Lay(sapling[s, v, 1], all.FindAll(t => (t.P.X < b.Center.X ? 0 : 1) + (t.P.Z < b.Center.Z ? 0 : 2) == q), 125, false);
+            }
+        }
+
+        // ---- Nature -----------------------------------------------------------------------
+        /// <summary>Tout ce qui pousse entre les bâtiments : bois sur les collines, haies, rochers, herbes hautes.</summary>
+        void Wilds(Draft d)
+        {
+            var b = d.B; bool fine = d.Net.Fine; var k = d.K; var lots = City.Close(b); const float G = 8.6f; int i0 = Mathf.FloorToInt((b.Center.X - 60) / G), i1 = Mathf.CeilToInt((b.Center.X + 60) / G), j0 = Mathf.FloorToInt((b.Center.Z - 60) / G), j1 = Mathf.CeilToInt((b.Center.Z + 60) / G);
+            bool Free(P2 p, float m) { foreach (var l in lots) { var q = l.Local(p); if (Math.Abs(q.X) < l.W * .5f + l.Flank + m && q.Z < l.D * .5f + m + Math.Min(l.Setback, 5) && q.Z > -l.D * .5f - l.Yard - m) return false; } foreach (var (at, _) in cranes) if (P2.Distance(at, p) < 12) return false; return true; }
+            for (int j = j0; j <= j1; j++) for (int i = i0; i <= i1; i++)
+            {
+                var r = new Rng((i * 73856093 ^ j * 19349663) & 0x7FFFFFFF); r.Value(); var p = new P2((i + r.Range(.08f, .92f)) * G, (j + r.Range(.08f, .92f)) * G); float roll = r.Value(), what = r.Value(); if (!d.Has(p)) continue; var dis = City.DistrictAt(p); bool wild = dis is District.Countryside or District.River; double shore = Map.Shore(p.X, p.Z);
+                float wood = wild ? Wood(p) : dis switch { District.Residential => .42f, District.Campus => .42f, District.Villas => .42f, District.Greens => .55f, District.OldTown => .16f, District.Downtown or District.Shopping or District.Nightlife => .1f, _ => .05f }; if (roll > wood || shore < 30 || City.OnBeach(p)) { if (!wild || !fine || roll < .93f || shore < 12) continue; what = .99f; }
+                float y = City.Bed(p, out var s); if (s.Zone != Zone.Ground || s.Edge < 3.2f || !Free(p, 2.4f) || y < Map.WaterLevel(p) + .7f || Map.Clear(p, 3) < 2.6f) continue; var o = V3(p, y - .08f); Quarter(d, o); float slope = Math.Abs(Map.Relief(p + new P2(2, 0)) - Map.Relief(p + new P2(-2, 0))) + Math.Abs(Map.Relief(p + new P2(0, 2)) - Map.Relief(p + new P2(0, -2)));
+                if (what > .9f || slope > 2.6f) { if (!fine) continue; float z = r.Range(.45f, 1.5f); var at = o; float turn = r.Range(0f, 6.28f); k.At(z > .9f ? 0 : 1, true, () => { k.Stand(at, new Vector3(Mathf.Cos(turn), 0, Mathf.Sin(turn))); if (wild || y > 20) { k.Ball(Vector3.Zero, new Vector3(z * 1.35f, z * .8f, z), new Ink(0x8E8778, Surf.Rock, 1), 9); k.Ball(new Vector3(z * .9f, -.1f, z * .4f), new Vector3(z * .7f, z * .5f, z * .6f), new Ink(0x857E70, Surf.Rock, 1), 7); } else k.Bush(Vector3.Up * .3f, new Vector3(.8f, .7f, .8f), 0x4C7F3C); k.Rest(); }); if (wild && z > .9f) { k.Stand(o, Vector3.Back); d.Solid(0, z * .3f, 0, z * 1.6f, z, z * 1.4f); k.Rest(); } continue; }
+                int kind = y > 34 || wild && y > 16 && what < .5f ? 2 : shore < 330 && what < .6f && p.X > 900 || Palms(dis) && what < .7f ? 1 : 0; k.Plant(o, kind, r); if (fine) { k.Stand(o, Vector3.Back); d.Solid(0, 1.6f, 0, .4f, 3.4f, .4f); k.Rest(); }
+            }
+            if (!fine || !k.Rich) return; if (Paved(b.District) && b.District != District.Industrial) return; var g = new Rng(b.Id * 977 + 5); k.At(2, true, () =>
+            {
+                for (int q = 0; q < 520; q++) { var p = b.Center + new P2(g.Range(-60f, 60f), g.Range(-60f, 60f)); float size = g.Range(.16f, .36f), tone = g.Value(); var s = Map.Bed(p); if (s.Zone != Zone.Ground || s.Edge < .4f || !Free(p, .9f) || City.OnBeach(p) || Paved(City.DistrictAt(p))) continue; float y = City.Bed(p, out _); if (y < Map.WaterLevel(p) + .5f) continue; var at = V3(p, y - .02f); Quarter(d, at); k.Tuft(at, size * (b.District == District.Countryside ? 1.5f : 1), Art.Mix(0xC4CCA8, 0xD8CFA0, tone), g); }
+            });
+        }
+        /// <summary>Densité des bois : grandes taches, plus serrées en altitude, clairières au bord de l'eau.</summary>
+        static float Wood(P2 p) { float a = Mathf.Sin(p.X * .0131f + 1.7f * Mathf.Sin(p.Z * .0077f)) + Mathf.Sin(p.Z * .0147f + 1.3f * Mathf.Sin(p.X * .0093f + 2)), y = Map.Relief(p); return Mathf.Clamp(.2f + a * .22f + Mathf.SmoothStep(8, 40, y) * .28f - Mathf.SmoothStep(85, 120, y) * .4f, .04f, .72f); }
+
+        // ---- Eaux et repères ----------------------------------------------------------------
+        void Waters()
+        {
             sea = new MeshInstance3D { Name = "Sea", Mesh = new PlaneMesh { Size = new Vector2(5000, 5000), Material = Art.Water }, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off }; AddChild(sea);
-        }
-        /// <summary>Sentier qui monte de la ville au mât de Beacon Ridge.</summary>
-        static readonly P2[] Trail = { new(-5, 700), new(-150, 700), new(-240, 730), new(-290, 780), new(-300, 850), new(-350, 905), new(-430, 900) };
-        static float TrailDistance(P2 p) { float best = 999; for (int i = 0; i + 1 < Trail.Length; i++) { var d = Trail[i + 1] - Trail[i]; var q = p - Trail[i]; float t = Mathf.Clamp((q.X * d.X + q.Z * d.Z) / (d.X * d.X + d.Z * d.Z), 0, 1); best = Mathf.Min(best, P2.Distance(p, Trail[i] + d * t)); } return best; }
-        void BuildHills()
-        {
-            var r = new Rng(91); var trunks = new List<(Vector3, Vector3)>();
-            for (int strip = 0; strip < 6; strip++)
+            foreach (var l in Map.Lakes)
             {
-                var k = new MeshKit(); int z0 = strip * 15;
-                for (int i = 0; i < 40; i++) for (int j = z0; j < z0 + 15; j++)
-                {
-                    Vector3 V(int a, int b) => new(Mathf.Min(City.X0 + a * City.Cell, -5), City.Node(a, b), City.Z0 + b * City.Cell); Vector3 a = V(i, j), b = V(i, j + 1), c = V(i + 1, j + 1), d = V(i + 1, j); float slope = Mathf.Max(Mathf.Abs(c.Y - a.Y), Mathf.Abs(b.Y - d.Y)) / 28, low = Mathf.Min(Mathf.Min(a.Y, b.Y), Mathf.Min(c.Y, d.Y));
-                    int tone = low < -.1f || c.X < City.LandMinX + 40 || a.Z < City.LandMinZ + 20 || c.Z > City.LandMaxZ - 20 ? 0xC8B386 : slope > .34f ? 0x9A8E78 : low > 48 ? 0x9CA67E : r.Pick(new[] { 0x6E9150, 0x688A4B, 0x749757 }); var u = Art.Uv(tone); k.Quad(a, b, c, c, u); k.Quad(a, c, d, d, u);
-                }
-                Body(this, k.Spawn("Hills" + strip, this, false).Mesh);
-                for (int half = 0; half < 2; half++)
-                {
-                    var t = new MeshKit(); for (int q = 0; q < 34; q++)
-                    {
-                        var p = new P2(r.Range(-390f, -20f) - half * 360, City.Z0 + (z0 + r.Range(0f, 15f)) * City.Cell); float y = City.GroundHeight(p); if (y < .5f && p.X < -60 || !City.OnLand(p) || TrailDistance(p) < 7 || P2.Distance(p, new P2(-430, 900)) < 26) continue; var at = new Vector3(p.X, y - .1f, p.Z);
-                        if (q % 5 == 0) { float s = r.Range(.6f, 1.7f); t.Ball(at, new Vector3(s * 1.3f, s, s), 0x8E8778, 6); } else if (y > 14 && t.Rich) { t.Conifer(at, r); trunks.Add((at + Vector3.Up * 1.5f, new Vector3(.4f, 3, .4f))); } else if (y > 14) { t.Tube(at, at + Vector3.Up * 1.4f, .16f, .14f, 0x6B4E36, 5, false); for (int l = 0; l < 3; l++) t.Tube(at + Vector3.Up * (1.1f + l * 1.5f), at + Vector3.Up * (3.3f + l * 1.5f), 1.9f - l * .5f, .05f, l % 2 == 0 ? 0x3E6B41 : 0x467548, 7, false); trunks.Add((at + Vector3.Up * 1.5f, new Vector3(.4f, 3, .4f))); } else { t.Tree(at, false, r); trunks.Add((at + Vector3.Up * 1.5f, new Vector3(.4f, 3, .4f))); }
-                    }
-                    t.Spawn("Woods", this).VisibilityRangeEnd = 900;
-                }
+                if (l.Level == Map.Sea) continue; const int N = 48; var v = new Vector3[N + 1]; var n = new Vector3[N + 1]; var t = new int[N * 3]; v[0] = new Vector3(l.Center.X, l.Level, -l.Center.Z); for (int i = 0; i < N; i++) { var p = l.Shore(i * Mathf.Tau / N, 1.1f); v[i + 1] = new Vector3(p.X, l.Level, -p.Z); t[i * 3] = 0; t[i * 3 + 1] = 1 + (i + 1) % N; t[i * 3 + 2] = 1 + i; } Array.Fill(n, Vector3.Up);
+                if ((v[t[1]] - v[0]).Cross(v[t[2]] - v[0]).Y > 0) for (int i = 0; i < N; i++) (t[i * 3 + 1], t[i * 3 + 2]) = (t[i * 3 + 2], t[i * 3 + 1]); var a = new Godot.Collections.Array(); a.Resize((int)Mesh.ArrayType.Max); a[(int)Mesh.ArrayType.Vertex] = v; a[(int)Mesh.ArrayType.Normal] = n; a[(int)Mesh.ArrayType.Index] = t; var m = new ArrayMesh(); m.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, a); m.SurfaceSetMaterial(0, Art.Water); AddChild(new MeshInstance3D { Name = l.Name, Mesh = m, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
             }
-            var w = new MeshKit(); var dirt = Art.Uv(0xB59B6E); for (int i = 0; i + 1 < Trail.Length; i++)
-            {
-                var d = Trail[i + 1] - Trail[i]; float len = P2.Distance(Trail[i], Trail[i + 1]); var u = d * (1 / len); var n = new P2(-u.Z, u.X); Vector3 V(float s, float o) { var p = Trail[i] + u * s + n * o; return new Vector3(p.X, City.GroundHeight(p) + .07f, p.Z); }
-                for (float s = -1; s < len + 1; s += 2.5f) for (int o = -1; o < 1; o++) { float e = Mathf.Min(s + 2.5f, len + 1); w.Quad(V(s, (o + 1) * 2.6f), V(e, (o + 1) * 2.6f), V(e, o * 2.6f), V(s, o * 2.6f), dirt); }
-            }
-            float top = City.GroundHeight(new P2(-430, 900)); var m = new Vector3(-430, top, 912); m.Y = City.GroundHeight(new P2(m.X, m.Z)); for (int s = 0; s < 3; s++) { float g = s * Mathf.Tau / 3; w.Tube(m + new Vector3(Mathf.Cos(g) * 2.2f, -1, Mathf.Sin(g) * 2.2f), m + Vector3.Up * 34, .16f, .08f, 0xD9552B, 5, false); } for (int y = 4; y < 30; y += 5) w.Tube(m + Vector3.Up * y, m + Vector3.Up * (y + .25f), 2.1f * (1 - y / 34f), 2.1f * (1 - y / 34f), 0xF1ECE0, 6); w.Ball(m + Vector3.Up * 34.4f, Vector3.One * .5f, 0xFF4433, 6, true); w.Box(m + new Vector3(7, .9f, -2), new Vector3(3.4f, 2.6f, 2.8f), 0xC9CED1); trunks.Add((m + new Vector3(7, .9f, -2), new Vector3(3.4f, 2.6f, 2.8f))); trunks.Add((m + Vector3.Up * 5, new Vector3(2.4f, 12, 2.4f)));
-            w.Spawn("Trail", this, false); Solids(this, trunks);
-        }
-        void BuildRiver()
-        {
-            var bed = new MeshKit(); float z = City.RiverRow * 100 + 8.5f; int mud = 0x7A7458, bank = 0x6E9150;
-            for (int i = 0; i < City.BlocksX; i++)
-            {
-                float x0 = i * 100 + 8.5f, x1 = x0 + 83, e = 4.62f / .3f; void Slope(float za, float ya, float zb, float yb, int c) => bed.Quad(new Vector3(x0, ya, za), new Vector3(x0, yb, zb), new Vector3(x1, yb, zb), new Vector3(x1, ya, za), Art.Uv(c));
-                float m = 4.2f, ym = .12f - m * .3f; Slope(z, .12f, z + m, ym, bank); Slope(z + m, ym, z + e, -4.5f, mud); Slope(z + e, -4.5f, z + 83 - e, -4.5f, mud); Slope(z + 83 - e, -4.5f, z + 83 - m, ym, mud); Slope(z + 83 - m, ym, z + 83, .12f, bank);
-            }
-            var g = bed.Spawn("River", this, false); Body(g, g.Mesh); var rails = new List<(Vector3, Vector3)>();
-            for (int i = 0; i <= City.BlocksX; i++)
-            {
-                var k = Kit(); float x = i * 100; foreach (int s in new[] { -1, 1 })
-                {
-                    if (i == 0 && s < 0 || i == City.BlocksX && s > 0) continue; float px = x + s * 8.3f; k.Box(new Vector3(px, -2.2f, z + 41.5f), new Vector3(.5f, 4.6f, 83), 0xA59E8E); k.Box(new Vector3(px, .95f, z + 41.5f), new Vector3(.22f, .14f, 72), 0xE8E1D0); for (float p = 6; p < 78; p += 6) k.Box(new Vector3(px, .5f, z + p), new Vector3(.2f, .9f, .2f), 0xE8E1D0); foreach (float p in new[] { 27f, 41.5f, 56f }) k.Tube(new Vector3(px + s * .26f, -1.6f, z + p), new Vector3(px + s * .3f, -1.6f, z + p), 4.2f, 4.2f, 0x2A2E30, 14); rails.Add((new Vector3(px, .5f, z + 41.5f), new Vector3(.25f, 1, 72)));
-                }
-                k.Spawn("Bridge" + i, this, false);
-            }
-            Solids(this, rails);
         }
         void BuildDocks()
         {
-            float E = City.EastEdge; foreach (var d in City.BoatDocks)
+            foreach (var d in City.Docks)
             {
-                var k = new MeshKit(); float z = d.Z - 5; k.Box(new Vector3(E + 85, .1f, z), new Vector3(40, .25f, 4), 0x9A7B55);
-                for (float x = E + 70; x <= E + 104; x += 8) foreach (float s in new[] { -1.8f, 1.8f }) k.Tube(new Vector3(x, -5, z + s), new Vector3(x, 1, z + s), .16f, .16f, 0x6B4E36, 6);
-                k.Spawn("Dock", this); Solids(this, new List<(Vector3, Vector3)> { (new Vector3(E + 85, .1f, z), new Vector3(40, .25f, 4)) });
+                var k = Kit(); var boxes = new List<(Vector3, Vector3, Basis)>(); var wood = MeshKit.Wood(0x9A7B55); k.Stand(V3(d.Root, 0), V3(d.Dir, 0)); float L = d.Length, H = Dock.Half; void S(float x, float y, float z, float sx, float sy, float sz) => boxes.Add((k.M * new Vector3(x, y, z) + k.O, new Vector3(sx, sy, sz), k.M));
+                if (k.Rich) { k.At(0, true, () => { for (float z = .15f; z < L; z += .3f) k.Box(new Vector3(0, .185f, z), new Vector3(H * 2, .08f, .27f), wood); }); foreach (int e in new[] { -1, 1 }) k.Box(new Vector3(e * (H - .3f), .05f, L * .5f), new Vector3(.2f, .2f, L), wood); } else k.Box(new Vector3(0, .1f, L * .5f), new Vector3(H * 2, .25f, L), wood); S(0, .1f, L * .5f, H * 2, .25f, L);
+                for (float z = 3; z < L; z += 7) foreach (float e in new[] { -H, H }) { k.Tube(new Vector3(e, -6, z), new Vector3(e, 1, z), .16f, .16f, new Ink(0x6B4E36, Surf.Bark, 1), 6); k.Tube(new Vector3(e, .98f, z), new Vector3(e, 1.06f, z), .18f, .12f, 0xE8E1D0, 6); } k.Rest(); var g = k.Spawn("Dock", this); var body = new StaticBody3D { CollisionLayer = U.World, CollisionMask = 0 }; Solids(body, boxes); g.AddChild(body);
             }
         }
-        /// <summary>Le bloc de rivière n'a que ses trottoirs ; les autres sont pleins.</summary>
-        static void Plate4(MeshKit k, float x, float z, int c) { k.Flat(x + 5, z + 5, x + 95, z + 8.5f, Plate, c); k.Flat(x + 5, z + 91.5f, x + 95, z + 95, Plate, c); k.Flat(x + 5, z + 8.5f, x + 8.5f, z + 91.5f, Plate, c); k.Flat(x + 91.5f, z + 8.5f, x + 95, z + 91.5f, Plate, c); }
-        static Node3D Far(Block b, Node3D parent)
+        /// <summary>Relais radio de Beacon Ridge, visible de toute la ville.</summary>
+        void Mast()
         {
-            var k = Kit(); k.Bevel = 0; float x = b.I * 100, z = b.J * 100; if (b.District == District.River) Plate4(k, x, z, 0xA8A498); else k.Flat(x + 5, z + 5, x + 95, z + 95, Plate, PlateColor(b.District)); foreach (var l in b.Lots) if (!l.Open && l.Kind != LotKind.Gas) k.Building(new Vector3(l.Center.X, Plate, l.Center.Z), l.W, l.D, l.H, l.Style, 0x8C8F90); return k.Spawn("Far" + b.Id, parent, false);
+            var w = Kit(); var p = City.Summit; float top = 0; P2 best = p; for (int i = 0; i < 24; i++) { float a = i * Mathf.Tau / 24; var q = p + new P2(Mathf.Cos(a), Mathf.Sin(a)) * 17; if (Map.Clear(q, 8) < 6) continue; float y = Map.Relief(q); if (y > top) { top = y; best = q; } } var m = V3(best, Map.Terrain(best) + Map.Curb); var red = K(0xD9552B); var white = K(0xF1ECE0); w.O = m;
+            for (int s = 0; s < 3; s++) { float g = s * Mathf.Tau / 3, h = (s + 1) * Mathf.Tau / 3; Vector3 P(float a, float y) => new(Mathf.Cos(a) * 2.2f * (1 - y / 46), y, Mathf.Sin(a) * 2.2f * (1 - y / 46)); for (int q = 0; q < 8; q++) { float y0 = q * 5, y1 = y0 + 5; w.Tube(P(g, y0), P(g, y1), .13f, .12f, q % 2 == 0 ? red : white, 6, false); if (w.Rich) { w.Tube(P(g, y0), P(h, y1), .05f, .05f, q % 2 == 0 ? red : white, 4, false); w.Tube(P(g, y1), P(h, y1), .05f, .05f, white, 4, false); } } }
+            w.Ball(Vector3.Up * 40.6f, Vector3.One * .5f, 0xFF4433, 6, true); foreach (float y in new[] { 22f, 31f }) w.Tube(new Vector3(.6f, y, 1), new Vector3(.9f, y, 1.5f), .9f, .75f, white, 14); w.Box(new Vector3(6, 1.1f, -1), new Vector3(3.4f, 2.6f, 2.8f), 0xC9CED1); var boxes = new List<(Vector3, Vector3, Basis)> { (m + new Vector3(6, 1.1f, -1), new Vector3(3.4f, 2.6f, 2.8f), Basis.Identity), (m + Vector3.Up * 5, new Vector3(2.6f, 12, 2.6f), Basis.Identity) }; var n = w.Spawn("Mast", this); var body = new StaticBody3D { CollisionLayer = U.World, CollisionMask = 0 }; Solids(body, boxes); n.AddChild(body);
         }
-        /// <summary>Collisions en repère de dessin ; les gros volumes cachent aussi ce qui est derrière eux.</summary>
-        static void Solids(Node3D parent, List<(Vector3 c, Vector3 s)> boxes)
+        /// <summary>Portiques du port, là où le quai est dégagé.</summary>
+        void PlaceCranes()
         {
-            var body = new StaticBody3D { CollisionLayer = U.World, CollisionMask = 0 };
-            foreach (var (c, s) in boxes)
-            {
-                var p = new Vector3(c.X, c.Y, -c.Z); body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = s }, Position = p });
-                if (s.Y > 9 && s.X > 12) body.AddChild(new OccluderInstance3D { Occluder = new BoxOccluder3D { Size = s * new Vector3(.72f, .95f, .72f) }, Position = p });
-            }
-            parent.AddChild(body);
+            cranes.Clear(); foreach (var b in City.Blocks) { if (cranes.Count >= 5 || !b.Land) continue; for (int q = 0; q < 16; q++) { var p = b.Center + new P2((q % 4 - 1.5f) * 28, (q / 4 - 1.5f) * 28); if (City.DistrictAt(p) != District.Port || cranes.Exists(c => P2.Distance(c.at, p) < 105) || Map.Look(p).Zone != Zone.Ground || Map.Clear(p, 14) < 11 || City.OnBeach(p)) continue; double s = Map.Shore(p.X, p.Z); if (s < 40) continue; bool free = true; foreach (var l in City.Lots) { var u = l.Local(p); if (Math.Abs(u.X) < l.W * .5f + l.Flank + 10 && Math.Abs(u.Z) < l.D * .5f + l.Yard + 10) { free = false; break; } } if (!free) continue; var g = new P2((float)(Map.Shore(p.X + 5, p.Z) - Map.Shore(p.X - 5, p.Z)), (float)(Map.Shore(p.X, p.Z + 5) - Map.Shore(p.X, p.Z - 5))); float len = Mathf.Max(.01f, g.Length); cranes.Add((p, g * (-1 / len))); } }
         }
-        void UpdateSignals(P2 p, double t)
+
+        // ---- Éclairage calculé ----------------------------------------------------------------
+        /// <summary>
+        /// Trois cartes lues par les matériaux : les deux lampes les plus proches de chaque case de 4 m, la hauteur de leurs têtes,
+        /// et la hauteur du sol (poussière au pied des murs) avec la part de ville.
+        /// </summary>
+        static bool lampsLit;
+        void Lighting()
         {
-            int bi = Mathf.Clamp(Mathf.FloorToInt(p.X / 100), 0, City.BlocksX - 1), bj = Mathf.Clamp(Mathf.FloorToInt(p.Z / 100), 0, City.BlocksZ - 1);
-            for (int c = 0; c < 4; c++) { int i = bi + c % 2, j = bj + c / 2, s = Routes.IsGreen(i, j, true, t) ? 0 : Routes.IsGreen(i, j, false, t) ? 1 : 2; var at = new Vector3(i * 100, 0, -j * 100); if (signals[c].Position != at) { signals[c].Position = at; signals[c].ResetPhysicsInterpolation(); } signals[c].Mesh = signalMeshes[s]; }
+            if (lampsLit) return; lampsLit = true; const int W = 1050, H = 785; const float C = 4, R = 31; var best = new float[W * H * 2]; Array.Fill(best, R * R); var who = new int[W * H * 2]; Array.Fill(who, -1); var head = new Vector3[lamps.Count];
+            for (int i = 0; i < head.Length; i++) { var l = lamps[i]; head[i] = l.Foot + l.Dir * (l.Tall ? 2.9f : 1.2f) + Vector3.Up * (l.Tall ? 8.8f : 5.9f); float x = (head[i].X - Map.MinX) / C, z = (head[i].Z - Map.MinZ) / C; for (int b = Math.Max(0, (int)(z - 8)); b <= Math.Min(H - 1, (int)(z + 8)); b++) for (int a = Math.Max(0, (int)(x - 8)); a <= Math.Min(W - 1, (int)(x + 8)); a++) { float dx = (a + .5f - x) * C, dz = (b + .5f - z) * C, q = dx * dx + dz * dz; int o = (b * W + a) * 2; if (q < best[o]) { best[o + 1] = best[o]; who[o + 1] = who[o]; best[o] = q; who[o] = i; } else if (q < best[o + 1]) { best[o + 1] = q; who[o + 1] = i; } } }
+            var at = new byte[W * H * 4]; var up = new byte[W * H * 4]; for (int o = 0; o < W * H; o++) for (int s = 0; s < 2; s++) { int i = who[o * 2 + s]; if (i < 0) continue; float dx = head[i].X - Map.MinX - (o % W + .5f) * C, dz = head[i].Z - Map.MinZ - (o / W + .5f) * C; at[o * 4 + s * 2] = (byte)Mathf.Clamp(Mathf.RoundToInt(dx * 4) + 128, 1, 255); at[o * 4 + s * 2 + 1] = (byte)Mathf.Clamp(Mathf.RoundToInt(dz * 4) + 128, 1, 255); BitConverter.TryWriteBytes(new Span<byte>(up, o * 4 + s * 2, 2), (Half)head[i].Y); }
+            const int LW = 525, LH = 393; var land = new byte[LW * LH * 4]; Parallel.For(0, LH, j => { for (int i = 0; i < LW; i++) { var p = new P2(Map.MinX + (i + .5f) * 8, Map.MinZ + (j + .5f) * 8); int o = (j * LW + i) * 4; float y = City.Bed(p, out _); Map.Plan(p, out float u, out float v); float town = City.DistrictAt(p) == District.Countryside || u < 0 || v < 0 || u > Map.U || v > Map.V ? 0 : 1; BitConverter.TryWriteBytes(new Span<byte>(land, o, 2), (Half)y); BitConverter.TryWriteBytes(new Span<byte>(land, o + 2, 2), (Half)town); } });
+            Art.Light(ImageTexture.CreateFromImage(Image.CreateFromData(W, H, false, Image.Format.Rgba8, at)), ImageTexture.CreateFromImage(Image.CreateFromData(W, H, false, Image.Format.Rgh, up)), ImageTexture.CreateFromImage(Image.CreateFromData(LW, LH, false, Image.Format.Rgh, land)));
         }
     }
 }

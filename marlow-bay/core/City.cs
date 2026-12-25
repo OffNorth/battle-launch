@@ -19,6 +19,8 @@ namespace MarlowBay.Core
         public P2 Front = new P2(0, 1); public P2 Right => new P2(Front.Z, -Front.X);
         /// <summary>Niveau du terrain aplani, et recul entre la façade et le trottoir.</summary>
         public float Y, Setback;
+        /// <summary>Terrain aplani en plus du bâtiment : cour à l'arrière, et bande de chaque côté.</summary>
+        public float Yard, Flank;
         /// <summary>Rue de la façade : tronçon, abscisse, côté (+1 à droite en allant de A vers B).</summary>
         public Road Road; public float S; public int Side;
         public int Style;
@@ -117,14 +119,22 @@ namespace MarlowBay.Core
         public float Height(P2 p, float y = float.NaN) => Height(p, y, out _);
         public float Height(P2 p, float y, out Spot k)
         {
-            k = Map.Look(p, y); if (k.Zone != Zone.Ground) return k.Y; var b = BlockAt(p); if (b == null) return k.Y; foreach (var d in Docks) if (d.On(p)) return Math.Max(k.Y, Dock.Deck);
+            k = Map.Look(p, y); if (k.Zone != Zone.Ground) return k.Y; foreach (var d in Docks) if (d.On(p)) return Math.Max(k.Y, Dock.Deck); return Pads(p, k);
+        }
+        /// <summary>Terrain et terrasses des bâtiments, sous les ponts et les pontons : ce que dessine le maillage du sol.</summary>
+        public float Bed(P2 p, out Spot k) { k = Map.Bed(p); return k.Zone == Zone.Ground ? Pads(p, k) : k.Y; }
+        float Pads(P2 p, Spot k)
+        {
+            var b = BlockAt(p); if (b == null) return k.Y;
             float sum = 0, own = 0, top = 0; foreach (var l in near[b.Id] ??= Around(b)) { float w = Hold(l, p, k.Y, out float e); if (w <= 0) continue; top = Math.Max(top, w); w /= .02f + e * e * .2f; sum += w; own += w * l.Y; }
             if (top <= 0) return k.Y; float edge = Math.Min(1, k.Edge / 1.3f); return k.Y + (own / sum - k.Y) * top * edge;
         }
         readonly List<Lot>[] near = new List<Lot>[BlocksX * BlocksZ];
+        /// <summary>Terrains dont l'emprise peut toucher un carreau.</summary>
+        public IReadOnlyList<Lot> Close(Block b) => near[b.Id] ??= Around(b);
         List<Lot> Around(Block b) { var l = new List<Lot>(); foreach (var x in Lots) if (Math.Abs(x.Center.X - b.Center.X) < Size * .5f + 55 && Math.Abs(x.Center.Z - b.Center.Z) < Size * .5f + 55) l.Add(x); return l; }
         /// <summary>Emprise du terrain plat : 1 dedans, puis un talus plus ou moins long selon la hauteur à rattraper.</summary>
-        public static float Hold(Lot l, P2 p, float y, out float far) { var q = l.Local(p); float x = Math.Max(0, Math.Abs(q.X) - l.W * .5f - DoorStep), z = Math.Max(0, Math.Abs(q.Z) - l.D * .5f - DoorStep); far = 9; if (x > 9 || z > 9) return 0; far = (float)Math.Sqrt(x * x + z * z); return Math.Max(0, 1 - far / Reach(l, y)); }
+        public static float Hold(Lot l, P2 p, float y, out float far) { far = 9; if (l.Kind == LotKind.Beach) return 0; var q = l.Local(p); float x = Math.Max(0, Math.Abs(q.X) - l.W * .5f - l.Flank - DoorStep), z = Math.Max(0, Math.Abs(q.Z + l.Yard * .5f) - (l.D + l.Yard) * .5f - DoorStep); if (x > 9 || z > 9) return 0; far = (float)Math.Sqrt(x * x + z * z); return Math.Max(0, 1 - far / Reach(l, y)); }
         public static float Reach(Lot l, float y) => Math.Max(3, Math.Min(8.5f, 2 + Math.Abs(l.Y - y) * 1.9f));
 
         // ---- Bâti --------------------------------------------------------------------------
@@ -161,13 +171,13 @@ namespace MarlowBay.Core
         /// <summary>Deux terrains se gênent-ils ? Le recul devant chaque façade compte : personne ne bouche l'accès d'un voisin.</summary>
         static bool Overlap(Lot a, Lot b, float m)
         {
-            float ea = a.Kind == LotKind.Beach ? 0 : a.Setback, eb = b.Kind == LotKind.Beach ? 0 : b.Setback; var d = b.Center + b.Front * (eb * .5f) - a.Center - a.Front * (ea * .5f); float far = (a.W + a.D + ea + b.W + b.D + eb) * .5f + m; if (Math.Abs(d.X) > far || Math.Abs(d.Z) > far) return false;
-            foreach (var x in new[] { a.Front, a.Right, b.Front, b.Right }) { float R(Lot l, float e) => l.W * .5f * Math.Abs(l.Right.X * x.X + l.Right.Z * x.Z) + (l.D + e) * .5f * Math.Abs(l.Front.X * x.X + l.Front.Z * x.Z); if (Math.Abs(d.X * x.X + d.Z * x.Z) > R(a, ea) + R(b, eb) + m) return false; } return true;
+            float ea = a.Kind == LotKind.Beach ? 0 : a.Setback, eb = b.Kind == LotKind.Beach ? 0 : b.Setback; var d = b.Center + b.Front * ((eb - b.Yard) * .5f) - a.Center - a.Front * ((ea - a.Yard) * .5f); float far = (a.W + a.D + ea + b.W + b.D + eb + a.Yard + b.Yard) * .5f + a.Flank + b.Flank + m; if (Math.Abs(d.X) > far || Math.Abs(d.Z) > far) return false;
+            foreach (var x in new[] { a.Front, a.Right, b.Front, b.Right }) { float R(Lot l, float e) => (l.W * .5f + l.Flank) * Math.Abs(l.Right.X * x.X + l.Right.Z * x.Z) + (l.D + e + l.Yard) * .5f * Math.Abs(l.Front.X * x.X + l.Front.Z * x.Z); if (Math.Abs(d.X * x.X + d.Z * x.Z) > R(a, ea) + R(b, eb) + m) return false; } return true;
         }
         bool Fits(Lot l)
         {
-            float m = l.District == District.OldTown ? 1.6f : 3; foreach (var o in Lots) if (Overlap(l, o, m)) return false; int nx = Math.Max(2, (int)Math.Ceiling(l.W / 6)), nz = Math.Max(2, (int)Math.Ceiling(l.D / 6));
-            for (int i = 0; i <= nx; i++) for (int j = 0; j <= nz; j++) { if (i > 0 && j > 0 && i < nx && j < nz && (i + j) % 2 == 1) continue; var p = l.At(l.W * ((float)i / nx - .5f), l.D * ((float)j / nz - .5f)); if (Map.Clear(p, 2.2f) < 1.4f) return false; var k = Map.Look(p); if (k.Zone != Zone.Ground || k.Y < Map.WaterLevel(p) + 1.3f || Math.Abs(k.Y - l.Y) > 4.2f) return false; } return true;
+            float m = l.District == District.OldTown ? 1.6f : 3; foreach (var o in Lots) if (Overlap(l, o, m)) return false; float w = l.W + l.Flank * 2, deep = l.D + l.Yard; int nx = Math.Max(2, (int)Math.Ceiling(w / 6)), nz = Math.Max(2, (int)Math.Ceiling(deep / 6));
+            for (int i = 0; i <= nx; i++) for (int j = 0; j <= nz; j++) { if (i > 0 && j > 0 && i < nx && j < nz && (i + j) % 2 == 1) continue; var p = l.At(w * ((float)i / nx - .5f), l.D * .5f - deep * (1 - (float)j / nz)); if (Map.Clear(p, 2.2f) < 1.4f) return false; var k = Map.Look(p); if (k.Zone != Zone.Ground || k.Y < Map.WaterLevel(p) + 1.3f || Math.Abs(k.Y - l.Y) > 4.2f) return false; } return true;
         }
 
         /// <summary>Remplit un côté de rue, de carrefour à carrefour.</summary>
@@ -179,10 +189,12 @@ namespace MarlowBay.Core
                 var d = DistrictAt(r.At(Math.Min(end, s + 10), side * (r.Half + r.Walk + 13))); Map.Plan(r.At(Math.Min(end, s + 10), side * (r.Half + r.Walk + 13)), out float u, out float v); bool town = u > 0 && v > 0 && u < Map.U && v < Map.V; if (d == District.River) { s += 8; continue; }
                 if (u >= Map.U && v < 11.2f) { if (Shoreline(r, s, side, g)) s += 150; else s += 20; continue; } if (!town && !g.Chance(.35f)) { s += 40; continue; }
                 var l = new Lot { District = d, Style = g.Range(0, 1000) }; Plan(l, d, g); float back = Recess(d, l.Kind), gap = Spread(d); if (s + l.W > end) { if (end - s < 14 || l.W > 26 && end - s < 18) break; l.W = Math.Min(l.W, end - s); if (l.Kind == LotKind.Tower || l.Kind == LotKind.Mall) { Set(l, LotKind.Cafe, "Cafe " + g.Pick(A), l.W, 14, 5); } }
-                bool ok = Put(l, r, s + l.W * .5f, side, back); if (!ok) { l.D *= .78f; ok = l.D > 9 && Put(l, r, s + l.W * .5f, side, Math.Min(back, 4)); } if (!ok && l.W > 17) { l.W = 16; l.D = Math.Min(l.D, 13); if (l.H > 24) l.H = 24; if (l.Kind is LotKind.Tower or LotKind.Mall or LotKind.Stadium) l.Kind = LotKind.Office; ok = Put(l, r, s + 8, side, Math.Min(back, 4)); }
-                if (ok) { s = l.S + l.W * .5f + gap * g.Range(.7f, 1.4f); miss = 0; } else { s += 5; miss++; }
+                Court(l); bool ok = Put(l, r, s + l.W * .5f + l.Flank, side, back); if (!ok && l.Yard > 0) { l.Yard = l.Flank = 0; ok = Put(l, r, s + l.W * .5f, side, back); } if (!ok) { l.D *= .78f; ok = l.D > 9 && Put(l, r, s + l.W * .5f, side, Math.Min(back, 4)); } if (!ok && l.W > 17) { l.W = 16; l.D = Math.Min(l.D, 13); if (l.H > 24) l.H = 24; if (l.Kind is LotKind.Tower or LotKind.Mall or LotKind.Stadium) l.Kind = LotKind.Office; ok = Put(l, r, s + 8, side, Math.Min(back, 4)); }
+                if (ok) { s = l.S + l.W * .5f + l.Flank + gap * g.Range(.7f, 1.4f); miss = 0; } else { s += 5; miss++; }
             }
         }
+        /// <summary>Place derrière et autour des lieux qui ont une cour : piscine, champ, conteneurs, boutique de la station.</summary>
+        static void Court(Lot l) { (l.Yard, l.Flank) = l.Kind switch { LotKind.Gas => (11f, 0f), LotKind.Warehouse => (5.5f, 0), LotKind.Villa => (14.5f, 6), LotKind.Farm => (17, 9), LotKind.House => (7, 0), _ => (0, 0) }; }
         static float Recess(District d, LotKind k) => k == LotKind.Park ? 1.6f : k == LotKind.Gas ? 6 : d switch { District.OldTown => 2.2f, District.Downtown => 3.6f, District.Shopping => 4.5f, District.Nightlife => 3.8f, District.Residential => 6, District.Villas => 9, District.Industrial => 8, District.Port => 8, District.Campus => 8, District.Greens => 4, _ => 13 };
         static float Spread(District d) => d switch { District.OldTown => 4, District.Downtown => 11, District.Shopping => 10, District.Nightlife => 8, District.Residential => 9, District.Villas => 20, District.Industrial => 16, District.Port => 16, District.Campus => 15, District.Greens => 14, _ => 52 };
 

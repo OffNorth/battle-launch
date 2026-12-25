@@ -117,8 +117,8 @@ static class Program
         });
         Test("IA : une rumeur sur le joueur voyage jusqu'à des absents", () =>
         {
-            var s = new Society(city, 600, 4); var c = new GameClock { Hour = 9 }; s.Start(c.Total); var w = s.People[0]; s.Tick(c.Total, 0); var n = s.Publish(Citizen.PlayerId, -.6f, "The courier ran someone over.", w.Position); w.Heard.Add(n);
-            for (int f = 0; f < 2 * 24 * 90; f++) { c.Advance(1f / 90f); s.Tick(c.Total, 300); } int know = s.People.Count(p => p.Id != 0 && p.OpinionOf(Citizen.PlayerId) < 0); Console.WriteLine($"      au courant deux jours plus tard : {know} personnes, sans l'avoir vu"); Is(know >= 5, "ne circule pas : " + know);
+            var s = new Society(city, 600, 4); var c = new GameClock { Hour = 9 }; s.Start(c.Total); var w = s.People[0]; s.Tick(c.Total, 0); var n = s.Publish(Citizen.PlayerId, -.6f, "The courier ran someone over.", w.Position); foreach (var q in s.People.Take(3)) q.Heard.Add(n); // trois témoins : une seule personne peut être solitaire
+            for (int f = 0; f < 2 * 24 * 90; f++) { c.Advance(1f / 90f); s.Tick(c.Total, 300); } int know = s.People.Count(p => p.Id > 2 && p.OpinionOf(Citizen.PlayerId) < 0); Console.WriteLine($"      au courant deux jours plus tard : {know} personnes, sans l'avoir vu"); Is(know >= 5, "ne circule pas : " + know);
         });
         Test("société : la vie sauvegardée est reprise", () => { var a = new Society(city, 80, 3); a.Start(10); a.People[4].Money = 777; a.People[4].HasCar = true; a.People[4].Remember(MemoryKind.Helped, -1, 10); var b = new Society(city, 80, 3); b.Import(a.Export()); Is(b.People[4].Money == 777 && b.People[4].HasCar && b.People[4].OpinionOf(-1) > .2f, "perdu"); var bad = a.Export(); bad[3].Home = 99999; new Society(city, 80, 3).Import(bad); });
         Test("services : demandés pour une vraie raison, avec de vraies suites", () =>

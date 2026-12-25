@@ -16,9 +16,10 @@ namespace MarlowBay
         public override void _Ready() { ProcessMode = ProcessModeEnum.Always; g = Game.I; cam = new Camera3D { Near = .1f, Far = 2200, PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off }; AddChild(cam); run = Go(FileAccess.GetFileAsString(OS.GetCmdlineUserArgs().First(a => a.StartsWith("--studio="))[9..])); }
         public override void _Process(double d) { if ((wait -= d) > 0) return; if (run.MoveNext()) wait = run.Current; else { SetProcess(false); GetTree().Quit(); } }
         static float F(string s) => float.Parse(s, CultureInfo.InvariantCulture);
-        static Vector3 At(string s) { var p = s.Trim().Split(' ', System.StringSplitOptions.RemoveEmptyEntries).Select(F).ToArray(); return new Vector3(p[0], p[1], -p[2]); }
+        /// <summary>« x y z » ; « x +y z » : hauteur au-dessus du sol.</summary>
+        static Vector3 At(string s) { var q = s.Trim().Split(' ', System.StringSplitOptions.RemoveEmptyEntries); var p = q.Select(F).ToArray(); return new Vector3(p[0], p[1] + (q[1][0] == '+' ? U.GroundY(new P2(p[0], p[2])) : 0), -p[2]); }
         /// <summary>« @House:3 » : face au quatrième lieu de ce type ; le second champ donne alors recul, hauteur et décalage latéral.</summary>
-        (Vector3, Vector3) Facing(string s, Vector3 how) { var q = s[1..].Split(':'); var kind = System.Enum.Parse<LotKind>(q[0]); var l = g.City.Lots.Where(x => x.Kind == kind).ElementAt(int.Parse(q[1])); float f = l.Facing, z = l.Center.Z + f * l.D * .5f; return (new Vector3(l.Center.X + how.Z * -1, how.Y, -(z + f * how.X)), new Vector3(l.Center.X, Mathf.Min(l.H * .5f, 3.2f) + (l.Open ? .2f : 0), -(l.Open ? l.Center.Z : z))); }
+        (Vector3, Vector3) Facing(string s, Vector3 how) { var q = s[1..].Split(':'); var kind = System.Enum.Parse<LotKind>(q[0]); var l = g.City.Lots.Where(x => x.Kind == kind).ElementAt(int.Parse(q[1])); return (U.V(l.At(how.Z, l.D * .5f + how.X), l.Y + how.Y), U.V(l.At(0, l.Open ? 0 : l.D * .5f), l.Y + Mathf.Min(l.H * .5f, 3.2f) + (l.Open ? .2f : 0))); }
         IEnumerator<double> Go(string text)
         {
             g.Hud.Visible = false; foreach (var line in text.Split('\n'))

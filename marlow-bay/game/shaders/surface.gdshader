@@ -48,7 +48,7 @@ void fragment() {
 	if (v_layer == 21.0) { t *= 0.6; col = mix(tint * 0.85, col, 0.7); }
 	float ao = COLOR.a;
 	// Pied des murs et du mobilier : poussière et ombre de contact.
-	float low = ground * (1.0 - smoothstep(0.1, 1.1, v_world.y + macro * 0.25)) * (1.0 - up);
+	float low = ground * (1.0 - smoothstep(0.1, 1.1, v_world.y - (ground > 0.5 ? land_at(v_world).x : 0.0) + macro * 0.25)) * (1.0 - up);
 	col *= 1.0 - low * 0.35; ao *= 1.0 - low * 0.35;
 	// Pluie : surfaces plus sombres et brillantes, flaques dans les creux.
 	float porous = wet * (1.0 - metal);

@@ -12,7 +12,7 @@ namespace MarlowBay
 
         int Leaf(Vector3 p, Vector3 nor, Vector2 uv, int tint, float ao, float sway, float phase)
         {
-            var s = Of(Kind.Leaf); s.V.Add(M * p); s.N.Add((M * nor).Normalized()); s.U.Add(uv); var c = Art.Rgb(tint); c.A = Mathf.Clamp(ao * Ao, 0, 1); s.C.Add(c); s.D.Add(Mathf.Floor(Mathf.Clamp(sway, 0, 1) * 255) + 256 * Mathf.Floor(Mathf.PosMod(phase, 1) * 255)); return s.V.Count - 1;
+            var s = Of(Kind.Leaf); s.V.Add(M * p + O); s.N.Add((M * nor).Normalized()); s.U.Add(uv); var c = Art.Rgb(tint); c.A = Mathf.Clamp(ao * Ao, 0, 1); s.C.Add(c); s.D.Add(Mathf.Floor(Mathf.Clamp(sway, 0, 1) * 255) + 256 * Mathf.Floor(Mathf.PosMod(phase, 1) * 255)); return s.V.Count - 1;
         }
         /// <summary>Rameau : deux rectangles pliés, du pied vers la pointe. `round` : part de la normale en boule, qui donne le volume de la couronne.</summary>
         void Spray(Vector3 foot, Vector3 tip, Vector3 side, float bend, Rect2 r, int tint, Vector3 heart, Vector3 size, float ao0, float ao1, float sway, float phase, float round = .75f)
@@ -66,6 +66,7 @@ namespace MarlowBay
         /// <summary>Conifère : étages de rameaux qui tombent, plus courts vers la cime (4,4 m sur le tronc d'origine).</summary>
         public void Conifer(Vector3 p, Rng r)
         {
+            if (Grove != null) { Plant(p, 2, r); return; }
             int lod = Lod; float bevel = Bevel; Bevel = 0; Tube(p, p + Vector3.Up * 6.1f, .17f, .03f, new Ink(0x5B4636, Surf.Bark, 1.2f), 7, false); Bevel = bevel; var heart = p + Vector3.Up * 2.6f; int tint = Art.Mix(0xAE9CC4, 0xB8A8A0, r.Range(0f, .3f)); const int N = 34;
             for (int i = 0; i < N; i++)
             {

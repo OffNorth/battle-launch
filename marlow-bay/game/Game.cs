@@ -22,7 +22,7 @@ namespace MarlowBay
         public static SaveData Load() => Read(Path) ?? Read(Backup) ?? new SaveData();
         static SaveData Read(string p) { try { if (!FileAccess.FileExists(p)) return null; var d = JsonSerializer.Deserialize<SaveData>(FileAccess.GetFileAsString(p), Opt); return d != null && d.Sanitize() ? d : null; } catch (Exception e) { GD.PushWarning("Sauvegarde illisible : " + e.Message); return null; } }
         // La vie des habitants est volumineuse : fichier à part, écrit en arrière-plan pour ne pas figer l'image.
-        static string LivesPath => Path + ".lives"; static System.Threading.Tasks.Task writing;
+        static string LivesPath => Path + ".lives3"; static System.Threading.Tasks.Task writing;
         public static List<CitizenSave> LoadLives() { try { return FileAccess.FileExists(LivesPath) ? JsonSerializer.Deserialize<List<CitizenSave>>(FileAccess.GetFileAsString(LivesPath), Opt) : null; } catch (Exception e) { GD.PushWarning("Vies illisibles : " + e.Message); return null; } }
         public static void WriteLives(List<CitizenSave> l)
         {
@@ -55,7 +55,7 @@ namespace MarlowBay
             }
             p.Look.Visible = true; if (v != null && idle > 1 && Mathf.Abs(v.Forward) > 3) { Yaw = U.LerpAngle(Yaw, head + (v.Forward < -3 ? 180 : 0), dt * 2.6f); Pitch = Mathf.Lerp(Pitch, 12, dt * 2); }
             float want = v == null ? 3.9f : v.Spec.Length * 1.05f + 2.6f + Mathf.Clamp(v.Speed * .035f, 0, 2); var focus = body.Origin + Vector3.Up * (v != null ? v.Spec.Height + .35f : 1.6f); pivot = v != null ? focus : pivot.Lerp(focus, U.Exp(16, dt)); var rot = U.Eul(Pitch, Yaw); var back = rot.Z;
-            float free = U.Ray(p, pivot, pivot + back * (want + .3f), U.World, out var hit) ? Mathf.Max(.4f, pivot.DistanceTo(hit) - .3f) : want; dist = free < dist ? free : Mathf.Lerp(dist, free, Mathf.Min(1, dt * 6)); var at = pivot + back * dist; at.Y = Mathf.Max(at.Y, Mathf.Max(U.GroundY(U.P(at)) + .25f, City.SeaLevel + .3f)); GlobalTransform = new Transform3D(rot, at); Fov = Mathf.Lerp(Fov, v != null ? 60 + Mathf.Clamp(v.Speed * .28f, 0, 16) : 62, Mathf.Min(1, dt * 4));
+            float free = U.Ray(p, pivot, pivot + back * (want + .3f), U.World, out var hit) ? Mathf.Max(.4f, pivot.DistanceTo(hit) - .3f) : want; dist = free < dist ? free : Mathf.Lerp(dist, free, Mathf.Min(1, dt * 6)); var at = pivot + back * dist; at.Y = Mathf.Max(at.Y, Mathf.Max(U.GroundY(at) + .25f, Map.WaterLevel(U.P(at)) + .3f)); GlobalTransform = new Transform3D(rot, at); Fov = Mathf.Lerp(Fov, v != null ? 60 + Mathf.Clamp(v.Speed * .28f, 0, 16) : 62, Mathf.Min(1, dt * 4));
         }
     }
 
@@ -184,11 +184,18 @@ namespace MarlowBay
             markers[got].QueueFree(); markers.Remove(got); Save.Markers.Add(got); Economy.Earn(Save.Markers.Count == City.TideMarkers.Count ? 10000 : 250, "Tide marker " + Save.Markers.Count + "/" + City.TideMarkers.Count);
         }
 
+        /// <summary>Place libre le long du trottoir devant un lieu ; à défaut, la file devant la porte.</summary>
+        (P2, float) Bay(Lot l)
+        {
+            Berth? best = null; float bd = 45; foreach (var b in City.Blocks) if (Mathf.Abs(b.Center.X - l.Curb.X) < 125 && Mathf.Abs(b.Center.Z - l.Curb.Z) < 125) foreach (var q in b.Berths) { float d = P2.Distance(q.Pos, l.Curb); if (d >= bd) continue; bool free = true; foreach (var v in Population.All) if (P2.Distance(v.Pos, q.Pos) < 5.5f) { free = false; break; } if (free) { bd = d; best = q; } }
+            return best is { } k ? (k.Pos, U.Yaw(k.Dir)) : (l.Stop, U.Yaw(l.Road.Dir(l.S) * l.Side));
+        }
+
         // ---- Garage -----------------------------------------------------------
         public void Retrieve(OwnedVehicle o)
         {
             foreach (var v in Population.All) if (v.Owned == o) { if (v == Player.Car) return; Population.Loose.Remove(v); v.QueueFree(); break; }
-            var spec = Catalog.Vehicle(o.Id); P2 at; float yaw = 90; if (spec.Class == VehicleClass.Boat) { at = City.BoatDocks[0] + new P2(6, 0); yaw = 0; Hud.Toast("Your boat is waiting at the harbor dock."); } else { var l = City.Nearest(LotKind.Garage, Player.Pos); var d = City.Nearest(LotKind.Dealership, Player.Pos); if (P2.Distance(d.Door, Player.Pos) < P2.Distance(l.Door, Player.Pos)) l = d; at = new P2(l.Center.X - l.W * .3f - 2, l.Street * City.Pitch - l.Facing * 3.6f); Hud.Toast("Your " + spec.Name + " is at the curb."); }
+            var spec = Catalog.Vehicle(o.Id); P2 at; float yaw = 90; if (spec.Class == VehicleClass.Boat) { at = City.BoatDocks[0] + City.Docks[0].Dir * 9; yaw = U.Yaw(City.Docks[0].Dir); Hud.Toast("Your boat is waiting at the harbor dock."); } else { var l = City.Nearest(LotKind.Garage, Player.Pos); var d = City.Nearest(LotKind.Dealership, Player.Pos); if (P2.Distance(d.Door, Player.Pos) < P2.Distance(l.Door, Player.Pos)) l = d; (at, yaw) = Bay(l); Hud.Toast("Your " + spec.Name + " is at the curb."); }
             var n = Vehicle.Create(Population, spec, o.Paint, U.V(at, spec.Class == VehicleClass.Boat ? City.SeaLevel + .1f : U.GroundY(at) + .1f), yaw); n.Owned = o; n.BrakeInput = 1; n.Crashed = OnCrash; Population.Loose.Add(n);
         }
 

@@ -2,7 +2,7 @@
 float h11(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
 // Couleur de la ville dans la direction r (xyz) et part qu'elle occupe dans le reflet (w) ; le reste est du ciel. Le décor glisse quand la voiture avance.
 vec4 city(vec3 r, vec3 w, float rough, float dark) {
-	float town = step(-20.0, w.x) * step(w.x, 1620.0) * step(-1430.0, w.z) * step(w.z, 30.0);
+	float town = land_at(w).y;
 	float d = abs(r.x) + abs(r.z) + 1e-4, a = (r.z > 0.0 ? 1.0 - r.x / d : r.x / d - 1.0) * 5.0 + dot(w.xz, vec2(0.043, 0.037)), i = floor(a), h = h11(i);
 	float top = mix(0.04 + 0.05 * h, 0.08 + 0.36 * h, town), s = 0.015 + rough * 0.45, part = 1.0 - smoothstep(top - s, top + s, r.y);
 	float g = h11(i + 37.0); vec3 wall = mix(mix(vec3(0.05, 0.075, 0.03), vec3(0.10, 0.12, 0.06), g), mix(vec3(0.10, 0.115, 0.13), vec3(0.42, 0.37, 0.32), g), town);

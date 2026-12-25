@@ -148,7 +148,7 @@ namespace MarlowBay.Core
             }
             // Freinage : on arrive à chaque point à la vitesse que demande la suite.
             var c = cap.ToArray(); for (int i = 1; i + 1 < c.Length; i++) { P2 a = p[i] - p[i - 1], b = p[i + 1] - p[i]; float bend = Math.Abs(Angle(a, b)), len = (a.Length + b.Length) * .5f; if (bend > .01f) c[i] = Math.Min(c[i], (float)Math.Sqrt(3.4f * len / bend) + .6f); } for (int i = c.Length - 2; i >= 0; i--) c[i] = Math.Min(c[i], (float)Math.Sqrt(c[i + 1] * c[i + 1] + 2 * 2.6f * P2.Distance(p[i], p[i + 1])));
-            var y = level.ToArray(); for (int i = 0; i < y.Length; i++) if (float.IsNaN(y[i])) y[i] = Map.Terrain(p[i]); return new RouteFollower(p, c, y, marks) { Arc = arcs[arcs.Count - 1] };
+            var y = level.ToArray(); if (y.Length > 1 && float.IsNaN(y[0])) y[0] = y[1]; /* départ en marche : même niveau que la suite */ for (int i = 0; i < y.Length; i++) if (float.IsNaN(y[i])) y[i] = Map.Terrain(p[i]); return new RouteFollower(p, c, y, marks) { Arc = arcs[arcs.Count - 1] };
         }
         static void Close(List<Mark> l, int count) { if (l.Count > 0 && l[l.Count - 1].Exit < 0) l[l.Count - 1].Exit = count; }
         static Mark Mk(int a, int b, int index, float turn) { var n = Map.Nodes[To(a)]; return new Mark { Index = index, Exit = -1, Node = n, Arm = n.Find(R(a), !Up(a)), Out = n.Find(R(b), Up(b)), Turn = turn }; }

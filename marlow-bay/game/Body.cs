@@ -35,7 +35,7 @@ namespace MarlowBay
         static P2 Slot(Lot l, int id)
         {
             if (l.Kind == LotKind.Beach) return U.Towel(l, id); if (l.Open) { float a = id * 2.4f, r = 4 + id % 4 * .45f; return l.Center + new P2(Mathf.Cos(a), Mathf.Sin(a)) * r; }
-            return new P2(l.Center.X + Mathf.Clamp((id * 5 % 9 - 5) * 1.1f, -l.W * .42f, l.W * .12f), l.Center.Z + l.Facing * (l.D * .5f + .8f + id % 3 * .75f));
+            return l.At(Mathf.Clamp((id * 5 % 9 - 5) * 1.1f, -l.W * .42f, l.W * .12f), l.D * .5f + .8f + id % 3 * .75f);
         }
         static P2 Stand(Citizen c, Game g, out Pose pose, out P2? face)
         {
@@ -44,7 +44,7 @@ namespace MarlowBay
             if (c.MetBy >= 0) { var o = people[c.MetBy]; if (o.At == l && !o.Travelling) { pose = Pose.Talk; var s = Slot(l, c.Id); face = s + step; return s; } }
             if (c.With >= 0 && id is "chat" or "date" or "visit" or "confront" or "borrow") { var o = people[c.With]; if (o.At == l && !o.Travelling) { pose = Pose.Talk; var s = Slot(l, o.Id); face = s; return s + step; } }
             if (l.Kind == LotKind.Park && (id == "bench" || id == "stroll" && c.Id % 2 == 0)) { pose = Pose.Bench; var s = U.BenchSeat(l, c.Id); face = l.Center; return s; }
-            face = l.Open ? l.Center : new P2(l.Center.X, l.Street * City.Pitch); if (pose != Pose.Wave) pose = id switch { "party" => Pose.Dance, "beach" => Pose.Lie, "jog" or "gym" => Pose.Stretch, "haul" or "oddjob" => Pose.Lift, "mingle" or "respond" or "eatout" => Pose.Talk, "steal" or "stroll" or "explore" => Pose.Phone, _ => Pose.Move }; if (pose == Pose.Lie) face = null; return Slot(l, c.Id);
+            face = l.Open ? l.Center : l.At(0, l.D * .5f + l.Setback + 9); if (pose != Pose.Wave) pose = id switch { "party" => Pose.Dance, "beach" => Pose.Lie, "jog" or "gym" => Pose.Stretch, "haul" or "oddjob" => Pose.Lift, "mingle" or "respond" or "eatout" => Pose.Talk, "steal" or "stroll" or "explore" => Pose.Phone, _ => Pose.Move }; if (pose == Pose.Lie) face = null; return Slot(l, c.Id);
         }
 
         /// <summary>Regard, lèvres, objet en main et geste de métier (version réaliste).</summary>
@@ -74,6 +74,12 @@ namespace MarlowBay
         public bool Help(Body b) { if (Busy || helping != null || b == this || Who.Hold != 0) return false; helping = b; Say("Hold on, I'm coming!"); return true; }
         public void Say(string t) { bubble.Text = t; bubble.Visible = true; sayT = 2.2f + t.Length * .045f; }
 
+        float stand;
+        /// <summary>Au bord d'un passage piéton : attend son feu, et que la voie soit libre.</summary>
+        bool Kerb(Game g)
+        {
+            var r = Who.Route; if (r.Next is not { Foot: true } m || r.Gap(m) is < 0 or > 1.1f || m.Index + 1 >= r.Points.Count) return false; if (m.Node.Kind == NodeKind.Lights) return Routes.Light(m.Node, m.Arm, g.LightTime) != 0; return g.Population.Coming((r.Points[m.Index] + r.Points[m.Index + 1]) * .5f);
+        }
         public void Tick(float dt, Game g)
         {
             if (sayT > 0 && (sayT -= dt) <= 0) bubble.Visible = false; if (heard != Who.SayId) { heard = Who.SayId; if (sayT <= 0 && down <= 0) Say(Who.Say); }
@@ -92,11 +98,11 @@ namespace MarlowBay
             }
             else
             {
-                var at = Stand(Who, g, out pose, out face); var to = U.V(at, pos.Y) - pos; to.Y = 0; float d = to.Length(), pace = Who.Hold == 1 ? 0 : Who.Doing?.Id == "jog" || Who.Hurry ? 3.3f : 1.25f + Who.Id % 5 * .1f; bool blocked = g.Population.VehicleAhead(U.P(pos), U.P(-GlobalBasis.Z), 1.6f); patience = blocked ? patience + dt : Mathf.Max(0, patience - dt * .5f); if (patience > 2.5f) blocked = false; /* contourne une voiture arrêtée au lieu d'attendre sans fin */ if (Who.Travelling && d < 1.2f && !blocked) Who.Route.Advance(pace * dt);
+                var at = Stand(Who, g, out pose, out face); var to = U.V(at, pos.Y) - pos; to.Y = 0; float d = to.Length(), pace = Who.Hold == 1 ? 0 : Who.Doing?.Id == "jog" || Who.Hurry ? 3.3f : 1.25f + Who.Id % 5 * .1f; bool blocked = g.Population.VehicleAhead(U.P(pos), U.P(-GlobalBasis.Z), 1.6f); patience = blocked ? patience + dt : Mathf.Max(0, patience - dt * .5f); if (patience > 2.5f) blocked = false; /* contourne une voiture arrêtée au lieu d'attendre sans fin */ if (Who.Travelling && Kerb(g)) { if ((stand += dt) < 25) blocked = true; } else stand = 0; if (Who.Travelling && d < 1.2f && !blocked) Who.Route.Advance(pace * dt);
                 if (d > .15f && !blocked) { dir = to / d; speed = Mathf.Min(d > 3 ? pace * 1.8f : pace * 1.12f, d / dt); pose = Pose.Move; } else if (Who.Hold == 1) face = g.Player.Pos;
                 if (!greeted && pos.DistanceTo(me) < 4 && g.Player.Car == null) { greeted = true; float o = Who.OpinionOf(Citizen.PlayerId); if (o < -.45f) { Say("Stay away from me!"); if (Who.Traits.Courage < .5f) Scare(me, 4); } else if (o > .3f) Say("Good to see you!"); else if (sayT <= 0 && Who.Traits.Outgoing > .6f) Say(g.Weather.Current == Weather.Rain ? "Some weather, huh?" : g.Clock.Hour < 12 ? "Morning!" : g.Clock.Hour < 18 ? "Afternoon." : "Evening!"); }
             }
-            pos += dir * speed * dt; float gy = U.GroundY(U.P(pos)); pos.Y = Mathf.Lerp(pos.Y, gy, Mathf.Min(1, dt * 12)); GlobalPosition = pos; if (speed > .1f) Face(dir, Mathf.Min(1, dt * 8)); else if (face != null) Face(U.V(face.Value) - pos, Mathf.Min(1, dt * 6)); look.Pose = pose; look.Speed = speed; if (Art.Rich) Alive(pose, face, speed, gy, me, g);
+            pos += dir * speed * dt; float gy = U.GroundY(pos); pos.Y = Mathf.Lerp(pos.Y, gy, Mathf.Min(1, dt * 12)); GlobalPosition = pos; if (speed > .1f) Face(dir, Mathf.Min(1, dt * 8)); else if (face != null) Face(U.V(face.Value) - pos, Mathf.Min(1, dt * 6)); look.Pose = pose; look.Speed = speed; if (Art.Rich) Alive(pose, face, speed, gy, me, g);
             if (dog != null && dog.Visible) { var t = pos + GlobalBasis.X * .75f + GlobalBasis.Z * .35f; var q = dog.GlobalPosition.Lerp(t, U.Exp(5, dt)); hop += dt * (4 + speed * 5); q.Y = gy + (speed > .2f ? Mathf.Abs(Mathf.Sin(hop)) * .05f : 0); dog.GlobalPosition = q; dog.GlobalBasis = GlobalBasis; }
         }
     }

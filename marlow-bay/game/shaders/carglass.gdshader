@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, depth_draw_never, shadows_disabled;
 #include "res://game/shaders/color.gdshaderinc"
+#include "res://game/shaders/street.gdshaderinc"
 #include "res://game/shaders/car.gdshaderinc"
 // Vitres teintées : on devine l'intérieur de face, la rue s'y reflète de biais. Teinte et opacité viennent des sommets.
 global uniform float night;
