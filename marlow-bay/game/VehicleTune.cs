@@ -62,6 +62,13 @@ namespace MarlowBay
         {
             if (Tune.Turbo <= 0) return 1; bool on = gas > .35f && Revs > .3f; float was = spool; spool = Mathf.MoveToward(spool, on ? 1 : 0, dt * (on ? Tune.Turbo > .2f ? .85f : 1.7f : 2.6f)); if (!on && was > .55f && gas < .1f && pop <= -.5f && PlayerDriven) pop = .5f; return 1 + Tune.Turbo * spool;
         }
+        float push;
+        /// <summary>Le moteur du joueur : la boucle douce et la boucle en charge se relaient selon l'accélérateur, au vrai régime.</summary>
+        void Voice(float dt)
+        {
+            if (engine == null) return; if (growl == null) { engine.PitchScale = Mathf.Max(.1f, Mathf.Lerp(engine.PitchScale, Health <= 0 ? .1f : .55f + Revs * 1.55f, U.Exp(14, dt))); Sfx.Volume(engine, Health <= 0 ? 0 : .17f + Mathf.Abs(gas) * .16f + Revs * .07f); return; }
+            var k = Motor.Of(this); if (engine.Stream != Motor.Loop(k, false)) { engine.Stream = Motor.Loop(k, false); growl.Stream = Motor.Loop(k, true); engine.Play(); growl.Play(); } push = Mathf.Lerp(push, Health <= 0 ? 0 : Mathf.Clamp(Mathf.Abs(gas), 0, 1), U.Exp(gas > push ? 13 : 7, dt)); float pitch = Mathf.Max(.1f, Mathf.Lerp(engine.PitchScale, Health <= 0 ? .1f : Motor.Rpm(k, Mathf.Clamp(Revs, 0, 1.05f)) / Motor.Written, U.Exp(15, dt))), loud = Health <= 0 ? 0 : .3f + Revs * .16f + (Got(Part.Exhaust) > 0 ? .1f : 0); engine.PitchScale = growl.PitchScale = pitch; Sfx.Volume(engine, loud * Mathf.Sqrt(1 - push) * .8f); Sfx.Volume(growl, loud * Mathf.Sqrt(push) * 1.05f);
+        }
         void Pops(float dt)
         {
             if (pop > -.5f) { if (pop > .499f) { Sfx.Play(Sfx.BlowOff, .5f, .95f + GD.Randf() * .1f); if (Got(Part.Exhaust) > 0 || Tune.Turbo > .2f) Sfx.Play(Sfx.Pop, .45f, .9f + GD.Randf() * .3f); } pop -= dt; }

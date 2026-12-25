@@ -39,6 +39,8 @@ vec3 smooth_edges(vec2 uv, vec2 p) {
 	vec2 to = uv; if (flat_edge) to.y += shift * step_len; else to.x += shift * step_len; return px(to);
 }
 
+uniform float film = 0.0; // rendu de film : ombres plus froides, lumières plus chaudes, coins plus sombres
+
 void fragment() {
 	vec3 c = smooth_edges(SCREEN_UV, SCREEN_PIXEL_SIZE * grain);
 #ifdef HALO
@@ -46,8 +48,8 @@ void fragment() {
 	for (int i = 0; i < 4; i++) { vec2 o = vec2(float(i & 1) * 2.0 - 1.0, float(i >> 1) * 2.0 - 1.0); g += textureLod(screen, SCREEN_UV + o * p * 4.0, 3.0).rgb * 0.14 + textureLod(screen, SCREEN_UV + o * p * 16.0, 5.0).rgb * 0.11; }
 	g = max(g - mix(0.90, 0.16, night), 0.0) * mix(0.30, 0.55, night); c = 1.0 - (1.0 - c) * (1.0 - min(g, 0.6));
 #endif
-	c = mix(c, c * c * (3.0 - 2.0 * c), 0.10); // un peu plus de contraste
-	vec2 k = SCREEN_UV - 0.5; c *= 1.0 - dot(k, k) * 0.16;
+	c = mix(c, c * c * (3.0 - 2.0 * c), 0.10 + film * 0.16); float lum = dot(c, vec3(0.3, 0.59, 0.11)); c *= mix(vec3(1.0), mix(vec3(0.94, 0.99, 1.07), vec3(1.05, 1.01, 0.95), smoothstep(0.1, 0.75, lum)), film); // un peu plus de contraste
+	vec2 k = SCREEN_UV - 0.5; c *= 1.0 - dot(k, k) * (0.16 + film * 0.34);
 	c += (fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0; // dégradés du ciel sans bandes
 	COLOR = vec4(c, 1.0);
 }

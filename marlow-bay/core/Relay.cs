@@ -79,7 +79,7 @@ namespace MarlowBay.Core
         public const byte Welcome = 1, Refused = 5, Joined = 6, Left = 7, Host = 8;
         public const byte Full = 1, Unknown = 2, OldGame = 3, Busy = 4;
         public static byte[] Greet(string code, int nick, bool fire, uint a = 0, uint b = 0, uint crew = 0, int mode = -1, int gig = Any, int level = Any) => new Packer().U8(Hello).U8(Version).U8(mode >= 0 ? mode : code == "" ? Private : ByCode).Code(code).U16(nick).U8(fire ? 1 : 0).U32(a).U32(b).U32(crew).U8(gig).U8(level).Done();
-        public static string Why(int r) => r switch { Full => "This game is full.", Unknown => "No game has this code.", OldGame => "The game versions differ. Update both phones.", Busy => "The server is busy. Try again soon.", _ => "The connection was refused." };
+        public static string Why(int r) => r switch { Full => "This game is full.", Unknown => "No game has this code.", OldGame => "The game versions differ. Update both games.", Busy => "The server is busy. Try again soon.", _ => "The connection was refused." };
     }
 
     /// <summary>Une liaison avec un joueur, quel que soit le moyen de transport.</summary>

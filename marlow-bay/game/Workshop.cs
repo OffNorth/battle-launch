@@ -66,7 +66,7 @@ namespace MarlowBay
         }
         public override void _GuiInput(InputEvent e)
         {
-            if (e is InputEventScreenDrag d) { Turn(d.Relative); drag = true; } else if (e is InputEventMouseMotion m && (m.ButtonMask & MouseButtonMask.Left) != 0 && !drag) Turn(m.Relative); if (e is InputEventMagnifyGesture z) reach = Mathf.Clamp(reach / z.Factor, 3.6f, 11);
+            if (e is InputEventScreenDrag d) { Turn(d.Relative); drag = true; } else if (e is InputEventMouseMotion m && (m.ButtonMask & MouseButtonMask.Left) != 0 && !drag) Turn(m.Relative); if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown } wz) reach = Mathf.Clamp(reach * (wz.ButtonIndex == MouseButton.WheelUp ? .92f : 1.08f), 3.6f, 11); if (e is InputEventMagnifyGesture z) reach = Mathf.Clamp(reach / z.Factor, 3.6f, 11);
         }
         void Turn(Vector2 r) { yaw += r.X * .22f; pitch = Mathf.Clamp(pitch + r.Y * .12f, 2, 58); spinT = 4; }
         public override void _Process(double dd)
@@ -90,14 +90,14 @@ namespace MarlowBay
         /// <summary>Banc de puissance : la courbe se trace pendant la montée en régime, comparée à la voiture d'origine.</summary>
         sealed partial class Dyno : Control
         {
-            Workshop w; float t; VehicleSpec stock, spec; TuneSheet sheet; float boost, top; AudioStreamPlayer sound; const float Time3 = 3.4f;
+            Workshop w; float t; VehicleSpec stock, spec; TuneSheet sheet; float boost, top; AudioStreamPlayer sound; Motor.Kind kind; const float Time3 = 3.4f;
             public static Dyno Begin(Workshop w, Vehicle car)
             {
-                var d = new Dyno { w = w, stock = car.Stock, spec = car.Spec, sheet = car.Tune, boost = 1 + (car.Owned?.Engine ?? 0) * .1f, MouseFilter = MouseFilterEnum.Stop }; w.AddChild(d); d.Position = new Vector2(Mathf.Max(1920, w.Size.X) * .5f - 300, 300); d.Size = new Vector2(620, 470); d.top = Mathf.Max(Tuning.Peak(d.spec, d.sheet, d.boost), Tuning.Peak(d.stock, new TuneSheet(), 1)) * 1.08f; d.top = Mathf.Ceil(d.top / 80) * 80; d.sound = Sfx.Loop(d, Sfx.EngineLoop); return d;
+                var d = new Dyno { w = w, stock = car.Stock, spec = car.Spec, sheet = car.Tune, boost = 1 + (car.Owned?.Engine ?? 0) * .1f, MouseFilter = MouseFilterEnum.Stop }; w.AddChild(d); d.Position = new Vector2(Mathf.Max(1920, w.Size.X) * .5f - 300, 300); d.Size = new Vector2(620, 470); d.top = Mathf.Max(Tuning.Peak(d.spec, d.sheet, d.boost), Tuning.Peak(d.stock, new TuneSheet(), 1)) * 1.08f; d.top = Mathf.Ceil(d.top / 80) * 80; d.kind = Motor.Of(car); d.sound = Sfx.Loop(d, Motor.Loop(d.kind, true)); return d;
             }
             public void Stop() { if (IsInstanceValid(this) && !IsQueuedForDeletion()) QueueFree(); }
             public override void _GuiInput(InputEvent e) { if (e is InputEventMouseButton { Pressed: true } or InputEventScreenTouch { Pressed: true } && t > Time3) Stop(); }
-            public override void _Process(double dt) { t += (float)dt; float k = Mathf.Clamp(t / Time3, 0, 1); sound.PitchScale = .6f + k * 1.7f; Sfx.Volume(sound, t < Time3 ? .32f : Mathf.Max(0, .32f - (t - Time3) * .8f)); QueueRedraw(); }
+            public override void _Process(double dt) { t += (float)dt; float k = Mathf.Clamp(t / Time3, 0, 1); sound.PitchScale = Motor.Rpm(kind, .1f + k * .9f) / Motor.Written; Sfx.Volume(sound, t < Time3 ? .32f : Mathf.Max(0, .32f - (t - Time3) * .8f)); QueueRedraw(); }
             public override void _Draw()
             {
                 DrawStyleBox(Ui.Box(new Color(.04f, .08f, .10f, .95f), 22, new Color(1, 1, 1, .16f), 2, 14), new Rect2(Vector2.Zero, Size)); var r = new Rect2(76, 74, Size.X - 110, Size.Y - 170); DrawString(Ui.Bold, new Vector2(28, 48), "Dyno", HorizontalAlignment.Left, -1, 34, Hud.Ink); for (int i = 0; i <= 4; i++) { float y = r.End.Y - r.Size.Y * i / 4; DrawLine(new Vector2(r.Position.X, y), new Vector2(r.End.X, y), new Color(1, 1, 1, .12f), 2); DrawString(Ui.Regular, new Vector2(10, y + 8), $"{top * i / 4:0}", HorizontalAlignment.Right, 58, 21, Ui.Dim); }

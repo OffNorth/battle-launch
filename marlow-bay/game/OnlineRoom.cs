@@ -10,7 +10,7 @@ namespace MarlowBay
     /// <summary>Le salon vu du téléphone : contrat proposé, partie jugée au loin, récompenses, messages, police des autres, spectateur.</summary>
     public sealed partial class Online
     {
-        public Sheet Room { get; private set; } public Match Watched { get; private set; } int wasTurn = -1; public Contract Card { get; private set; } string cardKey = ""; public readonly List<string> Chat = new(); public int Unread; Finder finder; double styled = -9, cops; int style; SaveData Online2 => g.Profile;
+        public Sheet Room { get; private set; } public Match Watched { get; private set; } int wasTurn = -1; public Contract Card { get; private set; } string cardKey = ""; public readonly List<string> Chat = new(); public int Unread; Finder finder; double styled = -99, cops; int style; SaveData Online2 => g.Profile;
         /// <summary>Ce que l'on demande au serveur en entrant : sorte de salon, genre et difficulté voulus.</summary>
         int mode = -1, wantGig = Wire.Any, wantLevel = Wire.Any; byte[] Hi() { var c = g.Profile.Career; return Wire.Greet(create ? "" : asked, Save.Nick, fireAsked, c.KeyA, c.KeyB, c.Crew, phase == Phase.Lost || !create ? Wire.ByCode : mode, wantGig, wantLevel); }
         public bool OpenTo(int kind, int gig, int level) { wantGig = gig; wantLevel = level; mode = kind; bool ok = Host(false, false); return ok; }
@@ -48,14 +48,14 @@ namespace MarlowBay
         void Dress()
         {
             var v = g.Player.Car; var parts = v?.Fitted; int h = 17; foreach (int x in Save.Me) h = h * 31 + x; if (parts != null) foreach (int x in parts) h = h * 31 + x; h = h * 31 + (v != null ? v.Id : 0) + g.Profile.Career.Level; if (h == style && now - styled < 25 || now - styled < 1) return; style = h; styled = now;
-            var w = new Packer().U8(Talk.Style).U8(g.Profile.Career.Level).U8(Save.Me.Count); foreach (int x in Save.Me) w.U8(x); w.U16(v != null ? v.Id & 0xFFFF : 0).U8(parts?.Count ?? 0); if (parts != null) foreach (int x in parts) w.U8(x); Tell(w.Done());
+            var w = new Packer().U8(Talk.Style).U8(g.Profile.Career.Level).U8(Save.Me.Count); foreach (int x in Save.Me) w.U8(x); w.U16(v != null ? v.Id & 0xFFFF : 0).U8(parts?.Count ?? 0); if (parts != null) foreach (int x in parts) w.U8(x); w.U8(Pc.On ? 2 : OS.HasFeature("ios") ? 1 : 0); Tell(w.Done());
         }
         /// <summary>La police qui nous poursuit, montrée aux autres.</summary>
         void Pack3() { if (Friends.Count == 0 || now - cops < .16) return; int n = 0; foreach (var c in g.Police.Cars) if (IsInstanceValid(c.V) && !c.V.PlayerDriven && P2.Distance(c.V.Pos, g.Player.Pos) < 180) n++; n = g.Law.State is LawState.Pursuit or LawState.Searching ? Math.Min(3, n) : 0; if (n == 0 && packed == 0) return; cops = now; packed = n; var w = new Packer().U8(Talk.Cops).U32((uint)(now * 1000)).U8(n); foreach (var c in g.Police.Cars) { if (n <= 0) break; if (!IsInstanceValid(c.V) || c.V.PlayerDriven || P2.Distance(c.V.Pos, g.Player.Pos) >= 180) continue; n--; var o = c.V.GlobalPosition; var q = c.V.GlobalBasis.GetRotationQuaternion(); var l = c.V.LinearVelocity; w.U8(Array.IndexOf(Catalog.Vehicles, c.V.Stock)).U16(c.V.Id & 0xFFFF).F32(o.X).F32(o.Y).F32(o.Z).Part(q.X, 1).Part(q.Y, 1).Part(q.Z, 1).Part(q.W, 1).Part(l.X, 200).Part(l.Y, 200).Part(l.Z, 200); } Tell(w.Done()); }
         int packed;
         void Hear2(Friend f, int kind, ref Unpacker u)
         {
-            if (kind == Talk.Style) { int level = u.U8(), n = u.U8(); if (n > 40) return; var me = new List<int>(); for (int i = 0; i < n; i++) me.Add(u.U8()); int car = u.U16(), k = u.U8(); if (k > 40) return; var parts = new List<int>(); for (int i = 0; i < k; i++) parts.Add(u.U8()); if (!u.Bad) f.Wear(level, me, car, parts); return; }
+            if (kind == Talk.Style) { int level = u.U8(), n = u.U8(); if (n > 40) return; var me = new List<int>(); for (int i = 0; i < n; i++) me.Add(u.U8()); int car = u.U16(), k = u.U8(); if (k > 40) return; var parts = new List<int>(); for (int i = 0; i < k; i++) parts.Add(u.U8()); int kit = u.U8(); if (!u.Bad) { f.Wear(level, me, car, parts); f.Kit = kit; } return; }
             if (kind != Talk.Cops) return; uint t = u.U32(); int c = u.U8(); if (c > 4) return; var l = new List<Snap>(); for (int i = 0; i < c; i++) { var s = new Snap { T = t, Car = u.U8() + 1, CarId = u.U16(), X = u.F32(), Y = u.F32(), Z = u.F32(), Qx = u.Part(1), Qy = u.Part(1), Qz = u.Part(1), Qw = u.Part(1), Vx = u.Part(200), Vy = u.Part(200), Vz = u.Part(200), CarHealth = 100, Health = 100 }; float q = s.Qx * s.Qx + s.Qy * s.Qy + s.Qz * s.Qz + s.Qw * s.Qw; if (u.Bad || s.Car > Catalog.Vehicles.Length || Catalog.Vehicles[s.Car - 1].Class != VehicleClass.Police || q < .8f || q > 1.2f || Math.Abs(s.X) > Snap.Edge || Math.Abs(s.Z) > Snap.Edge || s.Y < -200 || s.Y > 4000) return; l.Add(s); } f.Chased(l, now);
         }
 
@@ -72,7 +72,7 @@ namespace MarlowBay
         public void Browse(int gig, int level, Action<byte[]> a) => Find(new Packer().U8(Wire.Browse).U8(gig).U8(level).Done(), a); public void SeekFriends(Action<byte[]> a) { var l = g.Profile.Career.Friends; int n = Math.Min(24, l.Count / 2); var w = new Packer().U8(Wire.Seek).U8(n); for (int i = 0; i < n; i++) w.U32(l[i * 2]); Find(w.Done(), a); }
         sealed class Finder { public SockPipe Pipe; public byte[] Ask; public Action<byte[]> Answer; public double Since; public bool Sent; }
         void Search() { var f = finder; if (f == null) return; f.Pipe.Poll(); if (f.Pipe.State == Pipe.Is.Open && !f.Sent) { f.Sent = true; f.Pipe.Send(f.Ask); } if (f.Pipe.Take(out var d)) { finder = null; f.Pipe.Close(); f.Pipe.Poll(); f.Answer(d); } else if (f.Pipe.State == Pipe.Is.Closed || now - f.Since > 60) { finder = null; f.Pipe.Close(); f.Answer(null); } }
-        void Empty() { Room = null; Watched = null; Card = null; cardKey = ""; Chat.Clear(); Unread = 0; Stare(null); if (g.Duty is { Local: false } d) d.Clear(); style = 0; styled = -9; packed = 0; }
+        void Empty() { Room = null; Watched = null; Card = null; cardKey = ""; Chat.Clear(); Unread = 0; Stare(null); if (g.Duty is { Local: false } d) d.Clear(); style = 0; styled = -99; packed = 0; }
     }
 
     public sealed partial class Friend
@@ -80,6 +80,8 @@ namespace MarlowBay
         public uint Tag, Crew; public int Level = 1; public bool Muted; List<int> body, parts; int partsOf = -1; readonly List<(int id, Vehicle v, Track t, double seen)> chase = new(); public int Cops => chase.Count;
         public void Tell(string t) { Line = t; LineT = 6; g.Hud.Toast(Title + ": " + t); }
         /// <summary>Apparence complète et pièces de la voiture qu'il conduit.</summary>
+        /// <summary>Appareil du joueur : 0 Android, 1 iPhone, 2 ordinateur.</summary>
+        public int Kit = -1; public string Device => Kit switch { 0 => "Android", 1 => "iPhone", 2 => "PC", _ => "" };
         public void Wear(int level, List<int> me, int car, List<int> fit) { Level = Math.Clamp(level, 1, Ranks.Top); me = Self.Clean(me); if (body == null || !body.SequenceEqual(me)) { body = me; Look.WearMe(me); } partsOf = car; parts = fit.Count > 0 ? fit : null; Tune(); }
         void Tune() { if (!Ok(Car) || CarId != partsOf) return; var want = parts == null ? null : Tuning.Clean(Car.Stock, parts); var has = Car.Fitted; if (want == null ? has == null : has != null && has.SequenceEqual(want)) return; Car.Fit(want); }
         public List<int> Design => Ok(Car) && CarId == partsOf && parts != null ? Tuning.Clean(Car.Stock, parts) : null;
@@ -98,12 +100,12 @@ namespace MarlowBay
         SaveData story, profile; const string StoryPath = "user://save.json", ProfilePath = "user://online.json";
         /// <summary>Sauvegarde du mode en ligne : son argent, ses voitures, son niveau. Celle de l'histoire n'est jamais touchée par une partie en ligne, ni l'inverse.</summary>
         public SaveData Profile { get { if (profile != null) return profile; string was = SaveFile.Path; SaveFile.Path = ProfilePath; profile = SaveFile.Load(); SaveFile.Path = was; if (profile.Career == null) { profile.Career = new Career { KeyA = GD.Randi(), KeyB = GD.Randi() }; profile.Money = 3000; profile.Made = true; profile.Sanitize(); profile.Me = new List<int>(Save.Me); Carry(Save, profile); } return profile; } }
-        static void Carry(SaveData a, SaveData b) { b.LookSensitivity = a.LookSensitivity; b.SteerSensitivity = a.SteerSensitivity; b.Volume = a.Volume; b.Wheel = a.Wheel; b.SteerHelp = a.SteerHelp; b.Quality = a.Quality; b.Fps60 = a.Fps60; b.AutoGfx = a.AutoGfx; b.GfxTop = a.GfxTop; b.Nick = a.Nick; b.Persona = a.Persona; b.Server = a.Server; b.Slide = a.Slide; }
+        static void Carry(SaveData a, SaveData b) { b.LookSensitivity = a.LookSensitivity; b.SteerSensitivity = a.SteerSensitivity; b.Volume = a.Volume; b.Wheel = a.Wheel; b.SteerHelp = a.SteerHelp; b.Quality = a.Quality; b.Fps60 = a.Fps60; b.AutoGfx = a.AutoGfx; b.GfxTop = a.GfxTop; b.Extra = a.Extra; b.Full = a.Full; b.Nick = a.Nick; b.Persona = a.Persona; b.Server = a.Server; b.Slide = a.Slide; }
         public bool InOnlineLife => profile != null && Save == profile;
         /// <summary>Passe d'une vie à l'autre : l'une est rangée, l'autre reprend là où elle en était.</summary>
         public void Swap(bool online)
         {
-            if (online == InOnlineLife) return; if (Runner.Active != null) CancelMission(); Duty?.Leave("You walked away."); Race.Quit(null); Drift.Quit(null); Forget(); Dresser.Now?.Leave(); Tables.Now?.Leave(); Workshop.Open?.Leave(); var next = online ? Profile : story; if (Inn.Active) Inn.Leave(); Boarding.Finish(); if (Player.Car?.Owned != null) Player.Exit(); SaveNow(false);
+            if (online == InOnlineLife) return; Around.Clear(); if (Runner.Active != null) CancelMission(); Duty?.Leave("You walked away."); Race.Quit(null); Drift.Quit(null); Forget(); Dresser.Now?.Leave(); Tables.Now?.Leave(); Workshop.Open?.Leave(); var next = online ? Profile : story; if (Inn.Active) Inn.Leave(); Boarding.Finish(); if (Player.Car?.Owned != null) Player.Exit(); SaveNow(false);
             foreach (var v in Population.All.Where(v => v.Owned != null).ToList()) { Population.Loose.Remove(v); v.QueueFree(); } Guns.Equip(""); Law.ClearAll(); Police.StandDown(); if (online) story = Save; Carry(Save, next); Save = next; SaveFile.Path = online ? ProfilePath : StoryPath; Economy.S = Save; if (Player.Health > 0) Player.Health = 100; Player.Look.WearMe(Save.Me); Heists = new Heists(this); if (online) { var news = Ranks.Turn(Save, Today); if (news != "") Hud.Toast(news); } Hud.Toast(online ? "Online life: its own money, garage and level." : "Back to your story."); SaveNow(false);
         }
         /// <summary>Jour réel, pour les défis et les saisons ; en partie, c'est l'arbitre qui le donne.</summary>

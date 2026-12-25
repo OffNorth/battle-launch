@@ -46,8 +46,8 @@ namespace MarlowBay
         static float Back(Course c, int i) => 7 + i * c.Row * (c.Dirt ? .75f : 1);
         static (P2, float) Slot(Course c, int i) { float s = Map.Wrap(c.Line - Back(c, i), c.Loop.Length); return (c.Loop.At(s, i % 2 == 0 ? -c.Side : c.Side), U.Yaw(c.Loop.Dir(s))); }
         static void Put(Vehicle v, P2 at, float yaw) { v.GlobalTransform = new Transform3D(new Basis(Vector3.Up, -Mathf.DegToRad(yaw)), U.V(at, U.GroundY(at) + .08f)); v.LinearVelocity = v.AngularVelocity = Vector3.Zero; v.ResetPhysicsInterpolation(); }
-        public void Clear() { foreach (var r in field) if (!r.Me && GodotObject.IsInstanceValid(r.V) && !r.V.PlayerDriven) r.V.QueueFree(); field.Clear(); Mine = null; On = null; phase = Phase.None; }
-        public void Quit(string why) { if (!Active) return; phase = Phase.After; t = 0; if (why != null) g.Hud.Banner(why); }
+        public void Clear() { if (trial) g.Ghost.Stop(); foreach (var r in field) if (!r.Me && GodotObject.IsInstanceValid(r.V) && !r.V.PlayerDriven) r.V.QueueFree(); field.Clear(); Mine = null; On = null; phase = Phase.None; }
+        public void Quit(string why) { if (!Active) return; phase = Phase.After; t = 0; if (trial) g.Ghost.Stop(); if (why != null) g.Hud.Banner(why); }
 
         public void Tick(float dt)
         {
@@ -55,13 +55,14 @@ namespace MarlowBay
             if (g.Ending != Game.Fate.None) { Quit("Race over."); return; }
             if (phase == Phase.Grid)
             {
-                foreach (var r in field) if (Alive(r)) { r.V.Throttle = 0; r.V.BrakeInput = 1; } int left = 4 - (int)(t / 1.05f); if (left < count) { count = left; if (left > 0) { g.Hud.Banner(left.ToString()); Sfx.Chime(); } else { g.Hud.Banner("GO!"); Sfx.Chime(); phase = Phase.Run; t = 0; g.World.Sites.Excite = 8; } } return;
+                foreach (var r in field) if (Alive(r)) { r.V.Throttle = 0; r.V.BrakeInput = 1; } int left = 4 - (int)(t / 1.05f); if (left < count) { count = left; if (left > 0) { g.Hud.Banner(left.ToString()); Sfx.Chime(); } else { g.Hud.Banner("GO!"); Sfx.Chime(); phase = Phase.Run; t = 0; if (trial) g.Ghost.Begin(c.Id, Mine.V); g.World.Sites.Excite = 8; } } return;
             }
             var seat = g.Player.Car; if (seat != Mine.V) { if ((Mine.Off += dt) > 6 || !Alive(Mine)) { Quit("You left the race."); return; } } else if (Mine.V.Wrecked) { Quit("Your ride is wrecked."); return; }
             foreach (var r in field)
             {
                 if (!Alive(r)) { r.Out = true; continue; } if (r.V.Wrecked && !r.Me) { r.Out = true; r.V.Throttle = 0; r.V.BrakeInput = 1; continue; } Follow(r, dt); if (!r.Me) Drive(r, dt, r.Done ? .6f : 1); else if (Auto) Drive(r, dt, 1);
             }
+            if (trial && !Mine.Done) g.Ghost.Tick(dt, Mine.V);
             if (Mine.Done) { phase = Phase.After; t = 0; }
         }
         static bool Alive(Racer r) => GodotObject.IsInstanceValid(r.V) && !r.V.IsQueuedForDeletion();
@@ -74,7 +75,7 @@ namespace MarlowBay
             if (r.Me && r.Off > 0) r.Off = 0; r.S = s; r.Gone += d; int lap = Mathf.FloorToInt(r.Gone / L); if (lap <= r.Lap) return; r.Lap = lap; float time = t - r.LapAt; r.LapAt = t; if (r.Best <= 0 || time < r.Best) r.Best = time;
             if (r.Me)
             {
-                Sfx.Chime(); g.World.Sites.Excite = 6; float old = Record(g.Save, c); if (old <= 0 || time < old) { if (c.Id == "minami") g.Save.LapMinami = time; else if (c.Dirt) g.Save.BestDirt = time; else g.Save.BestLap = time; if (old > 0) g.Economy.Earn(150, "New lap record"); g.Hud.Toast("Best lap  " + Stamp(time)); } else g.Hud.Toast("Lap  " + Stamp(time));
+                if (trial) g.Ghost.Lap(time); Sfx.Chime(); g.World.Sites.Excite = 6; float old = Record(g.Save, c); if (old <= 0 || time < old) { if (c.Id == "minami") g.Save.LapMinami = time; else if (c.Dirt) g.Save.BestDirt = time; else g.Save.BestLap = time; if (old > 0) g.Economy.Earn(150, "New lap record"); g.Hud.Toast("Best lap  " + Stamp(time)); } else g.Hud.Toast("Lap  " + Stamp(time));
             }
             if (lap < c.Laps || r.Done) return; r.Done = true; r.Time = t; if (!r.Me) return; int place = Place; if (trial) { g.Hud.Banner("Best lap  " + Stamp(r.Best)); return; }
             g.Hud.Banner(place == 1 ? "You win!" : $"Finished {place}{(place == 2 ? "nd" : place == 3 ? "rd" : "th")}"); if (place <= 3) g.Economy.Earn(c.Prize[place - 1], c.Name); if (place == 1) g.Save.RacesWon++; g.SaveNow(false);
@@ -106,7 +107,7 @@ namespace MarlowBay
         public void RaceMenu(Racing.Course c)
         {
             badge = "start"; var v = g.Player.Car; string ride = v != null ? "You race in your " + v.Spec.Name + "." : $"The club lends you a {Catalog.Vehicle(c.Loan).Name}."; float best = Racing.Record(g.Save, c);
-            Open(c.Name, $"{(c.Dirt ? "Jumps, whoops and banked dirt." : "1.3 km of fast tarmac and one tight chicane.")} {ride}\nPrizes: ${c.Prize[0]:N0}, ${c.Prize[1]:N0}, ${c.Prize[2]:N0}" + (best > 0 ? "\nYour best lap: " + Racing.Stamp(best) : ""), ($"Race, {c.Laps} laps  ${c.Fee}", () => { Close(); g.Race.Start(c, false); }), ("Time trial, free", () => { Close(); g.Race.Start(c, true); }), ("Not now", Close));
+            Open(c.Name, $"{(c.Dirt ? "Jumps, whoops and banked dirt." : "1.3 km of fast tarmac and one tight chicane.")} {ride}\nPrizes: ${c.Prize[0]:N0}, ${c.Prize[1]:N0}, ${c.Prize[2]:N0}" + (best > 0 ? "\nYour best lap: " + Racing.Stamp(best) : ""), ($"Race, {c.Laps} laps  ${c.Fee}", () => { Close(); g.Race.Start(c, false); }), ("Time trial, free. Race your ghost", () => { Close(); g.Race.Start(c, true); }), ("Not now", Close));
         }
     }
 }

@@ -121,7 +121,7 @@ namespace MarlowBay
         readonly P2[] way = new P2[40]; readonly float[] run = new float[40]; readonly Dictionary<int, Vehicle> crossing = new();
         float RailSpeed(Vehicle v, bool urgent)
         {
-            var r = v.Rail; float want = r.Cap * (urgent ? 1.45f : 1), half = v.Spec.Length * .5f; var m = r.Next; if (m != null && !m.Foot && !urgent) { float line = r.Gap(m) - half; if (line > -.8f && line < 80 && Yields(v, m, line)) { v.Held = true; want = line < .5f ? 0 : Mathf.Min(want, Mathf.Sqrt(line * 7)); } }
+            var r = v.Rail; float want = r.Cap * (urgent ? v.Job ? 2.1f : 1.45f : 1), half = v.Spec.Length * .5f; var m = r.Next; if (m != null && !m.Foot && !urgent) { float line = r.Gap(m) - half; if (line > -.8f && line < 80 && Yields(v, m, line)) { v.Held = true; want = line < .5f ? 0 : Mathf.Min(want, Mathf.Sqrt(line * 7)); } }
             // Obstacles le long du trajet à venir, virages compris.
             float reach = 6 + v.Speed * 1.15f + half, gap = reach; int n = 1; var here = v.Spot; float high = v.High, wide = v.Spec.Width * .5f; way[0] = here; run[0] = 0; for (int i = r.Index; i < r.Points.Count && n < way.Length && run[n - 1] < reach; i++) { float l = P2.Distance(way[n - 1], r.Points[i]); if (l < .3f) continue; way[n] = r.Points[i]; run[n] = run[n - 1] + l; n++; }
             void See(P2 p, float y, float along, float side)

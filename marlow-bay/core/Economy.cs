@@ -127,13 +127,15 @@ namespace MarlowBay.Core
         /// <summary>Progression en ligne ; vide dans la sauvegarde de l'histoire.</summary>
         public Career Career;
         public bool AutoGfx = true; public int GfxTop = 3;
+        /// <summary>Au-delà des quatre niveaux : -1 allégé à l'extrême (Potato), 1 sans compromis (Cinematic). `Full` : plein écran sur ordinateur.</summary>
+        public int Extra; public bool Full = true;
         public List<OwnedWeapon> Weapons = new List<OwnedWeapon>(); public string Weapon = "";
         /// <summary>Jeu en ligne : surnom (rang), allure, adresse du serveur choisi.</summary>
         public int Nick = -1, Persona; public string Server = "";
         /// <summary>Meilleurs tours (secondes, 0 si aucun) et victoires.</summary>
         public float BestLap, BestDirt; public int RacesWon, TalkedOut;
         /// <summary>Drift : conduite en glisse choisie ou non, meilleure figure, meilleur passage et meilleur tour à Ebisu, tandems gagnés, points par zone.</summary>
-        public bool Slide; public float BestDrift, BestMinami, LapMinami; public int DriftRuns, TandemWins; public List<float> Zones = new List<float>();
+        public bool Slide; public float BestDrift, BestMinami, LapMinami; public int DriftRuns, TandemWins, DriftCups; public List<float> TopRuns = new List<float>(); public List<float> Zones = new List<float>();
 
         /// <summary>Répare un fichier incomplet ou modifié à la main. Faux si la version est inconnue.</summary>
         public bool Sanitize()
@@ -144,12 +146,13 @@ namespace MarlowBay.Core
             LookSensitivity = F(LookSensitivity, 0.2f, 3, 1); SteerSensitivity = F(SteerSensitivity, 0.3f, 2, 1); Volume = F(Volume, 0, 1, 0.8f);
             if (Version == 3) { Version = CurrentVersion; KnownIds = null; KnownOpinions = null; } // nouveaux quartiers : les habitants ont changé, tout le reste est gardé
             if (Version < CurrentVersion) { Version = CurrentVersion; X = City.Start.X; Z = City.Start.Z; KnownIds = null; KnownOpinions = null; Markers = null; } // la ville a été redessinée : on garde argent, véhicules et missions
-            Quality = Math.Max(-1, Math.Min(3, Quality)); GfxTop = Math.Max(1, Math.Min(3, GfxTop)); Wheel = Math.Max(0, Math.Min(2, Wheel)); Persona = Math.Max(0, Math.Min(7, Persona)); Server ??= ""; if (Server.Length > 120) Server = "";
+            Quality = Math.Max(-1, Math.Min(3, Quality)); GfxTop = Math.Max(1, Math.Min(3, GfxTop)); Extra = AutoGfx ? 0 : Extra < 0 && Quality == 0 ? -1 : Extra > 0 && Quality == 3 ? 1 : 0; Wheel = Math.Max(0, Math.Min(2, Wheel)); Persona = Math.Max(0, Math.Min(7, Persona)); Server ??= ""; if (Server.Length > 120) Server = "";
             Outfits ??= new List<string>(); if (!Outfits.Contains("courier")) Outfits.Add("courier"); if (!Outfits.Contains(Outfit)) Outfit = "courier";
             Vehicles ??= new List<OwnedVehicle>(); Vehicles.RemoveAll(v => v == null || Catalog.Vehicle(v.Id) == null);
             foreach (var v in Vehicles) { v.Engine = City.Clamp(v.Engine, 0, Catalog.MaxEngine); if (v.Parts != null) v.Parts = Tuning.Clean(Catalog.Vehicle(v.Id), v.Parts); }
             Wardrobe ??= new List<int>(); Me = Me == null || Me.Count == 0 ? Self.From(Persona, Catalog.Outfit(Outfit)) : Self.Clean(Me); Needs.Sanitize(this); Heist.Sanitize(this); Career?.Sanitize(); Weapons ??= new List<OwnedWeapon>(); Arsenal.Sanitize(Weapons); if (Weapon == null || Weapons.Find(w => w.Id == Weapon) == null) Weapon = "";
             Properties ??= new List<string>(); Properties.RemoveAll(p => Catalog.Property(p) == null);
+            DriftCups = Math.Max(0, DriftCups); TopRuns ??= new List<float>(); TopRuns.RemoveAll(x => !float.IsFinite(x) || x <= 0); if (TopRuns.Count > 10) TopRuns.RemoveRange(10, TopRuns.Count - 10);
             BestDrift = F(BestDrift, 0, 1e7f, 0); BestMinami = F(BestMinami, 0, 1e7f, 0); LapMinami = F(LapMinami, 0, 3600, 0); BestLap = F(BestLap, 0, 3600, 0); BestDirt = F(BestDirt, 0, 3600, 0); Zones ??= new List<float>(); while (Zones.Count < 8) Zones.Add(0); for (int i = 0; i < Zones.Count; i++) Zones[i] = F(Zones[i], 0, 1e7f, 0);
             MissionsDone ??= new List<string>(); Markers ??= new List<int>(); KnownIds ??= new List<int>(); KnownOpinions ??= new List<float>();
             return true;

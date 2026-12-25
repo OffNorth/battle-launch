@@ -18,12 +18,14 @@ namespace MarlowBay
         public bool Offer => !Active && !g.Race.Active && !g.Engaged && g.Law.Heat <= 0 && g.Player.Speed < 3 && g.Player.Aboard is not { IsAir: true } && P2.Distance(g.Player.Pos, Desk) < (g.Player.Car == null ? 3.2f : 6);
 
         static void Put(Vehicle v, float s, float side) { var r = Map.Minami; s = Map.Wrap(s, r.Length); var at = r.At(s, side); float yaw = U.Yaw(r.Dir(s)); v.GlobalBasis = U.Lay(at, yaw, v.Spec.Length * .31f, v.Spec.Width * .4f); v.GlobalPosition = U.V(at, U.GroundY(at) + .06f); v.LinearVelocity = v.AngularVelocity = Vector3.Zero; v.ResetPhysicsInterpolation(); }
-        public bool Start(Kind k)
+        /// <summary>Tour du championnat en cours (1 à 3), 0 hors championnat. Trois duels de suite : perdre élimine.</summary>
+        public int Cup { get; private set; } static readonly string[] Finals = { "Mags Petrov", "Rosa Lindqvist", "Dex Yamada" }; static readonly float[] Nerve = { .86f, .95f, 1.04f }; static readonly int[] Purse = { 900, 1800, 6000 };
+        public bool Start(Kind k, int cup = 0)
         {
-            if (Active || k == Kind.None) return false; if (!g.Economy.Spend(Fee, "Drift entry")) { g.Hud.Toast("You can't afford the entry fee."); return false; }
+            if (Active || k == Kind.None) return false; if (cup < 2 && !g.Economy.Spend(cup == 1 ? 250 : Fee, "Drift entry")) { g.Hud.Toast("You can't afford the entry fee."); return false; }
             g.World.LoadAround(Map.Minami.At(Gate), 150); var v = g.Player.Car; if (v == null || !v.CanSlide) { if (v != null) g.Player.Exit(); v = Loan(rng.Range(0, 8), Map.Minami.At(Gate), 0); g.Population.Adopt(v); g.Player.Enter(v); g.Hud.Toast("The club lends you a car for the run."); }
-            On = k; grid = true; count = 4; t = gone = away = 0; Verdict = ""; Score.Reset(); Rival.Reset(); Put(v, Gate, k == Kind.Tandem ? 1.5f : 0); last = Gate; past[0] = past[1] = 0; g.Cam.Interior = false; g.Cam.Snap(g.Player);
-            if (k == Kind.Tandem) { Lead = Loan((v.Paint + 3) % 8, Map.Minami.At(Gate + 9), 0); Lead.Crew(31); Lead.Pro = Lead.SlideMode = true; Put(Lead, Gate + 9, -1.5f); Foe = new[] { "Dex Yamada", "Mags Petrov", "Rosa Lindqvist" }[rng.Range(0, 3)]; } return true;
+            Cup = cup; On = k; grid = true; count = 4; t = gone = away = 0; Verdict = ""; Score.Reset(); Rival.Reset(); Put(v, Gate, k == Kind.Tandem ? 1.5f : 0); last = Gate; past[0] = past[1] = 0; g.Cam.Interior = false; g.Cam.Snap(g.Player);
+            if (k == Kind.Tandem) { Lead = Loan((v.Paint + 3) % 8, Map.Minami.At(Gate + 9), 0); Lead.Crew(31); Lead.Pro = Lead.SlideMode = true; Put(Lead, Gate + 9, -1.5f); Foe = new[] { "Dex Yamada", "Mags Petrov", "Rosa Lindqvist" }[rng.Range(0, 3)]; if (cup > 0) { Foe = Finals[cup - 1]; g.Hud.Toast(new[] { "Quarter-final", "Semi-final", "Final" }[cup - 1] + " against " + Foe + "."); } } return true;
         }
         public void Quit(string why) { if (!Active) return; End(); if (why != null) g.Hud.Banner(why); }
         void End() { On = Kind.None; grid = false; if (Lead != null) { var v = Lead; Lead = null; if (GodotObject.IsInstanceValid(v) && !v.IsQueuedForDeletion() && !v.PlayerDriven) { v.Throttle = 0; v.BrakeInput = 1; v.Pro = false; g.Later(6, () => { if (!v.PlayerDriven) v.QueueFree(); }, v); } } }
@@ -51,10 +53,10 @@ namespace MarlowBay
         void Judge(Vehicle v, float dt, float s, float off)
         {
             t += dt; float L = Map.Minami.Length, d = s - last; if (d > L / 2) d -= L; else if (d < -L / 2) d += L; if (off < 14 && Mathf.Abs(d) < 45) { last = s; gone += d; away = 0; } else if ((away += dt) > 8) { Quit("You left the track."); return; }
-            if (Lead != null && Alive(Lead)) { Fly(Lead, dt, gone > Ahead() + 4 ? .9f : 1); float o = Map.Minami.Project(Lead.Pos, out float ls, out float lside); Rival.Step(dt, Lead.Speed, Lead.SlipAngle, Wall(Lead, Map.Minami, ls, lside), Lead.Paved); if (o < 9) Corner(Rival, 1, ls, lside); Rival.Take(); }
+            if (Lead != null && Alive(Lead)) { Fly(Lead, dt, gone > Ahead() + 4 ? .9f : Cup > 0 ? Nerve[Cup - 1] : 1); float o = Map.Minami.Project(Lead.Pos, out float ls, out float lside); Rival.Step(dt, Lead.Speed, Lead.SlipAngle, Wall(Lead, Map.Minami, ls, lside), Lead.Paved); if (o < 9) Corner(Rival, 1, ls, lside); Rival.Take(); }
             if (Auto) Fly(v, dt, 1, Lead); if (gone < L - 12 && t < 170) return;
-            Score.Bank(); Rival.Bank(); float p = Score.Banked, mark = On == Kind.Tandem ? Mathf.Max(2000, Rival.Banked) : Goal[1]; string rank = DriftScore.Rank(p, mark); int pay = Pay["DCBAS".IndexOf(rank[0])]; g.Save.DriftRuns++;
-            if (On == Kind.Tandem) { bool won = p >= Rival.Banked; Verdict = won ? $"You beat {Foe}  {p:N0} to {Rival.Banked:N0}" : $"{Foe} wins  {Rival.Banked:N0} to {p:N0}"; if (won) g.Save.TandemWins++; pay = won ? 800 : pay / 2; } else { bool best = p > g.Save.BestMinami; if (best) g.Save.BestMinami = p; Verdict = $"Rank {rank}   {p:N0} points" + (best ? "   personal best" : ""); }
+            Score.Bank(); Rival.Bank(); float p = Score.Banked; if (p > 0) { g.Save.TopRuns.Add(p); g.Save.TopRuns.Sort((a, b) => b.CompareTo(a)); if (g.Save.TopRuns.Count > 10) g.Save.TopRuns.RemoveAt(10); } float mark = On == Kind.Tandem ? Mathf.Max(2000, Rival.Banked) : Goal[1]; string rank = DriftScore.Rank(p, mark); int pay = Pay["DCBAS".IndexOf(rank[0])]; g.Save.DriftRuns++;
+            if (On == Kind.Tandem) { bool won = p >= Rival.Banked; Verdict = won ? $"You beat {Foe}  {p:N0} to {Rival.Banked:N0}" : $"{Foe} wins  {Rival.Banked:N0} to {p:N0}"; if (won) g.Save.TandemWins++; pay = won ? 800 : pay / 2; if (Cup > 0) { int round = Cup; pay = won ? Purse[round - 1] : 0; if (won && round == 3) { g.Save.DriftCups++; Verdict = "Champion of Minami!  " + Verdict; } else if (won) g.Later(7, () => { if (!Active && !g.Engaged && Map.Touge.Has(g.Player.Pos, 60) && g.Ending == Game.Fate.None) Start(Kind.Tandem, round + 1); }, g); else Verdict = "Out of the cup.  " + Verdict; } } else { bool best = p > g.Save.BestMinami; if (best) g.Save.BestMinami = p; Verdict = $"Rank {rank}   {p:N0} points" + (best ? "   personal best" : ""); }
             g.Hud.Banner(Verdict); if (pay > 0) g.Economy.Earn(pay, "Ebisu Minami"); g.World.Sites.Excite = 8; g.SaveNow(false); End();
         }
         float Ahead() { if (Lead == null) return 0; Map.Minami.Project(Lead.Pos, out float a, out _); float L = Map.Minami.Length, d = a - last; if (d > L / 2) d -= L; else if (d < -L / 2) d += L; return gone + d; }
@@ -89,10 +91,11 @@ namespace MarlowBay
     public sealed partial class Hud
     {
         /// <summary>Bureau d'Ebisu : passage noté, tandem, chrono.</summary>
+        void BestRuns() { badge = "star"; var l = g.Save.TopRuns; Open("Best runs", l.Count == 0 ? "No judged run yet." : string.Join("\n", System.Linq.Enumerable.Select(l, (p, i) => $"{i + 1}.   {p:N0}   rank {DriftScore.Rank(p, Drifting.Goal[1])}")) + $"\n\nCups won: {g.Save.DriftCups}", ("Back", DriftMenu)); }
         public void DriftMenu()
         {
             badge = "drift"; var v = g.Player.Car; string ride = v != null && v.CanSlide ? "You run your " + v.Spec.Name + "." : "The club lends you a Kestrel."; var c = Array.Find(Racing.Courses, x => x.Id == "minami"); float lap = Racing.Record(g.Save, c);
-            Open("Ebisu Minami", $"One lap: the drop, the last corner, the wall, then the hairpins.\n{ride} Angle, speed and clipping points score. Hit something and the combo is gone." + (g.Save.BestMinami > 0 ? $"\nBest run: {g.Save.BestMinami:N0}   Tandems won: {g.Save.TandemWins}" : "") + (lap > 0 ? $"   Best lap: {Racing.Stamp(lap)}" : ""), ("Judged run  $40", () => { Close(); g.Drift.Start(Drifting.Kind.Solo); }), ("Tandem battle  $40", () => { Close(); g.Drift.Start(Drifting.Kind.Tandem); }), ("Time trial, free", () => { Close(); g.Race.Start(c, true); }), ("Free practice", () => { Close(); g.Save.Slide = true; g.Hud.Toast("Track is open. SLIDE mode is on."); }), ("Not now", Close));
+            Open("Ebisu Minami", $"One lap: the drop, the last corner, the wall, then the hairpins.\n{ride} Angle, speed and clipping points score. Hit something and the combo is gone." + (g.Save.BestMinami > 0 ? $"\nBest run: {g.Save.BestMinami:N0}   Tandems won: {g.Save.TandemWins}" : "") + (lap > 0 ? $"   Best lap: {Racing.Stamp(lap)}" : ""), ("Judged run  $40", () => { Close(); g.Drift.Start(Drifting.Kind.Solo); }), ("Tandem battle  $40", () => { Close(); g.Drift.Start(Drifting.Kind.Tandem); }), ("Championship  $250", () => { Close(); g.Drift.Start(Drifting.Kind.Tandem, 1); }), ("Best runs", BestRuns), ("Time trial against your ghost", () => { Close(); g.Race.Start(c, true); }), ("Free practice", () => { Close(); g.Save.Slide = true; g.Hud.Toast("Track is open. SLIDE mode is on."); }), ("Not now", Close));
         }
     }
 
@@ -101,7 +104,7 @@ namespace MarlowBay
     {
         protected override string State(float dt)
         {
-            var d = G.Drift; if (d == null) return ""; d.Age(dt); var s = d.Score; bool word = d.WordAge < 1.4f; Visible = s.Run > 40 || word || d.Active && !d.Hold || d.Zone != null; if (!Visible) return ""; return $"{(int)(s.Run / 10)}|{s.Combo}|{(int)(s.Angle / 2)}|{(int)(s.Grace * 30)}|{(word ? d.Word + (int)(d.WordAge * 12) : "")}|{(int)s.Banked}|{(int)(d.ZonePoints / 20)}|{(int)d.Rival.Banked}";
+            var d = G.Drift; if (d == null) return ""; d.Age(dt); var s = d.Score; bool word = d.WordAge < 1.4f; Visible = s.Run > 40 || word || d.Active && !d.Hold || d.Zone != null; if (!Visible) return ""; float top = G.Duty != null ? 246 : 150; if (Position.Y != top) Position = new Vector2(Position.X, top); /* sous le chrono d'une épreuve */ return $"{(int)(s.Run / 10)}|{s.Combo}|{(int)(s.Angle / 2)}|{(int)(s.Grace * 30)}|{(word ? d.Word + (int)(d.WordAge * 12) : "")}|{(int)s.Banked}|{(int)(d.ZonePoints / 20)}|{(int)d.Rival.Banked}";
         }
         protected override void Paint()
         {
