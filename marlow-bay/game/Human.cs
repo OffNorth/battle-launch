@@ -84,18 +84,20 @@ namespace MarlowBay
 
     public sealed partial class Player : CharacterBody3D
     {
-        public Human Look; public Vehicle Car; CollisionShape3D shape; float fall, airPeak; Vector3 flat; public float Health = 100, Stamina = 1; public bool Swimming { get; private set; }
+        public Human Look; public Vehicle Car; CollisionShape3D shape; float fall, airPeak; Vector3 flat; public float Health = 100, Stamina = 1; public bool Swimming { get; private set; } public bool Scripted { get; private set; }
         public P2 Pos => U.P(GlobalPosition); public float Speed => Car != null ? Car.Speed : flat.Length(); public float Heading => U.Yaw(Car != null ? Car.GlobalBasis : GlobalBasis);
         public static Player Create(Node parent)
         {
             var p = new Player { Name = "Player", CollisionLayer = U.PlayerBit, CollisionMask = U.World | U.Vehicles, FloorSnapLength = .4f, FloorMaxAngle = Mathf.DegToRad(50) }; p.shape = new CollisionShape3D { Shape = new CapsuleShape3D { Radius = .3f, Height = 1.78f }, Position = new Vector3(0, .9f, 0) }; p.AddChild(p.shape); parent.AddChild(p); p.Look = Human.Create(p); return p;
         }
         public void Teleport(Vector3 at) { GlobalPosition = at; flat = Velocity = Vector3.Zero; fall = 0; airPeak = at.Y; shape.Disabled = Car != null; ResetPhysicsInterpolation(); }
+        /// <summary>Le joueur est mené par une scène (monter, descendre) : plus de commandes ni de collisions.</summary>
+        public void Script(bool on) { Scripted = on; shape.Disabled = on || Car != null; flat = Velocity = Vector3.Zero; fall = 0; airPeak = GlobalPosition.Y; }
         public void Hurt(float d) => Health = Mathf.Max(0, Health - d);
         public void Tick(TouchState input, float camYaw, float dt)
         {
             if (Car != null) { GlobalTransform = Car.Seat.GlobalTransform.Orthonormalized(); Look.Speed = 0; Look.Pose = Pose.Sit; Look.Grip = Car.Hands; flat = Vector3.Zero; return; }
-            bool run = input.Run && Stamina > .02f && input.Move.Length() > .3f; Stamina = Mathf.Clamp(Stamina + dt * (run ? -.07f : .16f), 0, 1); var dir = new Basis(Vector3.Up, -Mathf.DegToRad(camYaw)) * new Vector3(input.Move.X, 0, -input.Move.Y); float want = Mathf.Min(1, dir.Length()) * (Swimming ? (run ? 3 : 1.9f) : run ? 6.4f : 2.6f);
+            if (Scripted) { input.TakeJump(); return; } bool run = input.Run && Stamina > .02f && input.Move.Length() > .3f; Stamina = Mathf.Clamp(Stamina + dt * (run ? -.07f : .16f), 0, 1); var dir = new Basis(Vector3.Up, -Mathf.DegToRad(camYaw)) * new Vector3(input.Move.X, 0, -input.Move.Y); float want = Mathf.Min(1, dir.Length()) * (Swimming ? (run ? 3 : 1.9f) : run ? 6.4f : 2.6f);
             float y = GlobalPosition.Y; float water = Map.WaterLevel(Pos); Swimming = U.GroundY(GlobalPosition) < water - 1.15f && y < water - .9f; bool floor = IsOnFloor(); flat = flat.MoveToward(dir.Normalized() * want, dt * (floor || Swimming ? 22 : 6));
             if (Swimming) { fall = Mathf.Lerp(fall, (water - 1.12f - y) * 4, dt * 6); airPeak = y; if (input.TakeJump()) fall = 2; }
             else if (floor) { float drop = airPeak - y; if (drop > 4.5f) { Hurt((drop - 4.5f) * 14); Sfx.Crash(GlobalPosition, .5f); } airPeak = y; fall = 0; if (input.TakeJump()) fall = 5.4f; else Climb(dt); }
@@ -106,9 +108,9 @@ namespace MarlowBay
         /// <summary>Monte les trottoirs : le sol est connu par calcul, on se cale dessus.</summary>
         void Climb(float dt) { if (flat.LengthSquared() < .01f) return; var ahead = GlobalPosition + flat.Normalized() * .45f; float g = U.GroundY(ahead), dy = g - GlobalPosition.Y; if (dy > .02f && dy < .35f) GlobalPosition += Vector3.Up * dy; }
         public void Enter(Vehicle v) { Car = v; shape.Disabled = true; v.TakeWheel(); }
-        public void Exit()
+        public void Exit(bool move = true)
         {
-            var v = Car; Car = null; v.Release(); var o = v.GlobalPosition; var b = v.GlobalBasis; var at = o + Vector3.Up * v.Spec.Height; float side = v.Spec.Width * .5f + .7f, along = v.Spec.Length * .5f + .7f; var cap = new CapsuleShape3D { Radius = .28f, Height = 1.6f };
+            var v = Car; Car = null; v.Release(); if (!move) return; var o = v.GlobalPosition; var b = v.GlobalBasis; var at = o + Vector3.Up * v.Spec.Height; float side = v.Spec.Width * .5f + .7f, along = v.Spec.Length * .5f + .7f; var cap = new CapsuleShape3D { Radius = .28f, Height = 1.6f };
             foreach (var d in new[] { -b.X * side, b.X * side, b.Z * along, -b.Z * along }) { var c = o + d + Vector3.Up * .4f; var qy = new PhysicsShapeQueryParameters3D { Shape = cap, Transform = new Transform3D(Basis.Identity, c + Vector3.Up * .9f), CollisionMask = U.World | U.Vehicles }; if (GetWorld3D().DirectSpaceState.IntersectShape(qy, 1).Count == 0) { at = c; break; } }
             GlobalBasis = new Basis(Vector3.Up, -Mathf.DegToRad(U.Yaw(b))); Teleport(at);
         }

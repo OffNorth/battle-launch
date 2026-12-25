@@ -91,7 +91,7 @@ namespace MarlowBay
             }
             public void Pipes(float x, float y, float r = .034f, bool pair = false) { foreach (int q in Both) if (pair || q > 0) { float z = -L * .5f; B.Tube(new Vector3(q * x, y, z + .3f), new Vector3(q * x, y, z - .005f), r, r, Bright, 12, false); B.Tube(new Vector3(q * x, y, z + .08f), new Vector3(q * x, y, z + .085f), r * .86f, r * .86f, Pit, 10); } }
             public void Rolling(params float[] zs) { float t = .12f + R * .1f; foreach (float z in zs) foreach (int q in Both) { float x = q * (W * .5f - .12f); F.Tube(new Vector3(x - t, R, z), new Vector3(x + t, R, z), R, R, Tone(0x232426, 0, .9f), 12); F.Tube(new Vector3(x - t - .005f, R, z), new Vector3(x + t + .005f, R, z), R * .62f, R * .62f, Alloy, 9); } }
-            public Model Done(MeshKit wheel) { B.Contact(-W * .5f + .18f, -L * .5f + .25f, W * .5f - .18f, L * .5f - .25f, .035f, .42f, .78f, true); return new Model { Body = B.Build(), Cabin = C.Build(), Wheel = wheel?.Build(), Far = F.Build() }; }
+            public Model Done(MeshKit wheel) { if (Cab != null) posts[S.Id] = (Cab.Zb1 - Cab.CfB, Cab.Yb, Cab.Zt1 - Cab.CfT, Cab.Yt); B.Contact(-W * .5f + .18f, -L * .5f + .25f, W * .5f - .18f, L * .5f - .25f, .035f, .42f, .78f, true); return new Model { Body = B.Build(), Cabin = C.Build(), Wheel = wheel?.Build(), Far = F.Build() }; }
         }
 
         // ---- Roues -----------------------------------------------------------

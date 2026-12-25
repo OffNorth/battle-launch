@@ -379,6 +379,12 @@ namespace MarlowBay.Core
             p.Route = !p.Driving ? Routes.Walk(from, p.Route == null ? p.At : null, to) : rolling && !p.Route.Done ? Routes.Redirect(p.Route, to) : Routes.Drive(p.At, to);
         }
 
+        /// <summary>Sa voiture vient de lui être prise : il continue à pied depuis l'endroit donné, et n'a plus de voiture.</summary>
+        public void Stranded(Citizen p, P2 where)
+        {
+            bool his = p.Job != Job.Courier && !p.Hauls && !(p.Job == Job.Nurse && p.Now == Activity.Work); if (his) p.HasCar = false; p.Driving = false; p.Note(Now, "Somebody stole my car"); if (p.Heading != null && p.Route != null) p.Route = Routes.Walk(where, p.Heading);
+        }
+
         // ---- Paroles ------------------------------------------------------------------
         void Speak(Citizen p, string t) { if (string.IsNullOrEmpty(t)) return; p.Say = t; p.SayId++; }
         string Opening(Citizen p) => p.Doing.Id switch { "haul" => "Where do you want these crates?", "parcel" => "Delivery!", "patrol" => Raining ? "Of course it rains on my shift." : "All quiet so far.", "respond" => "Tell me exactly what you saw.", "oddjob" => "Money is money.", "eatout" => "I'm starving.", "party" => "I love this song!", "beach" => "Now this is living.", "jog" => "One more set.", "explore" => "So this is " + p.At.Name + ".", "date" => "I brought you something.", "chat" => "There you are!", "confront" => "We need to talk.", "bench" => "My poor feet.", "break" => "Five minutes. I earned them.", "window" => Hour > 18 ? "Where is everyone going tonight?" : "Just looking.", "porch" => "Quiet street today.", _ => "" };

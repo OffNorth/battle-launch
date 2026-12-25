@@ -97,6 +97,9 @@ namespace MarlowBay
         public static void Volume(AudioStreamPlayer a, float v) => a.VolumeDb = v < .001f ? -80 : Mathf.LinearToDb(v);
         static void Once(AudioStream s, float v) { var g = Game.I; if (g == null || v <= .02f) return; var a = new AudioStreamPlayer { Stream = s, VolumeDb = Mathf.LinearToDb(Mathf.Min(1, v)) }; g.AddChild(a); a.Finished += a.QueueFree; a.Play(); }
         public static void Crash(Vector3 at, float v) { if (Game.I != null) Once(Hit, v * Mathf.Clamp(1 - at.DistanceTo(Game.I.Player.GlobalPosition) / 80, 0, 1)); }
+        static AudioStreamWav thud; static AudioStreamWav Slam => thud ??= Make(.22f, false, t => (Mathf.Sin(t * 520) * Mathf.Exp(-t * 26) + (Mathf.PosMod(Mathf.Sin(Mathf.Floor(t * 5000) * 78.233f) * 437.5f, 2) - 1) * Mathf.Exp(-t * 60) * .5f) * .8f);
+        static void Near(AudioStream s, Vector3 at, float v, float reach) { if (Game.I != null) Once(s, v * Mathf.Clamp(1 - at.DistanceTo(Game.I.Player.GlobalPosition) / reach, 0, 1)); }
+        public static void Thud(Vector3 at, float v) => Near(Slam, at, v, 45);
         public static void Chime() => Once(Coin, .7f);
     }
 }

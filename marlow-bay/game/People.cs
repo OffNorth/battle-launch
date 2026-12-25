@@ -77,11 +77,11 @@ namespace MarlowBay
         /// <summary>Mains sur un volant ou un guidon : poignets, dans le repère du corps (zéro : mains libres), buste penché (radians), jambes allongées (0 à 1).</summary>
         public sealed class Hold { public Vector3 L, R; public float Lean, Stretch; }
         /// <summary>Penche le buste et amène les mains sur leurs prises, en partant du geste en cours.</summary>
-        public static void Grasp(Quaternion[] q, Frame f, Vector3 hip, Hold h)
+        public static void Grasp(Quaternion[] q, Frame f, Vector3 hip, Hold h, bool both = true)
         {
             if (h.Lean != 0) { q[1] = (new Quaternion(Vector3.Right, -h.Lean * .6f) * q[1]).Normalized(); q[2] = (new Quaternion(Vector3.Right, -h.Lean * .4f) * q[2]).Normalized(); q[Neck] = (new Quaternion(Vector3.Right, h.Lean * .45f) * q[Neck]).Normalized(); q[Head] = (new Quaternion(Vector3.Right, h.Lean * .45f) * q[Head]).Normalized(); }
-            if (h.Stretch > 0) foreach (int leg in stackalloc[] { 13, 17 }) { q[leg] = (new Quaternion(Vector3.Right, h.Stretch * .30f) * q[leg]).Normalized(); q[leg + 1] = q[leg + 1].Slerp(Quaternion.Identity, h.Stretch).Normalized(); } if (h.L == Vector3.Zero) return;
-            Reach(q, f, hip, ArmL, h.L, new Vector3(-.55f, -1, .25f)); Reach(q, f, hip, ArmR, h.R, new Vector3(.55f, -1, .25f));
+            if (h.Stretch > 0) foreach (int leg in stackalloc[] { 13, 17 }) { q[leg] = (new Quaternion(Vector3.Right, h.Stretch * .30f) * q[leg]).Normalized(); q[leg + 1] = q[leg + 1].Slerp(Quaternion.Identity, h.Stretch).Normalized(); } if (both && h.L == Vector3.Zero) return;
+            if (h.L != Vector3.Zero) Reach(q, f, hip, ArmL, h.L, new Vector3(-.55f, -1, .25f)); if (h.R != Vector3.Zero) Reach(q, f, hip, ArmR, h.R, new Vector3(.55f, -1, .25f));
         }
         static Quaternion Arc(Vector3 a, Vector3 b) { a = a.Normalized(); b = b.Normalized(); return a.Dot(b) < -.9999f ? new Quaternion(Vector3.Up, Mathf.Pi) : new Quaternion(a, b); }
         /// <summary>Deux os : épaule et coude tournés juste ce qu'il faut pour que le poignet arrive en `at`.</summary>

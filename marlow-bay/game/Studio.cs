@@ -38,6 +38,17 @@ namespace MarlowBay
                 case "pause": h.PauseMenu(); break; case "settings": h.Settings(); break; case "graphics": h.Graphics(); break; case "map": h.BigMap(); break; case "shop": h.Shop(g.City.Lots.First(l => l.Kind == LotKind.Dealership)); break; case "clothes": h.Shop(g.City.Lots.First(l => l.Kind == LotKind.Clothes)); break; case "talk": h.Talk(g.Society.People[12]); break; case "card": h.MissionCard(job, () => { }); break; case "done": h.Banner("Job done: " + job.Title); break; case "news": h.News(); break;
             }
         }
+        /// <summary>Met en place une scène animée et rend la façon de la filmer.</summary>
+        System.Func<(Vector3 eye, Vector3 at)> Scene(string what, P2 me)
+        {
+            var q = what.Split(':'); g.Player.Look.Visible = true; if (g.Player.Car != null) g.Player.Exit(); var road = Map.Nearest(me, out float s, out _); var lane = road.At(s, road.Lane(0)); float cap = U.Yaw(road.Dir(s)); g.Law.ClearAll(); g.Police.Enabled = false; float N(int i, float d) => q.Length > i && q[i] != "" ? F(q[i]) : d; Vehicle v;
+            switch (q[0])
+            {   // jack:modèle:allure:recul:hauteur:côté — le joueur prend une voiture occupée ; exit:modèle — il en descend.
+                case "jack": case "enter": v = g.Population.Spawn(q[1], 3, lane, cap); g.Population.Loose.Add(v); props.Add(v); if (q[0] == "jack") v.Crew((int)N(2, 14)); g.Player.Teleport(v.GlobalTransform * new Vector3(-v.Spec.Width * .5f - 1.6f, .1f, 1.6f)); g.Input.Use(); break;
+                default: v = g.Population.Spawn(q[1], 3, lane, cap); g.Population.Loose.Add(v); props.Add(v); g.Player.Teleport(v.GlobalPosition); g.Player.Enter(v); g.Input.Use(); break;
+            }
+            var rig = v.GlobalTransform; Vector3 eye = rig * new Vector3(N(5, -4.2f), N(4, 1.9f), N(3, 3.4f)), at = rig * new Vector3(-v.Spec.Width * .4f, .85f, -.1f); return () => (eye, at);
+        }
         IEnumerator<double> Go(string text)
         {
             g.Hud.Visible = false; foreach (var line in text.Split('\n'))
@@ -60,6 +71,15 @@ namespace MarlowBay
                         var h = Human.Create(this); props.Add(h); if (first < 0) h.WearOutfit(Catalog.Outfits[i % Catalog.Outfits.Length]); else h.Wear(g.Society.People[first + i]); if (moves != null) h.Force = moves[i % moves.Length]; else { h.Pose = System.Enum.Parse<Pose>(p[8].Split('@')[0]); if (p[8].Contains('@')) h.Speed = F(p[8].Split('@')[1]); if (turn == 0) h.Watch = from; }
                         var at = to + side * ((i % per) - (per - 1) * .5f) * gap - back * (i / per) * 1.6f; at.Y = U.GroundY(U.P(at)); h.GlobalPosition = at; h.GlobalBasis = new Basis(Vector3.Up, Mathf.Atan2(-back.X, -back.Z) + Mathf.DegToRad(turn)); h.ResetPhysicsInterpolation(); h.Settle(1.3f + i * .37f);
                     }
+                }
+                // Séquence : « film » ; scène ; instants en secondes (séparés par des virgules). La caméra reste où la vue la place, relative au véhicule si la scène en a un.
+                if (extra == "film")
+                {
+                    var times = p[9].Split(',').Select(F).ToArray(); var aim = Scene(p[8], me); double began = g.LightTime; cam.Fov = p[6] != "" ? F(p[6]) : 50; cam.MakeCurrent(); int shot = 0; g.Clock.Hour = F(p[3]); while (shot < times.Length)
+                    {
+                        var c = aim(); cam.LookAtFromPosition(c.eye, c.at); bool now = g.LightTime - began >= times[shot]; GetViewport().Scaling3DScale = 1; RenderingServer.RenderLoopEnabled = now; if (now) { GetTree().Paused = true; yield return 0; yield return 0; } else { yield return 0; continue; } GetTree().Paused = false; DirAccess.MakeDirRecursiveAbsolute("user://shots"); GetViewport().GetTexture().GetImage().SavePng($"user://shots/{p[0]}_{shot}.png"); GD.Print($"VUE {p[0]}_{shot} t={g.LightTime - began:0.00} {g.Boarding.Stage}"); shot++;
+                    }
+                    RenderingServer.RenderLoopEnabled = true; g.Boarding.Finish(); continue;
                 }
                 // Interface : « hud » ; scène (walk, drive, job, wanted, hurt, pause, settings, map, shop, clothes, talk, card, done, news). La vue est celle du joueur.
                 bool hud = extra == "hud"; if (hud) Stage(p[8], me);

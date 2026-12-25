@@ -16,7 +16,11 @@ namespace MarlowBay
         /// <summary>Point regardé (repère du monde), s'il y en a un ; les gens tournent la tête vers lui.</summary>
         public Vector3? Watch; public bool Speaking; public Item Holding;
         /// <summary>Mouvement imposé (banc photo).</summary>
-        public string Force;
+        public string Force; float forceRate = 1, forceFade = .35f;
+        /// <summary>Joue un geste une fois, depuis son début.</summary>
+        public void Play(string name, float speed = 1, float blend = .2f) { Force = name; forceRate = speed; forceFade = blend; if (rich && clip == People.Move(name)) ct = 0; }
+        /// <summary>Points à saisir, dans le repère du corps : zéro laisse la main libre.</summary>
+        public People.Hold Hands; People.Hold held; float handW;
         /// <summary>Geste précis à l'arrêt : mouvement de la bibliothèque. Les gestes courts sont refaits après une pause.</summary>
         public string Act; float rest;
         /// <summary>Au volant ou au guidon : où poser les mains.</summary>
@@ -62,7 +66,7 @@ namespace MarlowBay
         People.Clip Pick(out float rate, out float fade)
         {
             rate = 1; fade = .35f; string n; float v = Speed / bodyScale; int hash = seed + turn * 31;
-            if (Force != null) return People.Move(Force);
+            if (Force != null) { rate = forceRate; fade = forceFade; return People.Move(Force); }
             if (Act != null && v < .15f && Pose is Pose.Move or Pose.Phone or Pose.Lift or Pose.Talk or Pose.Dance)
             {
                 var c = People.Move(Act); if (c.Loop) { rate = .92f + seed % 7 * .025f; return c; }
@@ -88,7 +92,10 @@ namespace MarlowBay
             // Bras droit occupé : téléphone à l'oreille en marchant.
             holdW = Mathf.MoveToward(holdW, Holding == Item.Phone && Pose == Pose.Move ? 1 : 0, dt * 3); if (holdW > 0) { People.Move("phone").Sample(time * .7f, tmp, out _, 9, 13); for (int i = 9; i < 13; i++) tmp[i] = b[i].Slerp(tmp[i], holdW).Normalized(); } if (Pose == Pose.Wave) { tmp[9] = b[9]; tmp[10] = U.Eul(-28, 0, 118).GetRotationQuaternion(); tmp[11] = U.Eul(-18, 0, 34 + Mathf.Sin(time * 7) * 20).GetRotationQuaternion(); tmp[12] = b[12]; }
             bool arm = holdW > 0 || Pose == Pose.Wave; for (int i = 0; i < 21; i++) q[i] = arm && i is >= 9 and < 13 ? tmp[i] : b[i];
-            if (dist < 40) Alive(dt); if (Grip != null && Pose == Pose.Sit) People.Grasp(q, woman ? People.Woman : People.Man, hip, Grip); for (int i = 0; i < 21; i++) sk.SetBonePoseRotation(i, q[i]); sk.SetBonePosePosition(0, sk.GetBoneRest(0).Origin + hip);
+            if (dist < 40) Alive(dt); if (Grip != null && Pose == Pose.Sit) People.Grasp(q, woman ? People.Woman : People.Man, hip, Grip); 
+            // Mains tendues vers une poignée ou vers quelqu'un.
+            if (Hands != null) held = Hands; handW = Mathf.MoveToward(handW, Hands != null ? 1 : 0, dt * 6); if (handW > 0 && held != null) { Array.Copy(q, tmp, 21); People.Grasp(tmp, woman ? People.Woman : People.Man, hip, held, false); float w = handW * handW * (3 - 2 * handW); for (int i = 1; i < 13; i++) q[i] = q[i].Slerp(tmp[i], w).Normalized(); }
+            for (int i = 0; i < 21; i++) sk.SetBonePoseRotation(i, q[i]); sk.SetBonePosePosition(0, sk.GetBoneRest(0).Origin + hip);
         }
         /// <summary>Fait passer du temps sans rien dessiner (banc photo).</summary>
         public void Settle(float seconds) { for (float t = 0; rich && t < seconds; t += .05f) { time += .05f; Animate(.05f, 0); } }

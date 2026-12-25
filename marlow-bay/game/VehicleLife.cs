@@ -13,6 +13,8 @@ namespace MarlowBay
         const int Faces = 14; const float Hips = .95f;
         /// <summary>Installe un conducteur (et parfois des passagers) ; -1 : véhicule vide. `seed` choisit leur allure.</summary>
         public void Crew(int seed) { crew = seed; Board(); }
+        /// <summary>Quelqu'un est-il à bord, en dehors du joueur ? Numéro d'allure du conducteur, et nombre de passagers visibles à l'avant.</summary>
+        public bool Manned => crew >= 0 && aboard; public int Aboard0 => crew; public int Guests => crew < 0 || !Art.Rich || Bike || IsBoat || Spec.Class == VehicleClass.Bus ? 0 : crew / Faces % 7 is int e && (e < 3 || Spec.Class == VehicleClass.Police && e < 5) ? 1 : 0;
         /// <summary>L'équipage est descendu (contrôle de police) ou remonté.</summary>
         public void Aboard(bool on) { aboard = on; if (riders != null) riders.Visible = on; }
         void Board()
