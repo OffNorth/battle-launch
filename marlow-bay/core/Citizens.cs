@@ -365,9 +365,8 @@ namespace MarlowBay.Core
         public void Send(Citizen p, Lot to)
         {
             var from = p.Position; bool rolling = p.Driving && p.Route != null; p.Heading = to; p.Driving = rolling || p.Route == null && p.HasCar && p.Doing != null && p.Doing.Id is not ("jog" or "stroll" or "patrol") && P2.Distance(from, to.Door) > 260f;
-            // Changement d'avis au volant : on finit la rue en cours, puis on repart de là. À pied, la voiture n'est pas sous la main.
-            if (rolling && !p.Route.Done) { var next = p.Route.Points[p.Route.Index]; var pts = new List<P2> { from, next }; pts.AddRange(Routes.Drive(next, to.Curb)); p.Route = new RouteFollower(pts); return; }
-            p.Route = new RouteFollower(p.Driving ? Routes.Drive(from, to.Curb) : Routes.Walk(from, p.Route == null ? p.At.SidewalkZ : Routes.NearestSidewalkZ(from), to.Door, to.SidewalkZ));
+            // Changement d'avis au volant : on repart de là où l'on roule, sans demi-tour sur place. À pied, la voiture n'est pas sous la main.
+            p.Route = !p.Driving ? Routes.Walk(from, p.Route == null ? p.At : null, to) : rolling && !p.Route.Done ? Routes.Redirect(p.Route, to) : Routes.Drive(p.At, to);
         }
 
         // ---- Paroles ------------------------------------------------------------------

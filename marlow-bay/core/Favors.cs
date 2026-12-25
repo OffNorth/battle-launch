@@ -25,7 +25,7 @@ namespace MarlowBay.Core
             if (l.Count == 0) return null;
             // Varie les services : on tire d'abord le genre, puis la personne.
             var kinds = new List<FavorKind>(); foreach (var x in l) if (!kinds.Contains(x.Kind)) kinds.Add(x.Kind); var k = rng.Pick(kinds); var f = rng.Pick(l.FindAll(x => x.Kind == k)); var w = f.Who; var start = f.Kind == FavorKind.Stock || !w.Travelling ? w.At.Curb : w.Position;
-            var m = new Mission { Id = "e" + favors++, Kind = MissionKind.Event, Start = start }; P2 Road(Lot x) => new P2(x.Center.X, x.Street * City.Pitch); void Go(Lot x, string t, float extra) { float far = P2.Distance(m.Steps.Count > 0 ? m.Steps[m.Steps.Count - 1].At : start, x.Curb); m.Steps.Add(new Step { Kind = StepKind.Drive, At = Road(x), Radius = 11, Text = t, TimeLimit = extra + far / 6f }); m.Reward += 60 + (int)(far * .45f); }
+            var m = new Mission { Id = "e" + favors++, Kind = MissionKind.Event, Start = start };  void Go(Lot x, string t, float extra) { float far = P2.Distance(m.Steps.Count > 0 ? m.Steps[m.Steps.Count - 1].At : start, x.Curb); m.Steps.Add(new Step { Kind = StepKind.Drive, At = x.Stop, Radius = x.Reach, Text = t, TimeLimit = extra + far / 5f }); m.Reward += 60 + (int)(far * .45f); }
             switch (f.Kind)
             {
                 case FavorKind.Ride: m.Title = "A Ride for " + w.First; m.Brief = $"{w.Name}: \"{w.Reason()}, and I still have to get to {f.To.Name}. Could you drive me?\""; Go(f.To, "Drive " + w.First + " to " + f.To.Name, 45); break;

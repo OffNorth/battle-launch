@@ -11,52 +11,75 @@ static class Program
     static void Test(string name, Action a) { try { a(); passed++; Console.WriteLine("ok    " + name); } catch (Exception e) { failed++; Console.WriteLine("ECHEC " + name + " : " + e.Message); } }
     static void Is(bool c, string m) { if (!c) throw new Exception(m); }
 
-    static bool Inside(Lot l, P2 p) => !l.Open && Math.Abs(p.X - l.Center.X) < l.W / 2 && Math.Abs(p.Z - l.Center.Z) < l.D / 2;
-    static P2? Blocked(City c, List<P2> pts)
-    {
-        var f = new RouteFollower(pts);
-        while (!f.Done) { f.Advance(2f); foreach (var l in c.Lots) if (Inside(l, f.Pos)) return f.Pos; }
-        return null;
-    }
+    static bool Inside(Lot l, P2 p) => !l.Open && l.Contains(p, -.02f);
+    static bool Inside(City c, P2 p) { var b = c.BlockAt(p); for (int j = b.J - 1; j <= b.J + 1; j++) for (int i = b.I - 1; i <= b.I + 1; i++) if (i >= 0 && j >= 0 && i < City.BlocksX && j < City.BlocksZ) foreach (var l in c.Blocks[i + j * City.BlocksX].Lots) if (Inside(l, p)) return true; return false; }
+    static bool Touch(Lot a, Lot b) { foreach (var (p, q) in new[] { (a, b), (b, a) }) for (int i = 0; i <= 8; i++) for (int j = 0; j <= 8; j++) if ((i % 8 == 0 || j % 8 == 0) && q.Contains(p.At(p.W * (i / 8f - .5f), p.D * (j / 8f - .5f)))) return true; return false; }
+    /// <summary>Durée d'un trajet conduit normalement, sans arrêt.</summary>
+    static float Seconds(RouteFollower f) { float t = 0; while (!f.Done) { float v = Math.Max(2, f.Cap); f.Advance(v * .1f); t += .1f; } return t; }
 
     static int Main()
     {
         var city = new City();
         Test("ville déterministe", () => { var o = new City(); Is(o.Lots.Count == city.Lots.Count && o.Lots.Zip(city.Lots).All(t => t.First.Kind == t.Second.Kind && t.First.H == t.Second.H), "différente"); });
         Test("tous les types de lieux existent", () => { foreach (LotKind k in Enum.GetValues(typeof(LotKind))) Is(city.Lots.Any(l => l.Kind == k), "manque " + k); });
-        Test("bâtiments dans leur bloc et sans chevauchement", () =>
+        Test("réseau : aucun défaut, carrefours bien fermés", () =>
         {
-            foreach (var b in city.Blocks) foreach (var l in b.Lots)
+            Is(Map.Faults.Count == 0, string.Join(" ; ", Map.Faults)); int kinds = Map.Nodes.Select(n => n.Kind).Distinct().Count(); Is(kinds >= 5, "carrefours trop semblables"); Is(Map.Nodes.Count(n => n.Kind == NodeKind.Round) >= 12, "ronds-points");
+            foreach (var n in Map.Nodes) foreach (var m in n.Arms) if (n.Corners.Length > 0) for (float q = -.9f; q <= .91f; q += .3f) for (float e = -.4f; e < .41f; e += .1f) { var p = m.At(m.Trim + e, q * m.R.Half); Is(Map.Look(p, m.R.Bridge(m.Station(m.Trim)) ? 99 : float.NaN).Zone == Zone.Road, $"trou dans la chaussée en {p}"); }
+            foreach (var r in Map.Roads) Is(r.Length - r.TrimA - r.TrimB > 9, r.Name + " trop courte");
+        });
+        Test("réseau : pas de quadrillage", () =>
+        {
+            var bins = new float[18]; float all = 0, bent = 0; foreach (var r in Map.Roads) for (float x = 0; x + 10 < r.Length; x += 10) { var d = r.Dir(x); double g = Math.Atan2(d.Z, d.X) * 180 / Math.PI; bins[(int)(((g % 90) + 90) % 90 / 5)] += 10; all += 10; var e = r.Dir(x + 10); if (Math.Abs(d.X * e.Z - d.Z * e.X) > .01f) bent += 10; }
+            Console.WriteLine($"      {all / 1000:0} km, direction la plus fréquente {bins.Max() / all:P0} (quadrillage : 100 %), {bent / all:P0} en courbe"); Is(bins.Max() / all < .2f && bent / all > .5f, "trop de rues parallèles");
+        });
+        Test("réseau : pentes praticables et sol sans marche", () =>
+        {
+            var max = new Dictionary<RoadClass, float> { [RoadClass.Track] = .14f, [RoadClass.Lane] = .13f, [RoadClass.Street] = .135f, [RoadClass.Avenue] = .115f, [RoadClass.Boulevard] = .1f, [RoadClass.Ramp] = .07f, [RoadClass.Highway] = .045f }; float jump = 0; P2 at = default;
+            foreach (var r in Map.Roads)
             {
-                if (l.Kind == LotKind.Beach) continue;
-                Is(Math.Abs(l.Center.X - b.Center.X) + l.W / 2 < 50 - 7 && Math.Abs(l.Center.Z - b.Center.Z) + l.D / 2 < 50 - 7, "déborde : " + l.Name);
-                foreach (var m in b.Lots) if (m != l) Is(Math.Abs(l.Center.X - m.Center.X) >= (l.W + m.W) / 2 || Math.Abs(l.Center.Z - m.Center.Z) >= (l.D + m.D) / 2, l.Name + " touche " + m.Name);
+                float last = float.NaN; for (float x = r.TrimA; x < r.Length - r.TrimB; x += 1) { var p = r.At(x, r.Lane(0)); float y = r.Surface(x, p, Map.Terrain(p)); var k = Map.Look(p, y + .3f); if (r.Class != RoadClass.Ramp && r.Class != RoadClass.Highway) Is(Math.Abs(k.Y - y) < .12f, $"{r.Name} : sol {k.Y:0.00} au lieu de {y:0.00} en {p}"); if (!float.IsNaN(last) && Math.Abs(y - last) > jump) { jump = Math.Abs(y - last); at = p; } last = y; }
+                for (float x = r.TrimA; x + 12 < r.Length - r.TrimB; x += 4) { P2 p = r.At(x), q = r.At(x + 12); float g = Math.Abs(r.Surface(x, p, Map.Terrain(p)) - r.Surface(x + 12, q, Map.Terrain(q))) / 12; Is(g < max[r.Class], $"{r.Name} : {g:P0} en {p}"); }
+            }
+            Console.WriteLine($"      marche la plus haute : {jump * 100:0} cm par mètre en {at}"); Is(jump < .22f, "marche");
+        });
+        Test("bâtiments : sur terre, hors des rues, sans chevauchement, au niveau de leur porte", () =>
+        {
+            Is(city.Lots.Count > 900, "ville trop petite"); foreach (var l in city.Lots)
+            {
+                foreach (var m in city.Lots) if (m.Id > l.Id && P2.Distance(l.Center, m.Center) < 100) Is(!Touch(l, m), l.Name + " touche " + m.Name); if (l.Kind == LotKind.Beach) continue;
+                for (int i = 0; i <= 6; i++) for (int j = 0; j <= 6; j++) { var p = l.At(l.W * (i / 6f - .5f), l.D * (j / 6f - .5f)); Is(Map.Clear(p, 2) > .9f, $"{l.Name} mord sur la rue en {p}"); float y = city.Height(p); Is(Math.Abs(y - l.Y) < .3f && y > Map.WaterLevel(p) + .8f, $"{l.Name} : sol {y:0.0}, terrain {l.Y:0.0} en {p}"); }
+                Is(P2.Distance(l.Door, l.Curb) < 30 && Math.Abs(city.Height(l.Door) - city.Height(l.Curb)) < 1.3f, l.Name + " : porte hors d'atteinte"); for (float t = 0; t <= 1; t += .1f) Is(!Inside(city, l.Curb + (l.Door - l.Curb) * t), l.Name + " : accès bouché");
             }
         });
-        Test("trajets à pied : arrivent, sans traverser un bâtiment", () =>
+        Test("trajets à pied : arrivent, sans mur, chaussée traversée aux passages", () =>
         {
-            var r = new Rng(3);
-            for (int i = 0; i < 1500; i++) { var a = r.Pick(city.Lots); var b = r.Pick(city.Lots); if (a == b) continue; var w = Routes.Walk(a, b); Is(P2.Distance(w[^1], b.Door) < .1f, "mauvaise arrivée"); var h = Blocked(city, w); Is(h == null, $"{a.Name}->{b.Name} dans un mur en {h}"); }
-        });
-        Test("trajets en voiture : sur la chaussée, à droite", () =>
-        {
-            var r = new Rng(4);
-            for (int i = 0; i < 1500; i++)
+            var r = new Rng(3); float road = 0, all = 0; for (int i = 0; i < 1200; i++)
             {
-                var a = r.Pick(city.Lots); var b = r.Pick(city.Lots); if (a == b) continue;
-                var f = new RouteFollower(Routes.Drive(a.Curb, b.Curb));
-                while (!f.Done)
+                var a = r.Pick(city.Lots); var b = r.Pick(city.Lots); if (a == b) continue; var f = Routes.Walk(a.Door, a, b); Is(P2.Distance(f.Points[^1], b.Door) < .4f, "mauvaise arrivée"); Is(f.Length < P2.Distance(a.Door, b.Door) * 3 + 900, $"détour : {a.Name} -> {b.Name}, {f.Length:0} m");
+                while (!f.Done) { f.Advance(2f); all += 2; Is(!Inside(city, f.Pos), $"{a.Name} -> {b.Name} dans un mur en {f.Pos}"); if (Map.Look(f.Pos, float.NaN).Zone == Zone.Road) { road += 2; Is(f.Marks.Any(m => m.Foot && f.Index >= m.Index && f.Index <= m.Exit + 1), $"sur la chaussée en {f.Pos}"); } }
+            }
+            Console.WriteLine($"      {all / 1000:0} km à pied, {road / all:P1} sur la chaussée"); Is(road / all < .2f, "marche sur la route");
+        });
+        Test("trajets en voiture : sur la chaussée, à droite, sans demi-tour sur place", () =>
+        {
+            var r = new Rng(4); int turns = 0; float sum = 0; for (int i = 0; i < 1200; i++)
+            {
+                var a = r.Pick(city.Lots); var b = r.Pick(city.Lots); if (a == b) continue; var f = Routes.Drive(a, b); Is(P2.Distance(f.Points[^1], b.Stop) < b.Road.Half * 2 + 14, $"{a.Name} -> {b.Name} arrive à {P2.Distance(f.Points[^1], b.Stop):0} m"); sum += f.Length; Is(f.Length < P2.Distance(a.Stop, b.Stop) * 3.2f + 1900, $"détour : {a.Name} -> {b.Name}, {f.Length:0} m");
+                var last = f.Dir; float gone = 0; while (!f.Done)
                 {
-                    bool ns = Math.Abs(f.Dir.Z) > .5f; float c = ns ? f.Pos.X : f.Pos.Z, off = c - (float)Math.Round(c / 100) * 100;
-                    Is(Math.Abs(off) < 5.01f, "hors route " + f.Pos);
-                    float want = ns ? Math.Sign(f.Dir.Z) * City.Lane : -Math.Sign(f.Dir.X) * City.Lane;
-                    if (f.ToNext > 6) Is(Math.Abs(off - want) < .1f, $"mauvaise voie {f.Pos} dir {f.Dir}");
-                    f.Advance(3);
+                    var k = Map.Look(f.Pos, f.Level + .4f); Is(k.Zone == Zone.Road, $"{a.Name} -> {b.Name} hors route en {f.Pos} ({k.Zone})"); Is(Math.Abs(k.Y - f.Level) < .5f, $"hauteur {f.Level:0.0} au lieu de {k.Y:0.0} en {f.Pos}"); float bend = f.Dir.X * last.X + f.Dir.Z * last.Z; Is(bend > .2f || gone < 3, $"volte-face en {f.Pos}"); last = f.Dir;
+                    if (k.Node == null && k.Road != null && !k.Road.OneWay) { var d = k.Road.Dir(k.S); float along = d.X * f.Dir.X + d.Z * f.Dir.Z; Is(k.D * along > .4f || Math.Abs(along) < .6f || Math.Abs(k.Road.Length - k.Road.TrimB - k.S) < 6 || k.S - k.Road.TrimA < 6, $"à contresens en {f.Pos}, {k.Road.Name}"); } else if (k.Road != null && k.Road.OneWay && k.Node == null) { var d = k.Road.Dir(k.S); Is(d.X * f.Dir.X + d.Z * f.Dir.Z > .5f, "bretelle à contresens en " + f.Pos); }
+                    Is(f.Cap > 1.5f && f.Cap < 31, "allure"); f.Advance(2); gone += 2;
                 }
+                turns += f.Marks.Count;
             }
+            Console.WriteLine($"      {sum / 1000:0} km, {turns} carrefours franchis"); Is(turns > 5000, "trajets trop simples");
         });
-        Test("feux jamais verts dans les deux sens", () => { for (int i = 0; i <= City.BlocksX; i++) for (int j = 0; j <= City.BlocksZ; j++) for (double t = 0; t < 60; t += .5) Is(!(Routes.IsGreen(i, j, true, t) && Routes.IsGreen(i, j, false, t)), "conflit"); });
-        Test("feux : chaque sens finit par passer", () => { for (int i = 0; i < 12; i++) foreach (var ns in new[] { true, false }) Is(Enumerable.Range(0, 28).Any(t => Routes.IsGreen(i, 3, ns, t)), "bloqué"); });
+        Test("feux : jamais deux phases ouvertes, chaque branche finit par passer", () =>
+        {
+            int n = 0; foreach (var k in Map.Nodes.Where(k => k.Kind == NodeKind.Lights)) { n++; var seen = new bool[k.Arms.Length]; for (double t = 0; t < 90; t += .5) { int open = -1; for (int i = 0; i < k.Arms.Length; i++) { int c = Routes.Light(k, i, t); if (c == 2) seen[i] = true; if (c == 0) continue; Is(open < 0 || open == k.Phase[i], "conflit en " + k.Pos); open = k.Phase[i]; } } Is(seen.All(x => x), "bloqué en " + k.Pos); } Is(n > 40, "trop peu de feux");
+        });
 
         Test("société : quatre jours de vie autonome", () =>
         {
@@ -64,7 +87,7 @@ static class Program
             var acts = new Dictionary<string, int>(); int maxWalk = 0, maxDrive = 0, maxOut = 0, noon = 0, home = 0, nn = 0, hn = 0; string sample = ""; int longPlans = 0; double worst = 0; int steps = 4 * 24 * 90;
             for (int f = 0; f < steps; f++)
             {
-                clock.Advance(1f / 90f); s.Raining = f / 700 % 5 == 4; double t0 = sw.Elapsed.TotalMilliseconds; s.Tick(clock.Total, 480); worst = Math.Max(worst, sw.Elapsed.TotalMilliseconds - t0);
+                clock.Advance(1f / 90f); s.Raining = f / 700 % 5 == 4; if (f == 30 * 90) foreach (var p in s.People.Where(p => p.Travelling && p.Job != Job.Officer).Take(24).ToList()) s.Hurt(p, .35f + p.Id % 5 * .12f, "Got hit by a car"); double t0 = sw.Elapsed.TotalMilliseconds; s.Tick(clock.Total, 480); worst = Math.Max(worst, sw.Elapsed.TotalMilliseconds - t0);
                 if (f % 9 != 0) continue; foreach (var p in s.People) { if (p.Doing != null) acts[p.Doing.Id] = acts.GetValueOrDefault(p.Doing.Id) + 1; Is(!float.IsNaN(p.Position.X) && !float.IsNaN(p.Money), "NaN"); if (p.Plan.Count > 2) longPlans++; if (sample == "" && p.Plan.Count > 2 && f > 900) sample = p.Name + " : " + p.Thought(); }
                 maxWalk = Math.Max(maxWalk, s.People.Count(p => p.Travelling && !p.Driving)); maxDrive = Math.Max(maxDrive, s.People.Count(p => p.Driving)); maxOut = Math.Max(maxOut, s.People.Count(p => p.Outside));
                 if (Math.Abs(clock.Hour - 12) < .06) { nn++; noon += s.People.Count(p => p.Now == Activity.Work); } if (Math.Abs(clock.Hour - 3) < .06) { hn++; home += s.People.Count(p => p.Now == Activity.Sleep); }
@@ -79,8 +102,12 @@ static class Program
         });
         Test("IA : enchaîne plusieurs actes pour un but", () =>
         {
-            var s = new Society(city, 60, 5); s.Start(34); s.Tick(34, 0); var p = s.People[0]; var q = s.People[1]; p.Partner = 1; q.Partner = 0; q.Route = null; q.At = q.Home; q.Now = Activity.Relax; p.Route = null; p.At = p.Home; p.Money = 100; p.Pantry = 0;
-            var plan = new List<(Act, Lot)>(); Is(new Planner().Find(p, s, Fact.Cash, Fact.Fed, plan), "pas de repas"); Is(new Planner().Find(p, s, Fact.None, Fact.Fed, plan) && plan.Count >= 2, "sans argent, il faut d'abord en gagner : " + plan.Count); Console.WriteLine("      sans argent ni nourriture : " + string.Join(" > ", plan.Select(x => Citizen.Text(x.Item1.Plan, x.Item2))));
+            var s = new Society(city, 60, 5); s.Start(34); s.Tick(34, 0); int found = 0, tried = 0; string sample = ""; foreach (var p in s.People)
+            {
+                if (p.Job is Job.Retired or Job.Officer) continue; tried++; p.Route = null; p.At = p.Home; p.Now = Activity.Relax; p.Money = 100; p.Pantry = 0; var plan = new List<(Act, Lot)>(); Is(new Planner().Find(p, s, Fact.Cash, Fact.Fed, plan), "pas de repas");
+                if (new Planner().Find(p, s, Fact.None, Fact.Fed, plan) && plan.Count >= 2) { found++; if (sample == "") sample = string.Join(" > ", plan.Select(x => Citizen.Text(x.Item1.Plan, x.Item2))); }
+            }
+            Console.WriteLine($"      sans argent ni nourriture, {found} sur {tried} s'en sortent : {sample}"); Is(found > tried / 3, "sans argent, il faut d'abord en gagner");
         });
         Test("IA : deux personnes, même heure, choix différents", () => { var s = new Society(city, 600, 11); s.Start(41); Is(s.People.Select(p => p.Want).Distinct().Count() >= 7, "tous pareils"); Is(s.People.Where(p => p.Doing != null).Select(p => p.Doing.Id).Distinct().Count() >= 12, "actes trop semblables"); });
         Test("IA : apprend à éviter un mauvais lieu", () =>
@@ -90,8 +117,8 @@ static class Program
         });
         Test("IA : une rumeur sur le joueur voyage jusqu'à des absents", () =>
         {
-            var s = new Society(city, 200, 4); var c = new GameClock { Hour = 9 }; s.Start(c.Total); var w = s.People[0]; s.Tick(c.Total, 0); var n = s.Publish(Citizen.PlayerId, -.6f, "The courier ran someone over.", w.Position); w.Heard.Add(n);
-            for (int f = 0; f < 2 * 24 * 90; f++) { c.Advance(1f / 90f); s.Tick(c.Total, 200); } int know = s.People.Count(p => p.Id != 0 && p.OpinionOf(Citizen.PlayerId) < 0); Console.WriteLine($"      au courant deux jours plus tard : {know} personnes, sans l'avoir vu"); Is(know >= 5, "ne circule pas : " + know);
+            var s = new Society(city, 600, 4); var c = new GameClock { Hour = 9 }; s.Start(c.Total); var w = s.People[0]; s.Tick(c.Total, 0); var n = s.Publish(Citizen.PlayerId, -.6f, "The courier ran someone over.", w.Position); w.Heard.Add(n);
+            for (int f = 0; f < 2 * 24 * 90; f++) { c.Advance(1f / 90f); s.Tick(c.Total, 300); } int know = s.People.Count(p => p.Id != 0 && p.OpinionOf(Citizen.PlayerId) < 0); Console.WriteLine($"      au courant deux jours plus tard : {know} personnes, sans l'avoir vu"); Is(know >= 5, "ne circule pas : " + know);
         });
         Test("société : la vie sauvegardée est reprise", () => { var a = new Society(city, 80, 3); a.Start(10); a.People[4].Money = 777; a.People[4].HasCar = true; a.People[4].Remember(MemoryKind.Helped, -1, 10); var b = new Society(city, 80, 3); b.Import(a.Export()); Is(b.People[4].Money == 777 && b.People[4].HasCar && b.People[4].OpinionOf(-1) > .2f, "perdu"); var bad = a.Export(); bad[3].Home = 99999; new Society(city, 80, 3).Import(bad); });
         Test("services : demandés pour une vraie raison, avec de vraies suites", () =>
@@ -99,15 +126,16 @@ static class Program
             var s = new Society(city, 600, 11); var c = new GameClock { Hour = 9 }; s.Start(c.Total); var seen = new Dictionary<FavorKind, int>(); var r = new Rng(3);
             for (int f = 0; f < 2 * 24 * 90; f++)
             {
-                c.Advance(1f / 90f); s.Tick(c.Total, 480); if (f % 12 != 0) continue; var v = s.FindFavor(new P2(r.Range(200f, 1500f), r.Range(100f, 1300f)), false); if (v == null) continue; seen[v.Kind] = seen.GetValueOrDefault(v.Kind) + 1; Is(v.Who.Hold == 1 && v.Job.Steps.Count > 0 && v.Job.Reward > 0 && !v.Job.Brief.Contains("{0}"), "service invalide"); if (seen[v.Kind] == 1) Console.WriteLine("      " + v.Job.Brief);
+                c.Advance(1f / 90f); s.Tick(c.Total, 480); if (f % 12 != 0) continue; var v = s.FindFavor(r.Pick(city.Lots).Curb, false); if (v == null) continue; seen[v.Kind] = seen.GetValueOrDefault(v.Kind) + 1; Is(v.Who.Hold == 1 && v.Job.Steps.Count > 0 && v.Job.Reward > 0 && !v.Job.Brief.Contains("{0}"), "service invalide"); if (seen[v.Kind] == 1) Console.WriteLine("      " + v.Job.Brief);
                 bool win = f % 24 == 0; float stock = v.To != null ? s.Venues[v.To.Id].Stock : 0; s.Settle(v, win); Is(v.Who.Hold == 0, "reste figé"); if (win) Is(v.Who.OpinionOf(-1) > 0 || v.Kind == FavorKind.Ride, "ingrat"); if (win && v.Kind == FavorKind.Ride) Is(!v.Who.Travelling || v.Who.Route != null, "transport"); if (win && v.Kind == FavorKind.Stock) Is(s.Venues[v.To.Id].Stock > stock, "rayon"); if (win && v.Kind == FavorKind.Thief) Is(v.Case.Closed, "affaire");
             }
             Console.WriteLine("      " + string.Join(", ", seen.Select(k => k.Key + " " + k.Value))); Is(seen.Count >= 3, "services trop semblables");
         });
         Test("commerces à vendre et lieux des missions existent", () => { foreach (var p in Catalog.Properties) Is(city.Lots.Any(l => l.Kind == p.Kind && l.District == p.District), p.Id); });
-        Test("relief : ville plate, collines, rivière, sans marche", () =>
+        Test("relief : montagnes, collines, lacs, rivière, mer", () =>
         {
-            Is(City.GroundHeight(new P2(550, 350)) == 0, "ville"); Is(City.GroundHeight(new P2(-430, 900)) > 45, "sommet"); Is(City.GroundHeight(new P2(550, 650)) < -3, "rivière"); float jump = 0; for (float x = -790; x < 0; x += 3) for (float z = -150; z < 1500; z += 7) jump = Math.Max(jump, Math.Abs(City.GroundHeight(new P2(x, z)) - City.GroundHeight(new P2(x + 1, z)))); Is(jump < .9f, "falaise " + jump);
+            Is(City.GroundHeight(City.Summit) > 60, "sommet " + City.GroundHeight(City.Summit)); Is(Map.Relief(Map.At(13.9, 12.7)) > 22 && Map.Relief(Map.At(3.9, 12.3)) > 16, "collines"); foreach (var l in Map.Lakes) Is(Map.Look(l.Center).Y < l.Level - 1.5f && Map.WaterLevel(l.Center) == l.Level, l.Name); var mid = Map.River.At(Map.River.Length * .5f); Is(Map.Look(mid, -2).Y < City.SeaLevel - 2, "rivière"); Is(City.GroundHeight(Map.At(18.2, 7.5)) < City.SeaLevel - 2, "mer");
+            float jump = 0; P2 at = default; for (float x = Map.MinX + 60; x < Map.MaxX - 60; x += 9) for (float z = Map.MinZ + 60; z < Map.MaxZ - 60; z += 13) { var p = new P2(x, z); float d = Math.Abs(Map.Relief(p) - Map.Relief(new P2(x + 1, z))); if (d > jump) { jump = d; at = p; } } Console.WriteLine($"      pente naturelle la plus forte : {jump:P0} en {at}"); Is(jump < 1.6f, "falaise " + jump);
         });
         Test("souvenirs : un coup n'est pas oublié derrière des bonjours", () =>
         {
@@ -138,7 +166,7 @@ static class Program
         {
             var o = new JsonSerializerOptions { IncludeFields = true, NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowNamedFloatingPointLiterals };
             var s = new SaveData { Money = 77 }; s.Vehicles.Add(new OwnedVehicle { Id = "wasp", Engine = 2 }); var t = JsonSerializer.Deserialize<SaveData>(JsonSerializer.Serialize(s, o), o); Is(t.Sanitize() && t.Money == 77 && t.Vehicles[0].Engine == 2, "perte");
-            var bad = new SaveData { Money = -5, X = float.NaN, Outfits = null, Vehicles = null, Outfit = "zzz", Hour = 99 }; bad.Properties.Add("nope"); Is(bad.Sanitize() && bad.Money == 0 && bad.X == 356 && bad.Outfit == "courier" && bad.Properties.Count == 0 && bad.Hour < 24, "non réparé"); Is(!new SaveData { Version = 99 }.Sanitize(), "version inconnue acceptée");
+            var bad = new SaveData { Money = -5, X = float.NaN, Outfits = null, Vehicles = null, Outfit = "zzz", Hour = 99 }; bad.Properties.Add("nope"); Is(bad.Sanitize() && bad.Money == 0 && bad.X == City.Start.X && bad.Outfit == "courier" && bad.Properties.Count == 0 && bad.Hour < 24, "non réparé"); Is(!new SaveData { Version = 99 }.Sanitize(), "version inconnue acceptée");
         });
 
         Test("missions : toutes terminables", () =>
@@ -161,15 +189,14 @@ static class Program
             foreach (var p in s.People) { if (!p.Travelling || p.Job == Job.Officer) continue; moving++; var from = p.Position; s.Hurt(p, .6f, "Got hit by a car"); if (p.Want == Want.Heal && p.Doing != null) heal++; Is(P2.Distance(from, p.Position) < 30, "téléporté de " + P2.Distance(from, p.Position)); }
             Is(moving > 10 && heal > moving * .8f, $"{heal} soignés sur {moving}");
         });
-        Test("missions : temps réalistes", () =>
+        Test("missions : temps réalistes, passages accessibles", () =>
         {
             foreach (var m in Story.Build(city))
             {
-                var pos = m.Start;
-                foreach (var s in m.Steps)
+                var pos = m.Start; Is(Map.Look(pos).Y > Map.WaterLevel(pos) && !Inside(city, pos), m.Id + " : départ"); foreach (var s in m.Steps)
                 {
-                    float d = 0; foreach (var g in s.Kind == StepKind.Race ? s.Gates : s.Kind == StepKind.LoseHeat ? new P2[0] : new[] { s.At }) { d += Math.Abs(g.X - pos.X) + Math.Abs(g.Z - pos.Z); pos = g; }
-                    if (s.TimeLimit > 0) { float v = d / s.TimeLimit; Console.WriteLine($"      {m.Id} : {d:0} m en {s.TimeLimit:0} s, soit {v * 3.6f:0} km/h de moyenne"); Is(v < 21f, m.Id + " impossible"); }
+                    float d = 0, t = 0; bool sea = s.Needs == VehicleClass.Boat; foreach (var g in s.Kind == StepKind.Race ? s.Gates : s.Kind == StepKind.LoseHeat ? new P2[0] : new[] { s.At }) { if (sea) { float l = P2.Distance(pos, g); d += l; t += l / 13; if (s.Gates != null) Is(Map.Look(g, -3).Y < City.SeaLevel - 1.5f, $"{m.Id} : bouée à sec en {g}"); } else { var f = Routes.Drive(pos, g); d += f.Length; t += Seconds(f); Is(s.Kind != StepKind.Race && s.Kind != StepKind.Drive || P2.Distance(f.Points[^1], g) < (s.Kind == StepKind.Race ? 11 : s.Radius), $"{m.Id} : passage à {P2.Distance(f.Points[^1], g):0} m de la route en {g}"); } pos = g; }
+                    if (s.TimeLimit > 0) { Console.WriteLine($"      {m.Id} : {d:0} m en {s.TimeLimit:0} s, conduite normale {t:0} s"); Is(s.TimeLimit > t * .82f + 3 && s.TimeLimit < t * 2.2f + 30, m.Id + " mal réglée"); }
                 }
             }
         });
@@ -177,8 +204,8 @@ static class Program
         {
             var m = Story.Build(city).First(x => x.Id == "s1"); var r = new MissionRunner(); r.Begin(m); Is(r.Tick(.1f, new PlayerState { InVehicle = true, VehicleHealth = 10 }) == MissionEvent.Failed, "cargaison"); r.Begin(m); Is(r.Tick(9999, new PlayerState()) == MissionEvent.Failed, "temps");
         });
-        Test("événements aléatoires valides", () => { var r = new Rng(8); for (int i = 0; i < 300; i++) { var e = Story.RandomEvent(city, new P2(r.Range(0f, 1600f), r.Range(0f, 1400f)), r, i); Is(e == null || e.Steps[0].TimeLimit > 30, "invalide"); } });
-        Test("marqueurs accessibles", () => { foreach (var p in city.TideMarkers) Is(City.OnLand(p) && !city.Lots.Any(l => Inside(l, p)), "inaccessible " + p); });
+        Test("événements aléatoires valides", () => { var r = new Rng(8); for (int i = 0; i < 300; i++) { var e = Story.RandomEvent(city, r.Pick(city.Lots).Curb, r, i); Is(e == null || e.Steps[0].TimeLimit > 30, "invalide"); } });
+        Test("marqueurs accessibles", () => { foreach (var p in city.TideMarkers) Is(!Inside(city, p) && (City.OnLand(p) || Map.Look(p).Y > Map.WaterLevel(p) - 9), "inaccessible " + p); });
 
         Console.WriteLine($"\n{passed} réussis, {failed} en échec"); return failed == 0 ? 0 : 1;
     }

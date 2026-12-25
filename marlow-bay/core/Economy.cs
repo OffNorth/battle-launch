@@ -76,11 +76,11 @@ namespace MarlowBay.Core
     [Serializable]
     public sealed class SaveData
     {
-        public const int CurrentVersion = 2;
+        public const int CurrentVersion = 3;
         public int Version = CurrentVersion;
         public int Money = 500;
         public float Health = 100;
-        public float X = 356, Z = 306.7f;
+        public float X = City.Start.X, Z = City.Start.Z;
         public int Day = 1; public float Hour = 9;
         public string Outfit = "courier";
         public List<string> Outfits = new List<string> { "courier" };
@@ -99,9 +99,9 @@ namespace MarlowBay.Core
         {
             if (Version < 1 || Version > CurrentVersion) return false;
             Money = Math.Max(0, Money); Health = F(Health, 1, 100, 100); Hour = F(Hour, 0, 23.99f, 9); Day = Math.Max(1, Day);
-            X = F(X, City.LandMinX, City.LandMaxX, 356); Z = F(Z, City.LandMinZ, City.LandMaxZ, 306.7f);
+            X = F(X, Map.MinX, Map.MaxX, City.Start.X); Z = F(Z, Map.MinZ, Map.MaxZ, City.Start.Z);
             LookSensitivity = F(LookSensitivity, 0.2f, 3, 1); SteerSensitivity = F(SteerSensitivity, 0.3f, 2, 1); Volume = F(Volume, 0, 1, 0.8f);
-            if (Version == 1) { Version = 2; X = 356; Z = 306.7f; KnownIds = null; KnownOpinions = null; Markers = null; } // la ville a grandi : on garde argent, véhicules et missions
+            if (Version < CurrentVersion) { Version = CurrentVersion; X = City.Start.X; Z = City.Start.Z; KnownIds = null; KnownOpinions = null; Markers = null; } // la ville a été redessinée : on garde argent, véhicules et missions
             Quality = Math.Max(-1, Math.Min(3, Quality));
             Outfits ??= new List<string>(); if (!Outfits.Contains("courier")) Outfits.Add("courier"); if (!Outfits.Contains(Outfit)) Outfit = "courier";
             Vehicles ??= new List<OwnedVehicle>(); Vehicles.RemoveAll(v => v == null || Catalog.Vehicle(v.Id) == null);
