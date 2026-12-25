@@ -9,7 +9,7 @@ namespace MarlowBay
     public sealed partial class TouchPad : Control
     {
         public sealed class Key { public string Name, Label; public Vector2 Off; public float R; public int Mode; public Action Press; public bool Down; public bool Shown = true; }
-        public Hud H; public bool Driving, Flying, Carried; public Vector2 Stick, Look; public readonly List<Key> Keys = new(); readonly Dictionary<int, object> fingers = new(); static readonly object StickRole = new(), LookRole = new(); Vector2 StickAt => new(250, Size.Y - 240); const float StickR = 160;
+        public Hud H; public bool Driving, Flying, Carried; public Vector2 Stick, Look; public readonly List<Key> Keys = new(); readonly Dictionary<int, object> fingers = new(); static readonly object StickRole = new(), LookRole = new(), ArrowRole = new(); Vector2 hub; /* centre du volant flottant */ Vector2 Arrow(int side) => new(270 + side * 125, Size.Y - 200); const float ArrowR = 108; public int Wheel; /* 0 volant, 1 flèches, 2 inclinaison */ bool Steers => Driving && !Flying && !Carried; static bool Pedal(Key k) => k.Name is "GAS" or "BRAKE" or "DRIFT"; Vector2 StickAt => new(250, Size.Y - 240); const float StickR = 160;
         public Key this[string n] => Keys.Find(k => k.Name == n); Vector2 At(Key k) => Size - k.Off; bool Live(Key k) => k.Shown && (k.Mode == 0 || k.Mode == (Driving ? 2 : 1) && !Carried);
         public void Add(string n, float x, float y, float r, int mode, Action press = null) => Keys.Add(new Key { Name = n, Label = n, Off = new Vector2(x, y), R = r, Mode = mode, Press = press });
         public void Reset() { fingers.Clear(); Stick = Look = Vector2.Zero; foreach (var k in Keys) k.Down = false; QueueRedraw(); }
@@ -18,23 +18,36 @@ namespace MarlowBay
             if (H.MenuOpen) return;
             if (e is InputEventScreenTouch t)
             {
-                var p = t.Position - GlobalPosition; if (!t.Pressed) { if (fingers.Remove(t.Index, out var r)) { if (r is Key k) k.Down = fingers.ContainsValue(k); else if (r == StickRole) Stick = Vector2.Zero; QueueRedraw(); } return; }
-                foreach (var k in Keys) if (Live(k) && p.DistanceTo(At(k)) < k.R * 1.12f) { fingers[t.Index] = k; k.Down = true; k.Press?.Invoke(); QueueRedraw(); return; } if (p.X < Size.X * .4f && p.Y > Size.Y * .4f) { fingers[t.Index] = StickRole; Move(p); } else fingers[t.Index] = LookRole;
+                var p = t.Position - GlobalPosition; if (!t.Pressed) { if (fingers.Remove(t.Index, out var r)) { if (r is Key k) k.Down = fingers.ContainsValue(k); else if (r == StickRole || r == ArrowRole) Stick = Vector2.Zero; QueueRedraw(); } return; }
+                foreach (var k in Keys) if (Live(k) && p.DistanceTo(At(k)) < k.R * 1.12f) { fingers[t.Index] = k; k.Down = true; k.Press?.Invoke(); QueueRedraw(); return; } if (p.X < Size.X * .4f && p.Y > Size.Y * .4f && !(Steers && Wheel == 2)) { fingers[t.Index] = Steers && Wheel == 1 ? ArrowRole : StickRole; hub = new Vector2(Mathf.Clamp(p.X, StickR * .7f, Size.X * .4f), Mathf.Clamp(p.Y, Size.Y * .5f, Size.Y - 130)); Move(p); } else fingers[t.Index] = LookRole;
             }
-            else if (e is InputEventScreenDrag d && fingers.TryGetValue(d.Index, out var role)) { if (role == StickRole) Move(d.Position - GlobalPosition); else if (role == LookRole || role is Key { Name: "FIRE" }) Look += d.Relative; }
+            else if (e is InputEventScreenDrag d && fingers.TryGetValue(d.Index, out var role)) { if (role == StickRole || role == ArrowRole) Move(d.Position - GlobalPosition); else if (role is Key was && Steers && Pedal(was)) { /* le pouce glisse d'une pédale à l'autre sans se lever */ var p = d.Position - GlobalPosition; var to = Keys.Find(k => k != was && Pedal(k) && Live(k) && p.DistanceTo(At(k)) < k.R * 1.05f); if (to != null && p.DistanceTo(At(was)) > was.R * .9f) { fingers[d.Index] = to; was.Down = fingers.ContainsValue(was); to.Down = true; QueueRedraw(); } } else if (role == LookRole || role is Key { Name: "FIRE" }) Look += d.Relative; }
         }
-        void Move(Vector2 p) { var v = (p - StickAt) / StickR; v.Y = -v.Y; Stick = v.LimitLength(1); if (Stick.Length() < .12f) Stick = Vector2.Zero; QueueRedraw(); }
+        void Move(Vector2 p)
+        {
+            if (Steers && Wheel == 1) { Stick = new Vector2(p.X < Arrow(0).X ? -1 : 1, 0); QueueRedraw(); return; }
+            if (Steers) { /* volant : part de là où le pouce se pose, et le suit s'il dépasse la butée */ float x = p.X - hub.X; if (Mathf.Abs(x) > StickR) { hub.X += x - Mathf.Sign(x) * StickR; x = Mathf.Sign(x) * StickR; } x /= StickR; Stick = new Vector2(Mathf.Abs(x) < .04f ? 0 : x, 0); QueueRedraw(); return; }
+            var v = (p - StickAt) / StickR; v.Y = -v.Y; Stick = v.LimitLength(1); if (Stick.Length() < .12f) Stick = Vector2.Zero; QueueRedraw();
+        }
         public override void _Draw()
         {
-            Pen.Begin(this); bool held = Stick != Vector2.Zero; Pen.Circle(StickAt, StickR, new Color(.04f, .085f, .11f, held ? .44f : .32f)); Pen.Arc(StickAt, StickR, 0, Mathf.Tau, new Color(1, 1, 1, held ? .5f : .3f), 3);
+            Pen.Begin(this); if (Steers && Wheel == 1) foreach (int side in new[] { -1, 1 }) { var a = Arrow(side); bool on = Stick.X * side > 0; Pen.Circle(a, ArrowR, on ? new Color(Hud.Amber, .94f) : new Color(.04f, .085f, .11f, .5f)); Pen.Arc(a, ArrowR, 0, Mathf.Tau, on ? Hud.Amber : new Color(1, 1, 1, .38f), 3); Pen.Path(new[] { a + new Vector2(-side * 20, -46), a + new Vector2(side * 28, 0), a + new Vector2(-side * 20, 46) }, on ? new Color(.09f, .12f, .14f) : Hud.Ink, 13); }
+            else if (Steers && Wheel == 2) { var a = StickAt; Pen.Line(a - new Vector2(StickR, 0), a + new Vector2(StickR, 0), new Color(1, 1, 1, .3f), 8); Pen.Circle(a + new Vector2(Stick.X * StickR, 0), 26, new Color(.93f, .95f, .95f, .8f)); }
+            else Lever(); Keypad(); Pen.End();
+        }
+        void Lever()
+        {
+            bool held = Stick != Vector2.Zero, turning = Steers && fingers.ContainsValue(StickRole); var StickAt = turning ? hub : this.StickAt; Pen.Circle(StickAt, StickR, new Color(.04f, .085f, .11f, held ? .44f : .32f)); Pen.Arc(StickAt, StickR, 0, Mathf.Tau, new Color(1, 1, 1, held ? .5f : .3f), 3);
             for (int i = 0; i < 4; i++) { if (Driving && !Flying && i % 2 == 1) continue; var d = Vector2.FromAngle(i * Mathf.Pi / 2); var n = new Vector2(-d.Y, d.X); float on = Mathf.Clamp(new Vector2(Stick.X, -Stick.Y).Dot(d), 0, 1); var c = StickAt + d * (StickR - 22); Pen.Path(new[] { c - d * 9 + n * 13, c, c - d * 9 - n * 13 }, new Color(Hud.Ink, .45f).Lerp(Hud.Amber, on), 4); }
             var knob = StickAt + new Vector2(Stick.X, -Stick.Y) * StickR * .62f; Pen.Circle(knob + new Vector2(0, 4), 62, new Color(0, 0, 0, .22f)); Pen.Circle(knob, 60, new Color(.93f, .95f, .95f, held ? .82f : .55f)); Pen.Arc(knob, 48, 0, Mathf.Tau, new Color(.1f, .16f, .19f, .3f), 3);
+        }
+        void Keypad()
+        {
             foreach (var k in Keys)
             {
                 if (!Live(k)) continue; var p = At(k); bool use = k.Name is "USE" or "FIRE"; float r = k.Down ? k.R * .95f : k.R; var ink = k.Down ? new Color(.09f, .12f, .14f) : Hud.Ink; Pen.Circle(p, r, k.Down ? new Color(Hud.Amber, .94f) : use ? new Color(.30f, .20f, .05f, .72f) : new Color(.04f, .085f, .11f, .5f)); Pen.Arc(p, r, 0, Mathf.Tau, use || k.Down ? Hud.Amber : new Color(1, 1, 1, .38f), use ? 4 : 3);
                 int fs = (int)(k.R * .27f); bool drawn = Icon.Draw(k.Label.ToLowerInvariant(), p - new Vector2(0, k.R * .17f), k.R * .4f, ink, .15f); if (!drawn) fs = 30; Ui.Write(Ui.Bold, p + new Vector2(-k.R, drawn ? k.R * .63f : fs * .36f), k.Label, Mathf.Max(18, fs), ink, HorizontalAlignment.Center, k.R * 2);
             }
-            Pen.End();
         }
     }
 
@@ -134,7 +147,7 @@ namespace MarlowBay
         public void ReadInput(TouchState s)
         {
             if (MenuOpen || g.Ending != Game.Fate.None) { s.Clear(); return; } /* en ligne, la ville continue derrière un menu */ if (Pad["SAY"].Shown != g.Online.On) { Pad["SAY"].Shown = g.Online.On; Pad.QueueRedraw(); }
-            bool lift = g.Player.Lift != null; if (Pad.Carried != lift) { Pad.Carried = lift; Pad["RUN"].Down = false; Pad.QueueRedraw(); } bool car = g.Player.Car != null, armed = g.Guns.Drawn && !lift, any = g.Save.Weapons.Count > 0 && !lift; if (Pad["GUN"].Shown != any || Pad["FIRE"].Shown != armed) { Pad["GUN"].Shown = any; foreach (var n in new[] { "FIRE", "AIM", "RELOAD" }) { Pad[n].Shown = armed; if (!armed) Pad[n].Down = false; } Pad.QueueRedraw(); } if (Pad.Driving != car) { Pad.Driving = car; Pad.QueueRedraw(); } var craft = g.Player.Car is { IsAir: true } c0 ? c0 : null; if (Pad.Flying != (craft != null)) { Pad.Flying = craft != null; Pad.QueueRedraw(); } bool heli = craft is { Spec.Heli: true }, gunship = craft is { Spec.Armed: true }; Relabel("GAS", heli ? "UP" : "GAS", true); Relabel("BRAKE", heli ? "DOWN" : "BRAKE", true); Relabel("DRIFT", gunship ? "FIRE" : "DRIFT", craft == null || gunship); if (AutoTest.Driving) return; s.Look += Pad.Look; Pad.Look = Vector2.Zero; s.Move = Pad.Stick; s.Run = Pad["RUN"].Down; s.Steer = Pad.Stick.X; s.Gas = Pad["GAS"].Down; s.Brake = Pad["BRAKE"].Down; s.Handbrake = Pad["DRIFT"].Down; s.Fire = Pad["FIRE"].Down; if (OS.HasFeature("mobile")) return;
+            bool lift = g.Player.Lift != null; if (Pad.Carried != lift) { Pad.Carried = lift; Pad["RUN"].Down = false; Pad.QueueRedraw(); } bool car = g.Player.Car != null, armed = g.Guns.Drawn && !lift, any = g.Save.Weapons.Count > 0 && !lift; if (Pad["GUN"].Shown != any || Pad["FIRE"].Shown != armed) { Pad["GUN"].Shown = any; foreach (var n in new[] { "FIRE", "AIM", "RELOAD" }) { Pad[n].Shown = armed; if (!armed) Pad[n].Down = false; } Pad.QueueRedraw(); } if (Pad.Driving != car) { Pad.Driving = car; Pad.QueueRedraw(); } var craft = g.Player.Car is { IsAir: true } c0 ? c0 : null; if (Pad.Flying != (craft != null)) { Pad.Flying = craft != null; Pad.QueueRedraw(); } bool heli = craft is { Spec.Heli: true }, gunship = craft is { Spec.Armed: true }; int wheel = g.Save.Wheel == 2 && !Tilts ? 0 : g.Save.Wheel; if (wheel != Pad.Wheel) { Pad.Wheel = wheel; Pad.Reset(); } Relabel("GAS", heli ? "UP" : "GAS", true); Relabel("BRAKE", heli ? "DOWN" : "BRAKE", true); Relabel("DRIFT", gunship ? "FIRE" : "DRIFT", craft == null || gunship); if (AutoTest.Driving) return; s.Look += Pad.Look; Pad.Look = Vector2.Zero; s.Move = Pad.Stick; s.Run = Pad["RUN"].Down; s.Steer = Turn(craft == null, (float)GetPhysicsProcessDeltaTime()); s.Gas = Pad["GAS"].Down; s.Brake = Pad["BRAKE"].Down; s.Handbrake = Pad["DRIFT"].Down; s.Fire = Pad["FIRE"].Down; if (OS.HasFeature("mobile")) return;
             float X(Godot.Key a, Godot.Key b) => (Input.IsPhysicalKeyPressed(b) ? 1 : 0) - (Input.IsPhysicalKeyPressed(a) ? 1 : 0); var k = new Vector2(X(Godot.Key.A, Godot.Key.D), X(Godot.Key.S, Godot.Key.W)); if (k != Vector2.Zero) { s.Move = k; s.Steer = k.X; if (craft == null) { s.Gas |= k.Y > 0; s.Brake |= k.Y < 0; } } bool shift = Input.IsPhysicalKeyPressed(Godot.Key.Shift), space = Input.IsPhysicalKeyPressed(Godot.Key.Space); if (craft != null) { s.Gas |= space; s.Brake |= shift; } else { s.Run |= shift; s.Handbrake |= space; } s.Fire |= Input.IsPhysicalKeyPressed(Godot.Key.F);
         }
         public override void _UnhandledKeyInput(InputEvent e) { if (e is not InputEventKey { Pressed: true, Echo: false } k) return; if (k.PhysicalKeycode == Godot.Key.Escape) PauseMenu(); else if (menu == null && g.Ending != Game.Fate.None) { if (k.PhysicalKeycode is Godot.Key.Enter or Godot.Key.E or Godot.Key.Space) g.Leave(0); } else if (menu == null) { if (k.PhysicalKeycode == Godot.Key.Space) g.Input.Jump(); if (k.PhysicalKeycode == Godot.Key.E) g.Input.Use(); if (k.PhysicalKeycode == Godot.Key.V) g.Input.Cam(); if (k.PhysicalKeycode == Godot.Key.Q) g.Guns.Swap(); if (k.PhysicalKeycode == Godot.Key.C) g.Guns.ToggleZoom(); if (k.PhysicalKeycode == Godot.Key.R) g.Guns.Reload(); } }
@@ -198,10 +211,20 @@ namespace MarlowBay
             var p = g.Society.People; Citizen friend = null; foreach (var kv in c.Relations) if (kv.Key >= 0 && kv.Key != c.Partner && (friend == null || kv.Value > c.OpinionOf(friend.Id))) friend = p[kv.Key]; string need = c.Hunger > .7f ? "hungry" : c.Fatigue > .7f ? "tired" : c.Injury > .3f ? "hurt" : c.Loneliness > .7f ? "lonely" : c.Boredom > .7f ? "bored" : "doing fine";
             var t = $"{c.GoalLine()}\nWork: {(c.Job == Job.Retired ? "retired" : c.Job.ToString().ToLowerInvariant() + " at " + c.Work.Name)}. Home: {c.Home.Name}.\nFeeling {need}. {(c.Partner >= 0 ? "In love with " + p[c.Partner].Name + ". " : "")}{(friend != null ? "Close to " + friend.Name + ". " : "")}{(c.Rival >= 0 ? "Can't stand " + p[c.Rival].Name + "." : "")}\n\nLately:\n"; for (int i = Mathf.Max(0, c.Diary.Count - 6); i < c.Diary.Count; i++) t += c.Diary[i] + "\n"; if (c.Diary.Count == 0) t += "Nothing much yet."; badge = "heart"; Open(c.Name, t.TrimEnd(), ("Back", () => Talk(c)), ("Leave", Close));
         }
+        /// <summary>Inclinaison simulée par les essais ; sinon, celle que mesure le téléphone.</summary>
+        public static Vector3? Feigned; static Vector3 Gravity { get { if (Feigned is { } f) return f; var v = Godot.Input.GetGravity(); return v == Vector3.Zero ? Godot.Input.GetAccelerometer() : v; } }
+        /// <summary>L'appareil sait-il dire comment on le tient ?</summary>
+        public static bool Tilts => Gravity.LengthSquared() > 1; float turn;
+        /// <summary>Volant demandé, selon la commande choisie : direct au pouce, progressif aux flèches, adouci à l'inclinaison.</summary>
+        public float Turn(bool road, float dt)
+        {
+            if (!road || !Pad.Driving || Pad.Wheel == 0) return turn = Pad.Stick.X; if (Pad.Wheel == 1) return turn = Mathf.MoveToward(turn, Pad.Stick.X, dt * (Pad.Stick.X == 0 || Pad.Stick.X * turn < 0 ? 7 : 2.6f));
+            var g3 = Gravity; float a = Mathf.RadToDeg(Mathf.Asin(Mathf.Clamp(g3.X / Mathf.Max(1, g3.Length()), -1, 1))), to = Mathf.Sign(a) * Mathf.Clamp((Mathf.Abs(a) - 1.5f) / 26, 0, 1); turn = Mathf.Lerp(turn, to, U.Exp(14, dt)); if (Mathf.Abs(Pad.Stick.X - turn) > .01f) { Pad.Stick = new Vector2(turn, 0); Pad.QueueRedraw(); } return turn;
+        }
         public void Settings()
         {
             var s = g.Save; void Set(Action a) { a(); g.ApplySettings(); Settings(); } static float Next(float v, float step, float min, float max) => v + step > max + .01f ? min : v + step;
-            Open("Settings", $"{g.Quality.Fps:0} FPS, internal resolution {g.Quality.Scale * 100:0}%", ("Graphics: " + (s.AutoGfx ? "automatic, " : "") + Quality.Names[s.Quality], Graphics), ("Frame rate: " + (s.Fps60 ? "60" : "30"), () => Set(() => s.Fps60 = !s.Fps60)), ($"Camera sensitivity: {s.LookSensitivity:0.0}", () => Set(() => s.LookSensitivity = Next(s.LookSensitivity, .2f, .4f, 2.4f))), ($"Steering sensitivity: {s.SteerSensitivity:0.0}", () => Set(() => s.SteerSensitivity = Next(s.SteerSensitivity, .1f, .5f, 1.5f))), ($"Volume: {s.Volume * 100:0}%", () => Set(() => s.Volume = Next(s.Volume, .2f, 0, 1))), ("Back", () => { g.SaveNow(false); Close(); }));
+            Open("Settings", $"{g.Quality.Fps:0} FPS, internal resolution {g.Quality.Scale * 100:0}%", ("Graphics: " + (s.AutoGfx ? "automatic, " : "") + Quality.Names[s.Quality], Graphics), ("Frame rate: " + (s.Fps60 ? "60" : "30"), () => Set(() => s.Fps60 = !s.Fps60)), ($"Camera sensitivity: {s.LookSensitivity:0.0}", () => Set(() => s.LookSensitivity = Next(s.LookSensitivity, .2f, .4f, 2.4f))), ("Steering: " + (s.Wheel switch { 1 => "arrows", 2 => "tilt the phone", _ => "thumb wheel" }), () => Set(() => { s.Wheel = (s.Wheel + 1) % (Tilts ? 3 : 2); Pad.Reset(); })), ("Steering help: " + (s.SteerHelp ? "on" : "off"), () => Set(() => s.SteerHelp = !s.SteerHelp)), ($"Steering sensitivity: {s.SteerSensitivity:0.0}", () => Set(() => s.SteerSensitivity = Next(s.SteerSensitivity, .1f, .5f, 1.5f))), ($"Volume: {s.Volume * 100:0}%", () => Set(() => s.Volume = Next(s.Volume, .2f, 0, 1))), ("Back", () => { g.SaveNow(false); Close(); }));
         }
         /// <summary>Choix direct du niveau : passer par les niveaux intermédiaires referait la ville pour rien.</summary>
         public void Graphics()

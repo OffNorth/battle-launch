@@ -5,7 +5,7 @@
 Jeu mobile 3D en monde ouvert pour **Android** et **iOS** : une ville en bord de mer où l'on se promène, conduit, vole,
 travaille et s'attire des ennuis. Tout est original : ville, personnages, véhicules, marques, histoire et sons.
 
-Version 0.8.0 · Godot 4.5 .NET (C#) · seul hors ligne ou jusqu'à 8 joueurs, sans compte, sans publicité.
+Version 0.9.0 · Godot 4.5 .NET (C#) · seul hors ligne ou jusqu'à 8 joueurs, sans compte, sans publicité.
 
 ![Jet sur la piste de Fort Petrel](docs/jet.jpg)
 
@@ -26,6 +26,7 @@ Version 0.8.0 · Godot 4.5 .NET (C#) · seul hors ligne ou jusqu'à 8 joueurs, s
 - **Quatre armes à feu**, vendues en armurerie. La police enquête, poursuit et riposte.
 - **Une police graduée** : contrôle routier et contravention pour une faute de conduite, sommations, reddition et menottes, puis barrages, herses et hélicoptère.
 - **Un circuit et un terrain de motocross** : courses contre cinq pilotes ou contre la montre. Un port à conteneurs, une marina et une fête foraine.
+- **Une conduite pensée pour le doigt** : une aide, que l'on peut couper, suit la route et ralentit avant les virages trop serrés.
 - **Des passants qui réagissent** : ils sautent de côté, lèvent les mains, s'attroupent, sortent leur parapluie.
 - **Des gestes issus de vraies captures de mouvement** : on saute, on roule après une grande chute, on se penche dans les virages, les pieds suivent la pente.
 - **Missions, petits boulots, magasins, logements, jour, nuit et météo.**
@@ -50,7 +51,7 @@ Sideloadly ou AltStore (gratuit, à refaire tous les 7 jours). Les étapes sont 
 | Armé | Bouton de l'arme pour en changer, puis AIM, FIRE et RELOAD. |
 | À terre ou arrêté | Gros bouton *Respawn* ou *Pay the fine and leave*. À terre, on peut aussi recommencer le travail en cours ou se réveiller à la clinique ou chez soi. |
 | Face à la police | S'arrêter et attendre pour un contrôle ; GIVE UP pour se rendre. |
-| En voiture | Rond de gauche : direction. GAS, BRAKE, DRIFT, VIEW, EXIT. |
+| En voiture | Volant au pouce, flèches ou inclinaison (Menu > Settings > Steering). GAS, BRAKE, DRIFT, VIEW, EXIT. |
 | En hélicoptère | UP et DOWN pour l'altitude, rond de gauche pour avancer et tourner. |
 | En avion | GAS, puis rond vers l'arrière pour décoller. Vers l'avant pour piquer, sur les côtés pour virer. |
 
@@ -91,7 +92,7 @@ Sans Mac, l'IPA est fabriqué par GitHub Actions ([`ios.yml`](.github/workflows/
 ## Limites connues
 
 - Le jeu à plusieurs a été essayé entre deux jeux sur une même machine, pas encore entre deux vrais téléphones.
-- La conduite est réglée sur des mesures et des essais automatiques, pas encore au doigt sur un téléphone.
+- La conduite est réglée sur des mesures et des essais automatiques, pas encore au doigt sur un téléphone ; la commande par inclinaison n'a été essayée qu'avec un capteur simulé.
 - La version iOS n'a pas encore été essayée sur un vrai iPhone.
 - Les tests automatiques ne jouent en entier que la première des 22 missions.
 - Le réglage automatique des graphismes est essayé sur un téléphone simulé, pas encore sur plusieurs vrais modèles.

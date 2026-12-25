@@ -33,7 +33,7 @@ namespace MarlowBay
             switch (scene)
             {
                 case "walk": h.Toast("Welcome to Marlow Bay. Walk to the amber light to start your first job."); h.Toast("Game saved."); break;
-                case "drive": Ride("kestrel"); break; case "job": Ride("minnow").Health = 54; g.Runner.Begin(g.Missions.First(m => m.Steps.Any(x => x.TimeLimit > 0))); h.Say("\"Two boxes for the harbor. Keep them upright and keep it quiet.\""); break;
+                case "drive": Ride("kestrel"); break; case "arrows": g.Save.Wheel = 1; Ride("kestrel"); g.Hud.Pad.Stick = Vector2.Right; break; case "job": Ride("minnow").Health = 54; g.Runner.Begin(g.Missions.First(m => m.Steps.Any(x => x.TimeLimit > 0))); h.Say("\"Two boxes for the harbor. Keep them upright and keep it quiet.\""); break;
                 case "wanted": Ride("vesper"); for (int i = 0; i < 3; i++) g.Law.Report(Crime.HitPedestrian, me, true, 2, -1); h.Toast("Constables are after you!"); h.Toast("-$120  Repair"); break; case "hurt": g.Player.Health = 22; h.Toast("You can't afford that."); g.Save.Money += 1250; break;
                 case "pause": h.PauseMenu(); break; case "settings": h.Settings(); break; case "graphics": h.Graphics(); break; case "map": h.BigMap(); break; case "shop": h.Shop(g.City.Lots.First(l => l.Kind == LotKind.Dealership)); break; case "clothes": h.Shop(g.City.Lots.First(l => l.Kind == LotKind.Clothes)); break; case "talk": h.Talk(g.Society.People[12]); break; case "card": h.MissionCard(job, () => { }); break; case "done": h.Banner("Job done: " + job.Title); break; case "news": h.News(); break;
             }

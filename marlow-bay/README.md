@@ -48,8 +48,8 @@ reçus sont vérifiés (taille, bornes, débit). Aucun texte libre ne circule : 
 
 | À pied | En véhicule |
 |---|---|
-| Rond à gauche : marcher | Rond à gauche : direction |
-| Glisser à droite : caméra | GAS / BRAKE (freine puis recule) / DRIFT (frein à main) |
+| Rond à gauche : marcher | Volant à gauche : il part d'où le pouce se pose |
+| Glisser à droite : caméra | GAS / BRAKE (freine puis recule) / DRIFT (frein à main) ; on glisse de l'un à l'autre sans lever le pouce |
 | RUN, JUMP | VIEW : vue intérieure |
 | Bouton d'action : TALK, DRIVE, FLY, START, SHOP... | EXIT : descendre |
 | Bouton de l'arme : changer d'arme ; AIM, FIRE, RELOAD | |
@@ -82,6 +82,9 @@ la puissance ou monter, Maj pour réduire ou descendre.
   ou son logement (gratuit). Rien n'est payé avant le choix.
 - Conduite : adhérence calculée pour chaque roue selon le sol et la charge, transfert de masse, boîte automatique, dérapage au frein à main
   rattrapable, traces et fumée de pneus. Chaque véhicule a son caractère, du bus à la moto-cross.
+- Aide au volant (réglage **Steering help**) : quand on ne tourne presque pas, la voiture suit la courbe et sa file, et ralentit avant un
+  virage intenable. Un geste franc rend tout le volant au joueur ; rien au frein à main ni hors de la route. **Steering** choisit le volant
+  au pouce, deux flèches ou l'inclinaison du téléphone.
 - Police : une faute de conduite vue par une patrouille vaut un contrôle (payer, discuter ou refuser). Un crime déclenche une enquête ou
   une poursuite : sommations d'abord, tir seulement face à une arme ou un crime grave. On peut se rendre (**GIVE UP**). Plus la recherche monte, plus les
   moyens suivent : interception, barrages, herses, hélicoptère à projecteur. Sortir de la zone fouillée, visible sur la carte, fait oublier plus vite.
@@ -162,6 +165,7 @@ cd tools/CoreTests && dotnet run     # règles du jeu
 tools/autotest.sh /tmp/essai         # le jeu se joue tout seul, sans image
 tools/autotest.sh /tmp/essai render  # idem avec captures d'écran (Xvfb)
 PARTS=m tools/autotest.sh /tmp/essai # seulement les animations (gestes, sauts, pieds sur la pente)
+PARTS=c tools/autotest.sh /tmp/essai # seulement la conduite (pouce simulé, murs, trottoirs, commandes)
 tools/online.sh /tmp/essai wifi      # deux jeux complets jouent ensemble (net : par le serveur)
 tools/apk.sh                         # APK signé dans build/
 tools/ipa.sh                         # IPA non signé dans build/ (sur un Mac avec Xcode)

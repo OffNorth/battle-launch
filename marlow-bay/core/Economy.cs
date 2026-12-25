@@ -110,6 +110,8 @@ namespace MarlowBay.Core
         public List<int> KnownIds = new List<int>();
         public List<float> KnownOpinions = new List<float>();
         public float LookSensitivity = 1f, SteerSensitivity = 1f, Volume = 0.8f;
+        /// <summary>Volant : 0 au pouce, 1 flèches, 2 inclinaison du téléphone. Aide qui suit la route.</summary>
+        public int Wheel; public bool SteerHelp = true;
         public int Quality = -1;
         public bool Fps60;
         /// <summary>Graphismes réglés tout seuls, et plus haut niveau que le téléphone a tenu.</summary>
@@ -129,7 +131,7 @@ namespace MarlowBay.Core
             LookSensitivity = F(LookSensitivity, 0.2f, 3, 1); SteerSensitivity = F(SteerSensitivity, 0.3f, 2, 1); Volume = F(Volume, 0, 1, 0.8f);
             if (Version == 3) { Version = CurrentVersion; KnownIds = null; KnownOpinions = null; } // nouveaux quartiers : les habitants ont changé, tout le reste est gardé
             if (Version < CurrentVersion) { Version = CurrentVersion; X = City.Start.X; Z = City.Start.Z; KnownIds = null; KnownOpinions = null; Markers = null; } // la ville a été redessinée : on garde argent, véhicules et missions
-            Quality = Math.Max(-1, Math.Min(3, Quality)); GfxTop = Math.Max(1, Math.Min(3, GfxTop)); Persona = Math.Max(0, Math.Min(7, Persona)); Server ??= ""; if (Server.Length > 120) Server = "";
+            Quality = Math.Max(-1, Math.Min(3, Quality)); GfxTop = Math.Max(1, Math.Min(3, GfxTop)); Wheel = Math.Max(0, Math.Min(2, Wheel)); Persona = Math.Max(0, Math.Min(7, Persona)); Server ??= ""; if (Server.Length > 120) Server = "";
             Outfits ??= new List<string>(); if (!Outfits.Contains("courier")) Outfits.Add("courier"); if (!Outfits.Contains(Outfit)) Outfit = "courier";
             Vehicles ??= new List<OwnedVehicle>(); Vehicles.RemoveAll(v => v == null || Catalog.Vehicle(v.Id) == null);
             foreach (var v in Vehicles) v.Engine = City.Clamp(v.Engine, 0, Catalog.MaxEngine);

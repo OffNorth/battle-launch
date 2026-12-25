@@ -66,8 +66,15 @@ namespace MarlowBay
 
     public sealed partial class FollowCamera : Camera3D
     {
-        public float Yaw, Pitch = 14; public bool Interior; float dist = 4, idle, arm; Vector3 pivot;
+        public float Yaw, Pitch = 14; public bool Interior; float dist = 4, idle, arm, lead, tilt, give, ride, buzz, bumps; Vector3 pivot;
         public static FollowCamera Create(Node p) { var c = new FollowCamera { Name = "Camera", Near = .12f, Fov = 62, PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off }; p.AddChild(c); c.MakeCurrent(); return c; }
+        /// <summary>Ce que la caméra ressent en voiture : elle regarde dans le virage, recule à l'accélération, penche à peine, amortit les bosses et vibre à grande vitesse ou dans la terre.</summary>
+        void Drive(Vehicle v, Vector3 at, float dt)
+        {
+            bool road = v != null && !v.IsAir && !v.IsBoat && dt > 0; float speed = road ? v.Speed : 0; if (v == null || v.IsAir || Mathf.Abs(ride - at.Y) > 1.2f) ride = at.Y; else ride = Mathf.Lerp(ride, at.Y, U.Exp(v.IsBoat ? 6 : 13, dt));
+            lead = Mathf.Lerp(lead, road && v.Forward > 6 ? Mathf.Clamp(Mathf.RadToDeg(v.Across / Mathf.Max(8, speed)) * .32f, -11, 11) : 0, U.Exp(3.2f, dt)); tilt = Mathf.Lerp(tilt, road ? -Mathf.DegToRad(Mathf.Clamp(v.Across * .13f, -1.8f, 1.8f)) : 0, U.Exp(4, dt)); give = Mathf.Lerp(give, road ? Mathf.Clamp(v.Along * .07f, -.5f, .75f) : 0, U.Exp(3.5f, dt));
+            float rough = !road ? 0 : v.Dusty ? Mathf.Clamp(speed / 22, 0, 1) * .022f : Mathf.Clamp((speed - 34) / 40, 0, 1) * .014f; bumps = Mathf.Lerp(bumps, rough, U.Exp(5, dt)); buzz = Mathf.PosMod(buzz + dt * (22 + speed * .5f), Mathf.Tau * 10);
+        }
         public void Snap(Player p) { pivot = p.GlobalPosition + Vector3.Up * 1.6f; Yaw = p.Heading; }
         public void Tick(Player p, Vector2 look, float sens, float dt)
         {
@@ -76,9 +83,9 @@ namespace MarlowBay
             {
                 if (idle > 1.2f) { Yaw = U.LerpAngle(Yaw, head, dt * 4); Pitch = Mathf.Lerp(Pitch, v.IsAir ? 0 : 4, dt * 3); } float rel = Mathf.Clamp(U.Delta(head, Yaw), -130, 130); Yaw = head + rel; GlobalTransform = new Transform3D(body.Basis.Orthonormalized() * U.Eul(Pitch - 2, rel), body * v.Eye.Position); Fov = 72; p.Look.Visible = false; return;
             }
-            p.Look.Visible = true; if (v != null && idle > 1 && Mathf.Abs(v.Forward) > 3) { bool fly = v.IsAir && !v.Landed; float way = head; if (!v.IsAir && !v.IsBoat && v.Forward > 6) way = U.LerpAngle(head, U.Yaw(U.P(v.LinearVelocity)), .45f); /* en dérapage, on regarde où l'on va */ Yaw = U.LerpAngle(Yaw, way + (v.Forward < -3 && !v.IsAir ? 180 : 0), U.Exp(fly ? 3.6f : 2.2f + Mathf.Clamp(v.Speed * .05f, 0, 1.8f), dt)); Pitch = Mathf.Lerp(Pitch, fly && !v.Spec.Heli ? 7 - Mathf.RadToDeg(Mathf.Asin(Mathf.Clamp(-body.Basis.Z.Y, -1, 1))) * .8f : 12, dt * 2); }
-            var guns = Game.I.Guns; arm = Mathf.MoveToward(arm, v != null || guns == null || !guns.Drawn ? 0 : guns.Zoom ? 1 : .45f, dt * 4); bool sail = v == null && Game.I.Player.Canopy; float want = sail ? 13 : v == null ? Mathf.Lerp(3.9f, 1.55f, arm) : v.Spec.Length * 1.05f + 2.6f + Mathf.Clamp(v.Speed * .035f, 0, 2); if (over) want += 2.4f; var focus = body.Origin + Vector3.Up * (v != null ? v.Spec.Height + .35f : sail ? 3.4f : over && p.Out ? .6f : 1.6f); pivot = v != null ? focus : pivot.Lerp(focus, U.Exp(16, dt)); var rot = U.Eul(Pitch, Yaw); var back = rot.Z; var pivot2 = pivot; if (arm > 0) { float off = Mathf.Lerp(0, .62f, Mathf.Min(1, arm * 1.5f)); if (U.Ray(p, pivot, pivot + rot.X * (off + .2f), U.World, out var wall)) off = Mathf.Max(0, pivot.DistanceTo(wall) - .2f); pivot2 += rot.X * off; } 
-            float free = U.Ray(p, pivot2, pivot2 + back * (want + .3f), U.World, out var hit) ? Mathf.Max(.4f, pivot2.DistanceTo(hit) - .3f) : want; dist = free < dist ? free : Mathf.Lerp(dist, free, Mathf.Min(1, dt * 6)); var at = pivot2 + back * dist; at.Y = Mathf.Max(at.Y, Mathf.Max(U.GroundY(at) + .25f, Map.WaterLevel(U.P(at)) + .3f)); GlobalTransform = new Transform3D(rot, at); Fov = Mathf.Lerp(Fov, v != null ? 60 + Mathf.Clamp(v.Speed * .28f, 0, 16) : Mathf.Lerp(64, 50, arm), Mathf.Min(1, dt * 4));
+            p.Look.Visible = true; Drive(v, body.Origin, dt); if (v != null && idle > 1 && Mathf.Abs(v.Forward) > 3) { bool fly = v.IsAir && !v.Landed; float way = head; if (!v.IsAir && !v.IsBoat && v.Forward > 6) way = U.LerpAngle(head, U.Yaw(U.P(v.LinearVelocity)), .45f) + lead; /* en dérapage, on regarde où l'on va ; en virage, vers la sortie */ Yaw = U.LerpAngle(Yaw, way + (v.Forward < -3 && !v.IsAir ? 180 : 0), U.Exp(fly ? 3.6f : 2.2f + Mathf.Clamp(v.Speed * .05f, 0, 1.8f), dt)); Pitch = Mathf.Lerp(Pitch, fly && !v.Spec.Heli ? 7 - Mathf.RadToDeg(Mathf.Asin(Mathf.Clamp(-body.Basis.Z.Y, -1, 1))) * .8f : 12, dt * 2); }
+            var guns = Game.I.Guns; arm = Mathf.MoveToward(arm, v != null || guns == null || !guns.Drawn ? 0 : guns.Zoom ? 1 : .45f, dt * 4); bool sail = v == null && Game.I.Player.Canopy; float want = sail ? 13 : v == null ? Mathf.Lerp(3.9f, 1.55f, arm) : v.Spec.Length * 1.05f + 2.6f + Mathf.Clamp(v.Speed * .035f, 0, 2) + give; if (over) want += 2.4f; var focus = body.Origin + Vector3.Up * (v != null ? v.Spec.Height + .35f : sail ? 3.4f : over && p.Out ? .6f : 1.6f); if (v != null && !v.IsAir) focus = new Vector3(focus.X, ride + v.Spec.Height + .35f, focus.Z); pivot = v != null ? focus : pivot.Lerp(focus, U.Exp(16, dt)); var rot = U.Eul(Pitch, Yaw); var back = rot.Z; var pivot2 = pivot; if (arm > 0) { float off = Mathf.Lerp(0, .62f, Mathf.Min(1, arm * 1.5f)); if (U.Ray(p, pivot, pivot + rot.X * (off + .2f), U.World, out var wall)) off = Mathf.Max(0, pivot.DistanceTo(wall) - .2f); pivot2 += rot.X * off; } 
+            float free = U.Ray(p, pivot2, pivot2 + back * (want + .3f), U.World, out var hit) ? Mathf.Max(.4f, pivot2.DistanceTo(hit) - .3f) : want; dist = free < dist ? free : Mathf.Lerp(dist, free, Mathf.Min(1, dt * 6)); var at = pivot2 + back * dist + rot.X * (Mathf.Sin(buzz * 1.7f) * bumps) + rot.Y * (Mathf.Sin(buzz * 2.3f + 1) * bumps); at.Y = Mathf.Max(at.Y, Mathf.Max(U.GroundY(at) + .25f, Map.WaterLevel(U.P(at)) + .3f)); GlobalTransform = new Transform3D(rot * new Basis(Vector3.Back, tilt), at); Fov = Mathf.Lerp(Fov, v != null ? 60 + Mathf.Clamp(v.Speed * .34f, 0, 19) : Mathf.Lerp(64, 50, arm), Mathf.Min(1, dt * 4));
         }
     }
 
@@ -134,7 +141,7 @@ namespace MarlowBay
         }
         /// <summary>Rend au système la mémoire de travail d'un chargement : plusieurs centaines de Mo, précieux sur téléphone.</summary>
         static void Tidy() { GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, true, true); }
-        public void ApplySettings() { Quality.Apply(Save.Quality, Save.Fps60, World, Env, Finish, Cam, GetViewport()); AudioServer.SetBusVolumeDb(0, Save.Volume < .01f ? -80 : Mathf.LinearToDb(Save.Volume)); }
+        public void ApplySettings() { Vehicle.Helped = Save.SteerHelp; Quality.Apply(Save.Quality, Save.Fps60, World, Env, Finish, Cam, GetViewport()); AudioServer.SetBusVolumeDb(0, Save.Volume < .01f ? -80 : Mathf.LinearToDb(Save.Volume)); }
         Node3D Pillar(int color, float r, float h) { var k = new MeshKit(); for (int i = 0; i < 10; i++) { float a = i * Mathf.Pi / 5; k.Tube(new Vector3(Mathf.Cos(a) * r, 0, Mathf.Sin(a) * r), new Vector3(Mathf.Cos(a) * r, .5f, Mathf.Sin(a) * r), .06f, .06f, color, 4, true, true); } k.Loft(new Vector3(0, h, 0), Vector2.One * .05f, Vector2.One * .7f, .7f, Vector2.Zero, color, true); return k.Spawn("Marker", this, false); }
         void BuildMarkers()
         {
@@ -149,7 +156,7 @@ namespace MarlowBay
             var v = Player.Car; if (Input.TakeCam() && v != null) { Cam.Interior = !Cam.Interior; v.SetInterior(Cam.Interior); Cam.Yaw = Player.Heading; if (Cam.Interior) Cam.Pitch = 4; }
             if (v != null)
             {
-                bool back = Input.Brake && v.Forward < 1.5f; v.Throttle = Input.Gas ? 1 : back ? -.8f : 0; v.BrakeInput = Input.Brake && !back ? 1 : 0; v.Handbrake = Input.Handbrake; float turn = Mathf.Clamp(Input.Steer * Save.SteerSensitivity, -1, 1); v.Steer = turn * Mathf.Lerp(.55f, 1, Mathf.Abs(turn)); /* fin au centre, franc en butée */ if (v.IsAir) { v.Stick = Input.Move.Y; v.Lift = Input.Gas ? 1 : Input.Brake ? -1 : 0; v.Trigger = v.Spec.Armed && (Input.Fire || Input.Handbrake); if (v.Trigger) Guns.Cannon(v); }
+                bool back = Input.Brake && v.Forward < 1.5f; v.Throttle = Input.Gas ? 1 : back ? -.8f : 0; v.BrakeInput = Input.Brake && !back ? 1 : 0; v.Handbrake = Input.Handbrake; float turn = Mathf.Clamp(Input.Steer * Save.SteerSensitivity, -1, 1); v.Steer = turn * Mathf.Lerp(.4f, 1, Mathf.Abs(turn)); /* fin au centre, franc en butée */ if (v.IsAir) { v.Stick = Input.Move.Y; v.Lift = Input.Gas ? 1 : Input.Brake ? -1 : 0; v.Trigger = v.Spec.Armed && (Input.Fire || Input.Handbrake); if (v.Trigger) Guns.Cannon(v); }
                 if (v.Punctured && v.Speed > 15) v.Throttle = Mathf.Min(v.Throttle, 0);
                 if (Race.Hold) { v.Throttle = v.Steer = 0; v.BrakeInput = 1; v.Handbrake = false; }
                 if (v.Speed > 24 && !Race.Active && Police.SeesPlayer && Law.State == LawState.Clear && !v.IsBoat && !v.IsAir) { reckless += dt; if (reckless > 2.5f) { reckless = 0; Report(Crime.RecklessDriving, "Speeding past a patrol"); } } else reckless = Mathf.Max(0, reckless - dt);
@@ -289,6 +296,6 @@ namespace MarlowBay
             if (what == NotificationApplicationPaused && ready) { SaveNow(false); SaveFile.Flush(); } else if (what == NotificationWMCloseRequest) { if (ready) SaveNow(false); SaveFile.Flush(); GetTree().Quit(); } else if (what == NotificationWMGoBackRequest && ready) Hud.PauseMenu();
         }
         public override void _ExitTree() { if (I == this) I = null; }
-        public void NewGame() { Online.Leave(null); ready = false; SaveFile.Flush(); SaveFile.Erase(); SaveFile.Write(new SaveData { Quality = Save.Quality, AutoGfx = Save.AutoGfx, GfxTop = Save.GfxTop, Fps60 = Save.Fps60, Volume = Save.Volume, LookSensitivity = Save.LookSensitivity, SteerSensitivity = Save.SteerSensitivity, Nick = Save.Nick, Persona = Save.Persona, Server = Save.Server }); Trial.End(); GetTree().Paused = false; GetTree().ReloadCurrentScene(); }
+        public void NewGame() { Online.Leave(null); ready = false; SaveFile.Flush(); SaveFile.Erase(); SaveFile.Write(new SaveData { Quality = Save.Quality, AutoGfx = Save.AutoGfx, GfxTop = Save.GfxTop, Fps60 = Save.Fps60, Volume = Save.Volume, LookSensitivity = Save.LookSensitivity, SteerSensitivity = Save.SteerSensitivity, Wheel = Save.Wheel, SteerHelp = Save.SteerHelp, Nick = Save.Nick, Persona = Save.Persona, Server = Save.Server }); Trial.End(); GetTree().Paused = false; GetTree().ReloadCurrentScene(); }
     }
 }

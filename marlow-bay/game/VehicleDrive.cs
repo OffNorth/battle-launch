@@ -10,18 +10,18 @@ namespace MarlowBay
     /// </summary>
     public sealed partial class Vehicle
     {
-        float gas, shift, acrossG, alongG, roll3, squeal; readonly float[] slide = new float[4]; readonly Vector3[] contact = new Vector3[4]; readonly bool[] hard = new bool[4]; AudioStreamPlayer tyres;
+        float gas, shift, acrossG, alongG, roll3, squeal; readonly float[] slide = new float[4]; readonly Vector3[] contact = new Vector3[4]; readonly bool[] hard = new bool[4]; AudioStreamPlayer tyres, gust;
         /// <summary>Rapport engagé (-1 marche arrière, 0 à l'arrêt) et régime du moteur, de 0 à 1.</summary>
         public int Gear { get; private set; } public float Revs { get; private set; } public int Gears => Spec.Class switch { VehicleClass.Truck or VehicleClass.Bus or VehicleClass.Super or VehicleClass.Motorcycle => 6, VehicleClass.Classic or VehicleClass.Buggy => 4, _ => 5 };
         /// <summary>Accélération ressentie sur le côté et vers l'avant (m/s²) ; dérapage de l'essieu arrière, de 0 à 1.</summary>
-        public float Across => acrossG; public float Along => alongG; public float Sliding => Mathf.Max(slide[2], slide[3]);
+        public float Across => acrossG; /* hors du goudron */ public bool Dusty => grounded > 1 && !hard[2] && !hard[3]; public float Along => alongG; public float Sliding => Mathf.Max(slide[2], slide[3]);
         /// <summary>Part de la puissance passée aux roues arrière.</summary>
         float RearShare => Spec.Class switch { VehicleClass.Compact or VehicleClass.Van => .2f, VehicleClass.Suv or VehicleClass.Buggy or VehicleClass.Police => .55f, _ => 1 };
         bool Rugged => Spec.Rough || Spec.Class == VehicleClass.Buggy;
         float Reach(int gear) => Spec.TopSpeed * Boost * Mathf.Pow(gear / (float)Gears, .85f);
 
         /// <summary>Braquage maximal à cette vitesse : ce qu'il faut pour atteindre la limite des pneus, et un peu plus pour la sentir.</summary>
-        float Lock(float speed, float wet) => Mathf.Min(Spec.Steer, Mathf.RadToDeg(Mathf.Atan(Spec.Length * .62f * Spec.Grip * 11.6f * wet / Mathf.Max(1, speed * speed))) + (Bike ? 3 : 5.5f));
+        float Lock(float speed, float wet) => Mathf.Min(Spec.Steer, Mathf.RadToDeg(Mathf.Atan(Spec.Length * .62f * Spec.Grip * 11.6f * wet / Mathf.Max(1, speed * speed))) + (Bike ? 3 : 4.2f));
 
         /// <summary>Boîte automatique : un creux de couple à chaque passage, et le régime qui va avec.</summary>
         float Drivetrain(float fwd, float dt)
@@ -39,8 +39,8 @@ namespace MarlowBay
             // Garé et immobile : on coupe la physique jusqu'au prochain choc ou conducteur.
             if (!PlayerDriven && Spec.Class != VehicleClass.Police && Throttle == 0 && vel.Length() < .2f && up.Y > .9f) idle += dt; else idle = 0;
             float wet = Game.I != null ? 1 - .28f * Game.I.Weather.Wetness : 1, torque = Drivetrain(fwd, dt), lockNow = Lock(speed, wet), drift = speed > 4 ? Mathf.RadToDeg(Mathf.Atan2(vel.Dot(right3), Mathf.Max(1, fwd))) : 0, help = PlayerDriven && !Bike && fwd > 5 ? Mathf.Sign(drift) * Mathf.Max(0, Mathf.Abs(drift) - 4) * .62f : 0;
-            float aim = Mathf.Clamp(Steer * lockNow + help, -Spec.Steer - 6, Spec.Steer + 6), quick = !PlayerDriven ? 130 : Mathf.Abs(aim) < Mathf.Abs(steerNow) || aim * steerNow < 0 ? 190 : Mathf.Lerp(125, 48, Mathf.Clamp(speed / 34, 0, 1)); steerNow = Mathf.MoveToward(steerNow, aim, dt * quick);
-            grounded = 0; int solid = 0; var com = t * CenterOfMass; float rear = RearShare, push = alive ? gas > 0 ? gas * Spec.Accel * Boost * torque * Mathf.Clamp(1 - Mathf.Pow(Mathf.Max(0, fwd) / max, 3), 0, 1) : gas < 0 && fwd > -9 ? gas * Spec.Accel * .6f : 0 : 0;
+            float wheel = Follow(fwd, drift, lockNow, dt), aim = Mathf.Clamp(wheel + help, -Spec.Steer - 6, Spec.Steer + 6), quick = !PlayerDriven ? 130 : Mathf.Abs(aim) < Mathf.Abs(steerNow) || aim * steerNow < 0 ? Mathf.Lerp(190, 110, Mathf.Clamp(speed / 34, 0, 1)) : Mathf.Lerp(125, 36, Mathf.Clamp(speed / 34, 0, 1)); steerNow = Mathf.MoveToward(steerNow, aim, dt * quick);
+            grounded = 0; int solid = 0; var com = t * CenterOfMass; float rear = RearShare, push = alive ? gas > 0 ? gas * (1 - Ease) * Spec.Accel * Boost * torque * Mathf.Clamp(1 - Mathf.Pow(Mathf.Max(0, fwd) / max, 3), 0, 1) : gas < 0 && fwd > -9 ? gas * Spec.Accel * .6f : 0 : 0;
             for (int i = 0; i < 4; i++)
             {
                 slide[i] = 0; bool front = i < 2; var local = Bike ? new Vector3((i % 2 == 0 ? -1 : 1) * .16f, 0, (front ? -.36f : .36f) * Spec.Length) : WheelPos(i); local.Y = Spec.WheelRadius + rest * .65f; var top = t * local; if (up.Y < .3f) { compress[i] = 0; continue; }
@@ -53,7 +53,7 @@ namespace MarlowBay
                 // Le pneu travaille de plus en plus jusqu'à quelques degrés de dérive, puis lâche doucement.
                 float angle = Mathf.RadToDeg(Mathf.Atan2(Mathf.Abs(cross), Mathf.Abs(along) + 1.2f)), peak = (Bike ? 5 : front ? 7 : 5.6f) * (paved ? 1 : 1.5f), x = angle / peak, bite = x < 1 ? x * (2 - x) : Mathf.Max(.8f, 1 - .055f * (x - 1)); bite = Mathf.Lerp(1, bite, Mathf.Clamp((speed - 3) / 5, 0, 1)); float lat = -Mathf.Sign(cross) * Mathf.Min(Mathf.Abs(cross) * Mass / 4 / dt * .55f, most * bite);
                 float spare = Mathf.Sqrt(Mathf.Max(0, most * most - lat * lat * (PlayerDriven && !Handbrake ? 1 : .72f))), lon = Mathf.Clamp(push * Mass * .5f * (front ? 1 - rear : rear), -spare, spare); bool spin2 = push * Mass * .5f * (front ? 1 - rear : rear) > spare * .98f;
-                float brake = (Mathf.Max(BrakeInput, Handbrake && !front ? .8f : 0) * Spec.Brake + (Mathf.Abs(gas) < .05f ? .8f : 0)) * Mass / 4, stop = Mathf.Clamp(along * Mass / 4 / dt * .6f, -brake, brake); lon -= Mathf.Clamp(stop, -spare, spare);
+                float brake = (Mathf.Max(Mathf.Max(BrakeInput, Ease * .75f), Handbrake && !front ? .8f : 0) * Spec.Brake + (Mathf.Abs(gas) < .05f ? speed < 1.2f && PlayerDriven ? 5 : .8f : 0)) /* sans gaz ni vitesse, la voiture tient la côte */ * Mass / 4, stop = Mathf.Clamp(along * Mass / 4 / dt * .6f, -brake, brake); lon -= Mathf.Clamp(stop, -spare, spare);
                 var f = new Vector2(lat, lon).LimitLength(most); var at = foot.Lerp(top, .45f); s.ApplyForce(n * load + side * f.X + dir * f.Y, at - t.Origin);
                 float a = Mathf.Clamp((angle - peak * 1.5f) / 11, 0, 1) * Mathf.Clamp((speed - 3) / 5, 0, 1); if (Handbrake && !front && speed > 4) a = Mathf.Max(a, .75f); if (spin2 && speed < 9 && gas > .8f) a = Mathf.Max(a, .55f); if (BrakeInput > .8f && speed > 7 && brake > spare * .9f) a = Mathf.Max(a, .4f); slide[i] = a;
             }
@@ -61,11 +61,11 @@ namespace MarlowBay
             if (grounded > 1 && (!Handbrake || Bike) && speed > 5)
             {
                 // Stabilité : le lacet se rapproche de ce que demande le volant, dans la limite de l'adhérence.
-                float can = Spec.Grip * wet * 11 * (solid > 1 || Rugged ? 1 : .74f) / speed, want = Mathf.Clamp(fwd * Mathf.Tan(Mathf.DegToRad(Steer * lockNow)) / (Spec.Length * .62f), -can, can), have = -s.AngularVelocity.Dot(up); Twist(s, -up * (want - have) * (Bike ? 8 : 3.6f));
+                float can = Spec.Grip * wet * 11 * (solid > 1 || Rugged ? 1 : .74f) / speed, want = Mathf.Clamp(fwd * Mathf.Tan(Mathf.DegToRad(wheel)) / (Spec.Length * .62f), -can, can), have = -s.AngularVelocity.Dot(up); Twist(s, -up * (want - have) * (Bike ? 8 : 3.6f));
             }
             else if (Handbrake && PlayerDriven && speed > 6 && grounded > 1) Twist(s, -up * (Steer * 1.1f * Mathf.Clamp(speed / 14, 0, 1) + s.AngularVelocity.Dot(up) * .9f));
             // Au-delà d'une trentaine de degrés, une main invisible retient l'arrière : on glisse, on ne part pas en toupie.
-            float free = Bike ? 9 : 24; if ((PlayerDriven || Bike) && grounded > 1 && fwd > 4 && Mathf.Abs(drift) > free) Twist(s, -up * Mathf.Sign(drift) * Mathf.Min(1, (Mathf.Abs(drift) - free) / 18) * (Bike ? 22 : 7));
+            float free = Bike ? 9 : 24; if ((PlayerDriven || Bike) && grounded > 1 && fwd > 4 && Mathf.Abs(drift) > free) Twist(s, -up * Mathf.Sign(drift) * Mathf.Min(1, (Mathf.Abs(drift) - free) / 18) * (Bike ? 22 : 7)); if (PlayerDriven && !Bike && grounded > 1 && fwd > 1 && Mathf.Abs(drift) > 20) { float yaw = -s.AngularVelocity.Dot(up), away = -Mathf.Sign(drift); if (yaw * away > 0) Twist(s, up * yaw * Mathf.Min(1, (Mathf.Abs(drift) - 20) / 14) * 7); } /* et le lacet qui creuse encore la glissade s'éteint */
             if (Bike || grounded == 0) { var fix = up.Cross(Vector3.Up) * (Bike ? 38 : 2); if (Bike) fix -= fwd3 * s.AngularVelocity.Dot(fwd3) * 9; if (Bike && grounded == 0) fix -= right3 * s.AngularVelocity.Dot(right3) * 3; Twist(s, fix); }
             if (PlayerDriven && up.Y < .3f && vel.Length() < 2) { s.Transform = new Transform3D(new Basis(Vector3.Up, -Mathf.DegToRad(U.Yaw(t.Basis))), t.Origin + Vector3.Up * .8f); s.AngularVelocity = Vector3.Zero; }
             if (t.Origin.Y < Map.WaterLevel(U.P(t.Origin)) - .8f) { Damage(dt * 25); s.ApplyCentralForce(-vel * 1.5f * Mass); }
@@ -80,7 +80,7 @@ namespace MarlowBay
             {
                 float v = Speed; for (int i = Bike ? 1 : 0; i < 4; i += Bike ? 2 : 1) { bool on = compress[i] > 0; float a = on ? slide[i] : 0; int id = Id * 4 + i; if (a > .22f && hard[i]) { fx.Skid(id, contact[i], Bike ? .12f : .2f, a); if (i > 1) fx.Smoke(contact[i], a, true, LinearVelocity); } else fx.Lift(id); if (on && !hard[i] && v > 6 && i > 1) fx.Smoke(contact[i], Mathf.Clamp(v / 26 + slide[i] * .5f, 0, 1), false, LinearVelocity); if (hard[i]) loud = Mathf.Max(loud, a); }
             }
-            if (!PlayerDriven) { if (tyres != null) Sfx.Volume(tyres, 0); return; } squeal = Mathf.Lerp(squeal, loud > .2f ? loud : 0, U.Exp(10, dt)); if (squeal > .02f && tyres == null) tyres = Sfx.Loop(this, Sfx.SquealLoop); if (tyres != null) { Sfx.Volume(tyres, squeal * .3f); tyres.PitchScale = .85f + Mathf.Clamp(Speed / 60, 0, .35f) + squeal * .1f; }
+            if (!PlayerDriven) { if (tyres != null) Sfx.Volume(tyres, 0); if (gust != null) Sfx.Volume(gust, 0); return; } float air = IsAir ? 0 : Mathf.Clamp((Speed - 14) / 50, 0, 1); if (air > 0 && gust == null) gust = Sfx.Loop(this, Sfx.Wind); if (gust != null) { Sfx.Volume(gust, air * (Bike ? .3f : .2f)); gust.PitchScale = .8f + air * .7f; } squeal = Mathf.Lerp(squeal, loud > .2f ? loud : 0, U.Exp(10, dt)); if (squeal > .02f && tyres == null) tyres = Sfx.Loop(this, Sfx.SquealLoop); if (tyres != null) { Sfx.Volume(tyres, squeal * .3f); tyres.PitchScale = .85f + Mathf.Clamp(Speed / 60, 0, .35f) + squeal * .1f; }
         }
     }
 
@@ -114,6 +114,6 @@ namespace MarlowBay
 
     public static partial class Sfx
     {
-        static AudioStreamWav squealing; public static AudioStreamWav SquealLoop { get { if (squealing != null) return squealing; float y = 0; return squealing = Make(.8f, true, t => { y += (Hiss(t, 14000) - y) * .3f; float w = Mathf.Sin(Mathf.Tau * 5 * t) * 6; return (.32f * Mathf.Sin(Mathf.Tau * 860 * t + w) + .2f * Mathf.Sin(Mathf.Tau * 1130 * t - w) + .12f * Mathf.Sin(Mathf.Tau * 1720 * t)) * .8f + y * .35f; }); } }
+        static AudioStreamWav wind; public static AudioStreamWav Wind => wind ??= Noise(.12f); static AudioStreamWav squealing; public static AudioStreamWav SquealLoop { get { if (squealing != null) return squealing; float y = 0; return squealing = Make(.8f, true, t => { y += (Hiss(t, 14000) - y) * .3f; float w = Mathf.Sin(Mathf.Tau * 5 * t) * 6; return (.32f * Mathf.Sin(Mathf.Tau * 860 * t + w) + .2f * Mathf.Sin(Mathf.Tau * 1130 * t - w) + .12f * Mathf.Sin(Mathf.Tau * 1720 * t)) * .8f + y * .35f; }); } }
     }
 }
