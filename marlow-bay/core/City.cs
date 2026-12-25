@@ -90,7 +90,10 @@ namespace MarlowBay.Core
             for (int j = 0; j < BlocksZ; j++) for (int i = 0; i < BlocksX; i++) { var c = new P2(Map.MinX + (i + .5f) * Size, Map.MinZ + (j + .5f) * Size); Blocks.Add(new Block { Id = Blocks.Count, I = i, J = j, Center = c, District = DistrictAt(c) }); }
             for (int k = 0; k < 3; k++) { float a = k == 0 ? -.565f : k == 1 ? -.54f : .1f; var d = new P2((float)Math.Cos(a), -(float)Math.Sin(a)); var o = new P2(Map.BayX, Map.BayZ) - d * (Map.BayR - Map.Beach + 19.5f); Docks.Add(new Dock { Root = o, Dir = d }); }
             BoatDocks = Docks.ConvertAll(d => d.Root + d.Dir * 34 + new P2(-d.Dir.Z, d.Dir.X) * 4.6f).ToArray();
-            Landmarks(new Rng(seed + 11)); foreach (var c in new[] { RoadClass.Boulevard, RoadClass.Avenue, RoadClass.Street, RoadClass.Lane }) foreach (var r in Map.Roads) if (r.Class == c) for (int side = -1; side <= 1; side += 2) Row(r, side, new Rng(seed + r.Id * 97 + side));
+            Landmarks(new Rng(seed + 11)); foreach (bool fresh in new[] { false, true }) foreach (var c in new[] { RoadClass.Boulevard, RoadClass.Avenue, RoadClass.Street, RoadClass.Lane }) foreach (var r in Map.Roads) if (r.Class == c && r.Fresh == fresh) for (int side = -1; side <= 1; side += 2) Row(r, side, new Rng(seed + r.Seed * 97 + side));
+            // Le raccordement du circuit a pris la place d'une ferme : une ferme de la nouvelle avenue reprend son numéro, et tous les autres lieux
+            // gardent le leur. Les vies déjà enregistrées, qui désignent les maisons par numéro, restent justes.
+            const int Gone = 557; int added = Lots.FindIndex(l => l.Road.Fresh); if (added > Gone) { var l = Lots[added]; Lots.RemoveAt(added); Lots.Insert(Gone, l); }
             for (int i = 0; i < Lots.Count; i++) Lots[i].Id = i;
             Assign(LotKind.Police, District.Downtown, "Bay Constabulary", 0); Assign(LotKind.Police, District.Shopping, "Market Mile Station", 3); Assign(LotKind.Police, District.OldTown, "Old Quay Station", 7);
             Assign(LotKind.Hospital, District.Campus, "Campus Infirmary", 4); Assign(LotKind.Hospital, District.Nightlife, "Lantern Night Clinic", 2); Assign(LotKind.Garage, District.OldTown, "Cobble Lane Garage", 14); Assign(LotKind.Dealership, District.Industrial, "Foundry Motors", 5); Assign(LotKind.Clothes, District.OldTown, "Quayside Vintage", 20);

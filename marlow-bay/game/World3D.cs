@@ -77,7 +77,7 @@ namespace MarlowBay
         // ---- Dessin d'un carreau ----------------------------------------------------------
         Draft Sketch(Block b)
         {
-            var d = new Draft(b, fine) { K = Kit(), G = Kit(), R = new Rng(b.Id * 31 + 9) }; d.K.Grove = new(); Ground(d); Streets(d); Paint(d); Bridges(d); Lamps(d); Furnish(d); Isles(d); Lots(d); Fields(d); Wilds(d); foreach (var (at, to) in cranes) if (d.Has(at)) { d.K.Stand(V3(at, City.Bed(at, out _)), new Vector3(-to.Z, 0, to.X)); Quarter(d, d.K.O); Crane(d.K, Vector3.Zero, d.Solid); d.K.Rest(); }
+            var d = new Draft(b, fine) { K = Kit(), G = Kit(), R = new Rng(b.Id * 31 + 9) }; d.K.Grove = new(); Ground(d); Streets(d); Paint(d); Bridges(d); Lamps(d); Gantries(d); Furnish(d); Isles(d); Lots(d); Fields(d); Wilds(d); foreach (var (at, to) in cranes) if (d.Has(at)) { d.K.Stand(V3(at, City.Bed(at, out _)), new Vector3(-to.Z, 0, to.X)); Quarter(d, d.K.O); Crane(d.K, Vector3.Zero, d.Solid); d.K.Rest(); }
             d.K.Cook(); d.G.Cook(); return d;
         }
         /// <summary>Contrôle : le sol solide doit suivre la hauteur calculée sur toutes les voies. Rend les bosses et les trous (écart, lieu).</summary>
@@ -107,7 +107,7 @@ namespace MarlowBay
         {
             var g = d.K.Spawn(name ?? "Near" + d.B.Id, this); d.G.Spawn("Ground", g, false); var body = new StaticBody3D { CollisionLayer = U.World, CollisionMask = 0 };
             if (d.Faces.Count > 0) { var f = d.Faces.ToArray(); for (int i = 0; i < f.Length; i++) f[i].Z = -f[i].Z; var s = new ConcavePolygonShape3D { BackfaceCollision = true }; s.SetFaces(f); body.AddChild(new CollisionShape3D { Shape = s }); }
-            Solids(body, d.Boxes); g.AddChild(body); if (d.K.Grove is { Count: > 0 }) Plant(g, d.K.Grove, d.B, true); foreach (var (text, at, dir, width, dark) in d.Signs) g.AddChild(new Label3D { Text = text, Font = Hud.Bold, FontSize = 64, PixelSize = Mathf.Min(.011f, width / (text.Length * 44f)), Modulate = dark ? new Color(1, .95f, .82f) : new Color(.08f, .12f, .15f), OutlineSize = dark ? 12 : 0, OutlineModulate = new Color(.08f, .12f, .15f), VisibilityRangeEnd = 70, DoubleSided = false, Transform = new Transform3D(Mirror(new Basis(Vector3.Up.Cross(dir), Vector3.Up, dir)) * new Basis(Vector3.Up, Mathf.Pi), new Vector3(at.X, at.Y, -at.Z)), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+            Solids(body, d.Boxes); g.AddChild(body); if (d.K.Grove is { Count: > 0 }) Plant(g, d.K.Grove, d.B, true); foreach (var (text, at, dir, width, dark) in d.Signs) g.AddChild(new Label3D { Text = text, Font = Hud.Bold, FontSize = 64, PixelSize = Mathf.Min(.011f, width / (text.Length * 44f)), Modulate = dark ? new Color(1, .95f, .82f) : new Color(.08f, .12f, .15f), OutlineSize = dark ? 12 : 0, OutlineModulate = new Color(.08f, .12f, .15f), VisibilityRangeEnd = width > 8 ? 150 : 70, DoubleSided = false, Transform = new Transform3D(Mirror(new Basis(Vector3.Up.Cross(dir), Vector3.Up, dir)) * new Basis(Vector3.Up, Mathf.Pi), new Vector3(at.X, at.Y, -at.Z)), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
             return g;
         }
         /// <summary>Même rotation, du repère de dessin (z nord) au repère du moteur (z sud).</summary>

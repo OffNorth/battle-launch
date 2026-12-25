@@ -26,6 +26,15 @@ namespace MarlowBay
             Sit(Seated(crew % 5, true, law), Seat.Position); int extra = crew / Faces % 7; if (Spec.Class == VehicleClass.Bus) { Sit(Load(crew % 3), Vector3.Zero); return; }
             if (extra < 3 || law && extra < 5) Sit(Seated((crew * 5 + 3) % Faces, false, law), Seat.Position * new Vector3(-1, 1, 1));
         }
+        /// <summary>Prépare pendant le chargement les modèles et les conducteurs que l'on croisera : fabriqués en pleine rue, ils coûtaient chacun un à-coup.</summary>
+        public static IEnumerable<int> Warm(Node at, string[] traffic)
+        {
+            if (!Art.Rich) yield break; var clock = System.Diagnostics.Stopwatch.StartNew(); bool Late() { if (clock.ElapsedMilliseconds < 14) return false; clock.Restart(); return true; } bool first = true;
+            foreach (var s in Catalog.Vehicles)
+            {
+                if (s.Class is VehicleClass.Plane or VehicleClass.Helicopter or VehicleClass.Boat) continue; var v = Create(at, s, 0, Vector3.Down * 400, 0); if (Late()) yield return 0; if (Array.IndexOf(traffic, s.Id) >= 0 && !v.Bike) { for (int i = 0; i < (first ? Faces : 5); i++) { v.Crew(i); if (Late()) yield return 0; } first = false; } v.QueueFree();
+            }
+        }
         ArrayMesh Seated(int look, bool wheel, bool law)
         {
             int car = Array.IndexOf(Catalog.Vehicles, Spec), key = look + (wheel ? 2000 + car * 20 : 100) + (law ? 200 : 0); if (crews.TryGetValue(key, out var m)) return m;

@@ -46,7 +46,7 @@ namespace MarlowBay
         /// <summary>Usure et réseaux : rustines, fissures colmatées au goudron, regards, avaloirs.</summary>
         static void Wear(Draft d, Ribbon b)
         {
-            if (!d.G.Rich) return; var r = b.R; var g = new Rng(r.Id * 131 + 17); var tar = new Ink(0x3A3B3D, Surf.Asphalt, 1.2f); var iron = new Ink(0x4A4B4C, Surf.Steel, 2.6f, .6f); var k = d.G; d.G.At(1, true, () =>
+            if (!d.G.Rich) return; var r = b.R; var g = new Rng(r.Seed * 131 + 17); var tar = new Ink(0x3A3B3D, Surf.Asphalt, 1.2f); var iron = new Ink(0x4A4B4C, Surf.Steel, 2.6f, .6f); var k = d.G; d.G.At(1, true, () =>
             {
                 for (float s = r.TrimA + 9; s < r.Length - r.TrimB - 9; s += g.Range(14f, 30f))
                 {
@@ -107,7 +107,7 @@ namespace MarlowBay
             lamps.Clear(); lampsAt = new List<LampPost>[City.Blocks.Count]; foreach (var b in fine.Ribbons)
             {
                 var r = b.R; if (r.Class == RoadClass.Track || r.Class == RoadClass.Ramp) continue; bool fast = r.Class == RoadClass.Highway, both = r.Class >= RoadClass.Avenue; float gap = fast ? 46 : r.Class == RoadClass.Lane ? 26 : 33, a = r.TrimA + 5, z = r.Length - r.TrimB - 5; if (fast) { a = 0; z = r.Length; } if (z - a < 8) continue; int n = Math.Max(1, Mathf.RoundToInt((z - a) / gap));
-                for (int i = 0; i < n; i++) foreach (int e in new[] { -1, 1 }) { if (!both && (i + r.Id) % 2 == (e > 0 ? 1 : 0)) continue; float s = a + (i + .5f) * (z - a) / n; float o = fast ? .1f : r.Half + .55f; if (fast) { var c = b.At(s, 0); lamps.Add(new LampPost { Foot = c + Vector3.Up * .85f, Dir = V3(r.At(s, e) - r.At(s), 0).Normalized(), Tall = true }); continue; } var p = b.Side(s, e * o); lamps.Add(new LampPost { Foot = p, Dir = V3(r.At(s) - r.At(s, e), 0).Normalized() }); }
+                for (int i = 0; i < n; i++) foreach (int e in new[] { -1, 1 }) { if (!both && (i + r.Seed) % 2 == (e > 0 ? 1 : 0)) continue; float s = a + (i + .5f) * (z - a) / n; float o = fast ? .1f : r.Half + .55f; if (fast) { var c = b.At(s, 0); lamps.Add(new LampPost { Foot = c + Vector3.Up * .85f, Dir = V3(r.At(s, e) - r.At(s), 0).Normalized(), Tall = true }); continue; } var p = b.Side(s, e * o); lamps.Add(new LampPost { Foot = p, Dir = V3(r.At(s) - r.At(s, e), 0).Normalized() }); }
             }
             foreach (var z in fine.Plazas) if (z != null && z.N.Kind == NodeKind.Round) for (int i = 0; i < 4; i++) { float g = i * Mathf.Tau / 4 + .6f; var dir = new Vector3(Mathf.Cos(g), 0, Mathf.Sin(g)); var p = V3(z.N.Pos, 0) + dir * (z.N.Ri - 1.1f); p.Y = Mathf.Lerp(z.Y, Map.Terrain(Flat2(p)), .9f) + .2f; lamps.Add(new LampPost { Foot = p, Dir = dir }); }
             foreach (var l in lamps) { int t = Net.Tile(Flat2(l.Foot)); if (t >= 0) (lampsAt[t] ??= new()).Add(l); }
@@ -120,6 +120,25 @@ namespace MarlowBay
                 else if (k.Rich) k.Lamp(Vector3.Zero, Vector3.Back); else { k.Tube(Vector3.Zero, Vector3.Up * 6, .09f, .06f, 0x3A4147, 5, false); k.Box(new Vector3(0, 6, .7f), new Vector3(.18f, .1f, 1.5f), 0x3A4147); k.Box(new Vector3(0, 5.92f, 1.2f), new Vector3(.3f, .08f, .55f), 0xFFE2B0, true); }
                 if (!p.Tall) d.Solid(0, 3, 0, .25f, 6, .25f); k.Rest();
             }
+        }
+        /// <summary>Grands panneaux de l'autoroute : la sortie annoncée 170 m avant, puis rappelée là où la bretelle s'écarte.</summary>
+        void Gantries(Draft d)
+        {
+            if (!d.Net.Fine) return; var m = Map.Motorway; foreach (var r in Map.Roads)
+            {
+                if (r.Class != RoadClass.Ramp || Map.Nodes[r.A].Kind != NodeKind.Gore) continue; m.Project(r.P[0], out float s, out _); m.Project(r.P[^1], out float to, out _); int way = to > s ? 1 : -1; string place = Leads(r);
+                Panel(d, m, s - way * 170, way, place, "EXIT  170 m"); Panel(d, m, s + way * 34, way, place, "EXIT", 3.4f);
+            }
+            // Au bout du raccordement, la direction du circuit.
+            var link = Map.Roads.Find(r => r.Fresh && r.Class == RoadClass.Avenue && P2.Distance(Map.Nodes[r.B].Pos, new P2(-222, 62)) < 30); if (link != null) { float s = link.Length - link.TrimB - 12; var p = link.At(s, link.Half + link.Walk + 4.6f); Board(d, p.X, p.Z, Map.Terrain(p), V3(link.Dir(s) * -1, 0), "< CAPE SPEEDWAY", 0x24564A); }
+        }
+        /// <summary>Où mène une sortie : le lieu connu le plus proche de son rond-point.</summary>
+        static string Leads(Road exit) { var p = exit.P[^1]; return p.X < 60 && p.Z < 400 ? "CAPE SPEEDWAY" : p.Z < 0 ? "SOUTH CAPE" : p.X < 400 ? "BEACON RIDGE" : "NORTHCAPE"; }
+        static void Panel(Draft d, Road m, float s, int way, string place, string note, float extra = 0)
+        {
+            if (s < 40 || s > m.Length - 40) return; float o = way * (m.Half + m.Walk + 1.8f + extra); var p = m.At(s, o); if (!d.Has(p)) return; float y = m.Level(s), low = Map.Bed(p).Y - y; var k = d.K; Put(d, p.X, p.Z, y, V3(m.Dir(s) * -way, 0)); var green = new Ink(0x24564A, Surf.PaintMetal, 1.1f);
+            foreach (int e in new[] { -1, 1 }) { k.Tube(new Vector3(e * 3.1f, low - .6f, -.12f), new Vector3(e * 3.1f, 7.4f, -.12f), .15f, .12f, Posts, 8); d.Solid(e * 3.1f, 3, -.12f, .35f, 9, .35f); } k.Box(new Vector3(0, 6, 0), new Vector3(9.4f, 2.9f, .12f), green); foreach (int e in new[] { -1, 1 }) k.Box(new Vector3(0, 6 + e * 1.36f, .03f), new Vector3(9.2f, .07f, .1f), 0xF1ECE0); foreach (int e in new[] { -1, 1 }) k.Box(new Vector3(e * 4.57f, 6, .03f), new Vector3(.07f, 2.78f, .1f), 0xF1ECE0);
+            var face = V3(m.Dir(s) * -way, 0); d.Signs.Add((place, k.M * new Vector3(0, 6.5f, .13f) + k.O, face, 8.6f, true)); d.Signs.Add((note, k.M * new Vector3(0, 5.4f, .13f) + k.O, face, 8.4f, true)); k.Rest();
         }
         static void Quarter(Draft d, Vector3 p) => d.K.Zone = (p.X < d.B.Center.X ? 0 : 1) + (p.Z < d.B.Center.Z ? 0 : 2);
 
@@ -134,14 +153,14 @@ namespace MarlowBay
                 if (r.Class == RoadClass.Boulevard) Median(d, b);
                 for (int side = -1; side <= 1; side += 2)
                 {
-                    var g = new Rng(r.Id * 97 + side * 31 + 500); int n = 0; for (float s = a + 2; s < z; s += 8.2f, n++)
+                    var g = new Rng(r.Seed * 97 + side * 31 + 500); int n = 0; for (float s = a + 2; s < z; s += 8.2f, n++)
                     {
                         float roll = g.Value(), pick = g.Value(), jit = g.Range(-.5f, .5f); int col = g.Range(0, 1 << 16); var at = b.Side(s, side * (r.Half + .85f)); if (!d.Has(at) || r.Bridge(s) || r.Bridge(Math.Max(0, s - 3)) || r.Bridge(s + 3)) continue; bool near = false; foreach (var l in lamps2(d.B.Id)) if (l.Foot.DistanceTo(at) < 2.6f) near = true; foreach (var l in City.Close(d.B)) if (l.Road == r && l.Side == side && Math.Abs(l.S - s) < 1.7f) near = true; if (near) continue;
                         if (!net.Fine) { if (!lane && n % 2 == 0) k.Tree(at, Palms(City.DistrictAt(Flat2(at))), new Rng(g.Range(1, 1 << 20))); continue; } // au loin : les arbres seulement
                         Quarter(d, at); k.Stand(at, V3(r.At(s) - r.At(s, side), 0)); bool palms = Palms(City.DistrictAt(Flat2(at))); if (lane) { if (n % 3 == 1) Prop(d, town, pick, col, true, k); k.Rest(); continue; }
                         if (n % 2 == 0) Pit(k, palms, g.Range(1, 1 << 20)); else if (roll < (Busy(town) ? .62f : .24f)) Prop(d, town, pick, col, r.Walk < 3.4f, k); k.Rest();
                     }
-                    if (net.Fine && Busy(town) && z - a > 34 && (r.Id + side) % 3 == 0) { float s = a + (z - a) * .5f; var at = b.Side(s, side * (r.Half + r.Walk - .8f)); if (d.Has(at) && !r.Bridge(s)) { bool door = false; foreach (var l in City.Close(d.B)) if (l.Road == r && l.Side == side && Math.Abs(l.S - s) < 3.4f) door = true; if (!door) { Quarter(d, at); k.Stand(at, V3(r.At(s) - r.At(s, side), 0)); if ((r.Id & 1) == 0) Shelter(d, k, r.Id); else Kiosk(d, k, r.Id); k.Rest(); } } }
+                    if (net.Fine && Busy(town) && z - a > 34 && (r.Seed + side) % 3 == 0) { float s = a + (z - a) * .5f; var at = b.Side(s, side * (r.Half + r.Walk - .8f)); if (d.Has(at) && !r.Bridge(s)) { bool door = false; foreach (var l in City.Close(d.B)) if (l.Road == r && l.Side == side && Math.Abs(l.S - s) < 3.4f) door = true; if (!door) { Quarter(d, at); k.Stand(at, V3(r.At(s) - r.At(s, side), 0)); if ((r.Id & 1) == 0) Shelter(d, k, r.Id); else Kiosk(d, k, r.Id); k.Rest(); } } }
                 }
             }
         }
@@ -159,7 +178,7 @@ namespace MarlowBay
                 float a = s0 + (s1 - s0) * i / n, c = s0 + (s1 - s0) * (i + 1) / n; Vector3 P(float s, float o, float up) => b.At(s, o, up); var mid = P((a + c) * .5f, 0, 0); if (!d.Has(mid)) continue; if (!fine) { d.G.Quad(P(a, -W, .1f), P(c, -W, .1f), P(c, W, .1f), P(a, W, .1f), lawn); for (float s = a + 3; s < c; s += 12) if (!r.Bridge(s)) k.Tree(P(s, 0, .1f), true, new Rng(r.Id * 57 + (int)s)); continue; }
                 foreach (int e in new[] { -1, 1 }) { var o = V3(r.At(a, e) - r.At(a), 0).Normalized(); d.Wall(kerb, P(a, e * W, .17f), P(c, e * W, .17f), P(a, e * W, -.03f).Y, P(c, e * W, -.03f).Y, o, kerb.Rgb, kerb.Rgb); float w0 = e * W, w1 = e * (W - .2f); var q = new[] { P(a, Math.Min(w0, w1), .17f), P(c, Math.Min(w0, w1), .17f), P(c, Math.Max(w0, w1), .17f), P(a, Math.Max(w0, w1), .17f) }; d.G.Quad(q[0], q[1], q[2], q[3], kerb); }
                 d.G.Quad(P(a, -W + .2f, .16f), P(c, -W + .2f, .16f), P(c, 0, .26f), P(a, 0, .26f), lawn); d.G.Quad(P(a, 0, .26f), P(c, 0, .26f), P(c, W - .2f, .16f), P(a, W - .2f, .16f), lawn);
-                Quarter(d, mid); var g = new Rng(r.Id * 57 + i); if (r.Bridge((a + c) * .5f)) continue; if (i % 2 == 0) { k.Stand(P((a + c) * .5f, 0, .24f), Vector3.Back); k.Tree(Vector3.Zero, true, g); d.Solid(0, 1.5f, 0, .3f, 3, .3f); k.Rest(); } else k.At(1, true, () => { for (int q = 0; q < 3; q++) { var p = P(a + (c - a) * (q + .5f) / 3, g.Range(-.5f, .5f), .42f); if ((i + q) % 3 == 0) k.Flowers(p, new Vector3(.5f, .36f, .5f), g.Pick(new[] { 0xD9552B, 0xB8508A, 0xE0A030 })); else k.Bush(p, new Vector3(.55f, .42f, .55f), 0x4C7F3C); } });
+                Quarter(d, mid); var g = new Rng(r.Seed * 57 + i); if (r.Bridge((a + c) * .5f)) continue; if (i % 2 == 0) { k.Stand(P((a + c) * .5f, 0, .24f), Vector3.Back); k.Tree(Vector3.Zero, true, g); d.Solid(0, 1.5f, 0, .3f, 3, .3f); k.Rest(); } else k.At(1, true, () => { for (int q = 0; q < 3; q++) { var p = P(a + (c - a) * (q + .5f) / 3, g.Range(-.5f, .5f), .42f); if ((i + q) % 3 == 0) k.Flowers(p, new Vector3(.5f, .36f, .5f), g.Pick(new[] { 0xD9552B, 0xB8508A, 0xE0A030 })); else k.Bush(p, new Vector3(.55f, .42f, .55f), 0x4C7F3C); } });
             }
         }
         /// <summary>Petit mobilier choisi selon le quartier : corbeille, borne, jardinière, boîte aux lettres, banc.</summary>

@@ -16,6 +16,11 @@ namespace MarlowBay
         {
             if (idx.Count > 0) RenderingServer.CanvasItemAddTriangleArray(on.GetCanvasItem(), idx.ToArray(), pts.ToArray(), cols.ToArray()); foreach (var x in texts) on.DrawString(x.f, x.p + new Vector2(1.5f, 2), x.t, x.a, x.w, x.size, new Color(0, 0, 0, .5f * x.k.A)); foreach (var x in texts) on.DrawString(x.f, x.p, x.t, x.a, x.w, x.size, x.k); Begin(null);
         }
+        /// <summary>Garde ce qui vient d'être dessiné dans un maillage, à renvoyer tel quel aux images suivantes.</summary>
+        public static ArrayMesh Keep()
+        {
+            var m = new ArrayMesh(); if (idx.Count > 0) { var a = new Godot.Collections.Array(); a.Resize((int)Mesh.ArrayType.Max); a[(int)Mesh.ArrayType.Vertex] = pts.ToArray(); a[(int)Mesh.ArrayType.Color] = cols.ToArray(); a[(int)Mesh.ArrayType.Index] = idx.ToArray(); m.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, a); } Begin(null); return m;
+        }
         public static void Text(Font f, Vector2 p, string t, int size, Color k, HorizontalAlignment a, float w) => texts.Add((f, p, t, size, k, a, w));
         static int V(Vector2 p, Color c) { pts.Add(p); cols.Add(c); return pts.Count - 1; }
         static void Tri(int a, int b, int c) { idx.Add(a); idx.Add(b); idx.Add(c); }

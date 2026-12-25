@@ -57,9 +57,14 @@ void fragment() {
 	vec4 r = mix(vec4(bay * 0.5 - 1.05, 0.9, bay * 0.5 + 1.05, 2.85), vec4(0.06, 0.62, bay - 0.06, 3.42), curtain); r = mix(r, vec4(0.22, 0.42, bay - 0.22, 2.95), low); r.w = min(r.w, fh - 0.3); r = mix(r, vec4(0.05, 0.05, bay - 0.05, fh - 0.05), plain); low = max(low, wide);
 	float any = max(plain, step(cell.y, rows - 0.5) * step(0.0, cell.y)), deep = mix(mix(0.17, 0.05, curtain), 0.05, plain), dress = any * (1.0 - curtain) * (1.0 - plain);
 
+	// Part de fenêtre dans ce pixel, connue d'abord : on ne calcule ni le mur caché par une vitre, ni la pièce derrière un mur plein.
+	// De très loin les fenêtres sont plus fines qu'un pixel : on passe à leur moyenne.
+	float open = any * inside(p, r, w), blur = smoothstep(0.7, 2.2, max(w.x, w.y)), mean = (r.z - r.x) * (r.w - r.y) / (bay * fh); open = mix(open, any * mean, blur);
+
 	// Mur : matière scannée, joints, encadrement, coulures.
-	vec2 uv = vec2(UV.x, -UV.y) / tile[int(layer)]; vec3 c = to_lin(texture(tex_color, vec3(uv, layer)).rgb) * 4.0, rel = texture(tex_relief, vec3(uv, layer)).rgb;
-	float macro = lin1(texture(tex_color, vec3(UV * 0.043 + seed * 0.37, 4.0)).g) * 4.0, streak = lin1(texture(tex_color, vec3(UV.x * 0.31 + seed * 0.21, UV.y * 0.022, 4.0)).g) * 4.0;
+	vec2 uv = vec2(UV.x, -UV.y) / tile[int(layer)], ux = dFdx(uv), uy = dFdy(uv), sv = vec2(UV.x * 0.31 + seed * 0.21, UV.y * 0.022), sx = dFdx(sv), sy = dFdy(sv); vec3 c = vec3(1.0), rel = vec3(0.5); float streak = 0.0;
+	if (open < 1.0) { c = to_lin(textureGrad(tex_color, vec3(uv, layer), ux, uy).rgb) * 4.0; rel = textureGrad(tex_relief, vec3(uv, layer), ux, uy).rgb; streak = lin1(textureGrad(tex_color, vec3(sv, 4.0), sx, sy).g) * 4.0; }
+	float macro = lin1(texture(tex_color, vec3(UV * 0.043 + seed * 0.37, 4.0)).g) * 4.0;
 	vec3 wall = COLOR.rgb * c * mix(0.85, macro * 0.85, 0.35); float rough = rel.b; vec2 t = rel.xy * 2.0 - 1.0; float joint = 0.0;
 	if (style < 0.5) joint = max(band(p.y, 0.0, 0.012, w.y), max(band(p.x, 0.0, 0.012, w.x), band(p.x, bay, 0.012, w.x)));
 	vec4 frame_r = r + vec4(-0.13, -0.02, 0.13, 0.16); float trim = dress * step(0.5, style) * inside(p, frame_r, w), sill = dress * inside(p, vec4(r.x - 0.16, r.y - 0.1, r.z + 0.16, r.y), w);
@@ -72,9 +77,9 @@ void fragment() {
 
 	// Regard prolongé jusqu'au plan de la vitre ; s'il sort du cadre, il touche l'embrasure.
 	vec2 q = p - e.xy / e.z * deep; vec2 lim = vec2(e.x > 0.0 ? r.x : r.z, e.y > 0.0 ? r.y : r.w), k = (p - lim) / (e.xy + vec2(1e-5) * sign(e.xy)); float tr = min(k.x > 0.0 ? k.x : 99.0, k.y > 0.0 ? k.y : 99.0); bool reveal = tr * e.z < deep;
-	float open = any * inside(p, r, w), pane = seed + cell.x * 17.0; vec3 hue = mix(vec3(0.62, 0.62, 0.60), vec3(0.035, 0.04, 0.045), step(100.0, v_data.w)); hue = mix(hue, COLOR.rgb, plain); vec3 frame_c = curtain > 0.5 ? vec3(0.045, 0.05, 0.055) : hue;
+	vec3 hue = mix(vec3(0.62, 0.62, 0.60), vec3(0.035, 0.04, 0.045), step(100.0, v_data.w)); hue = mix(hue, COLOR.rgb, plain); vec3 frame_c = curtain > 0.5 ? vec3(0.045, 0.05, 0.055) : hue;
 	vec3 wn = n + right * t.x + vec3(0.0, t.y, 0.0), col, nn, glow = vec3(0.0); float gr, ao = 1.0, sh = 1.0, metal = 0.0;
-	if (reveal) {
+	if (open <= 0.0) { col = vec3(0.0); nn = n; gr = 0.5; } else if (reveal) {
 		float d = tr * e.z; col = mix(COLOR.rgb, stone, step(0.5, style)) * 0.92; nn = k.x < k.y && k.x > 0.0 || k.y <= 0.0 ? right * sign(e.x) : vec3(0.0, sign(e.y), 0.0); gr = 0.75; ao = 1.0 - 0.5 * d / deep;
 		vec2 at = p - e.xy * tr + s.xy / max(s.z, 0.02) * d; sh = s.z > 0.0 ? inside(at, r, vec2(0.02)) : 0.0;
 	} else {
@@ -87,14 +92,12 @@ void fragment() {
 		vec3 stuff = mix(vec3(0.55, 0.52, 0.46), vec3(0.5, 0.38, 0.3), step(0.5, id)); g = mix(g, stuff * (0.8 + 0.2 * step(0.35, fract(q.y * 18.0))), blind); g = mix(g, stuff * fold, cloth);
 		vec3 lamp = mix(vec3(1.0, 0.72, 0.42), vec3(0.86, 0.93, 1.0), step(0.75, hash(vec3(cell, seed + 9.0)))); float day = 1.0 - night;
 		col = mix(g * 0.12 * max(blind, cloth), frame_c, fr); if (leaf > 0.5) { float kick = step(q.y, 0.26); fr = max(fr, kick); col = mix(col, frame_c, kick); float bar = step(abs(abs(q.x - bay * 0.5) - 0.11), 0.016) * step(0.8, q.y) * step(q.y, 1.5); col = mix(col, vec3(0.6), bar); fr = max(fr, bar); } glow = g * (1.0 - fr) * (0.055 * day + lamp * night * (lit * (0.9 + 0.9 * id2) + (1.0 - lit) * 0.012) + low * lamp * mix(0.12, 0.9, night));
-		float dirt = texture(tex_color, vec3(UV * 0.11, 0.0)).g; gr = mix(mix(0.045, 0.11, fract(id2 * 13.0)), 0.42, fr);
+		gr = mix(mix(0.045, 0.11, fract(id2 * 13.0)), 0.42, fr);
 		// Chaque vitre est posée un peu différemment : les reflets se cassent d'un carreau à l'autre.
 		vec2 tilt = (vec2(hash(vec3(cell, half_ + seed)), hash(vec3(cell, half_ + seed + 2.0))) - 0.5) * 0.035; nn = n + right * tilt.x + vec3(0.0, tilt.y, 0.0); if (curtain > 0.5) metal = 0.35 * (1.0 - fr);
 		col += metal * vec3(0.10, 0.14, 0.16); ao = 0.55 + 0.45 * smoothstep(0.0, 0.22, min(min(q.x - r.x, r.z - q.x), min(q.y - r.y, r.w - q.y)));
 		vec2 at = q + s.xy / max(s.z, 0.02) * deep; sh = s.z > 0.0 ? inside(at, r, vec2(0.015)) : 0.0;
 	}
-	// De très loin les fenêtres sont plus fines qu'un pixel : on passe à leur moyenne.
-	float blur = smoothstep(0.7, 2.2, max(w.x, w.y)), mean = (r.z - r.x) * (r.w - r.y) / (bay * fh); open = mix(open, any * mean, blur);
 	ALBEDO = to_srgb(mix(wall, col, open)); vec3 gloss, lamp = street_light(v_world, normalize(mix(wn, nn, open)), eye, 0.6, night, gloss); EMISSION = to_srgb(glow * open + mix(wall, col, open) * lamp); ROUGHNESS = clamp(mix(mix(rough, rough * 0.55, wet), gr, open), 0.045, 1.0); METALLIC = metal * open; SPECULAR = mix(0.5, 0.9, open);
 	AO = COLOR.a * mix(1.0 - 0.25 * smoothstep(1.2, 0.0, UV.y), ao, open); AO_LIGHT_AFFECT = 0.0; v_sun = mix(shade, sh, open);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(mix(wn, nn, open)), 0.0)).xyz);

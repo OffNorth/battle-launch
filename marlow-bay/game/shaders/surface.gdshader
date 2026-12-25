@@ -48,7 +48,7 @@ void fragment() {
 	if (v_layer == 21.0) { t *= 0.6; col = mix(tint * 0.85, col, 0.7); }
 	float ao = COLOR.a;
 	// Pied des murs et du mobilier : poussière et ombre de contact.
-	float low = ground * (1.0 - smoothstep(0.1, 1.1, v_world.y - (ground > 0.5 ? land_at(v_world).x : 0.0) + macro * 0.25)) * (1.0 - up);
+	float low = ground * (1.0 - smoothstep(0.1, 1.1, v_world.y - (ground > 0.5 && up < 0.9999 ? land_at(v_world).x : 0.0) + macro * 0.25)) * (1.0 - up);
 	col *= 1.0 - low * 0.35; ao *= 1.0 - low * 0.35;
 	// Pluie : surfaces plus sombres et brillantes, flaques dans les creux.
 	float porous = wet * (1.0 - metal);
@@ -63,6 +63,6 @@ void fragment() {
 	float soft = step(17.5, v_layer) * step(v_layer, 21.5) + step(27.5, v_layer) * step(v_layer, 30.5);
 	ROUGHNESS = max(ROUGHNESS, soft * (0.85 - 0.5 * wet)); SPECULAR = mix(0.5, 0.18, soft);
 	AO = ao; AO_LIGHT_AFFECT = 0.25;
-	vec3 gloss, wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), lamp = street_light(v_world, wn, normalize(CAMERA_POSITION_WORLD - v_world), ROUGHNESS, night, gloss);
+	vec3 gloss = vec3(0.0), lamp = vec3(0.0); if (night > 0.02) lamp = street_light(v_world, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), normalize(CAMERA_POSITION_WORLD - v_world), ROUGHNESS, night, gloss);
 	EMISSION = to_srgb(tint * glow * mix(0.35, 2.6, night) + col * (1.0 - metal) * lamp * ao + gloss * mix(vec3(1.0), col * 12.0, metal) * (1.0 - glow));
 }

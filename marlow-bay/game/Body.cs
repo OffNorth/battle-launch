@@ -12,6 +12,8 @@ namespace MarlowBay
     {
         static ArrayMesh[] dogs; public Citizen Who; Human look; public Human Shape => look; Label3D bubble; MeshInstance3D dog; Body helping; float flee, down, talk, call, probe, sayT, hop, murmur, patience; int heard; bool wall, wall2, greeted, reply; Vector3 danger;
         public bool Busy => flee > 0 || down > 0; public bool IsDown => down > 0; public P2 Pos => U.P(GlobalPosition); public string Bubble => bubble.Visible ? bubble.Text : "";
+        /// <summary>Position relevée une fois par pas.</summary>
+        public P2 Spot; public float High; public void Note() { var p = GlobalPosition; Spot = U.P(p); High = p.Y; }
         public static Body Create(Node p)
         {
             var b = new Body(); p.AddChild(b); b.look = Human.Create(b);
@@ -19,7 +21,7 @@ namespace MarlowBay
         }
         public void Bind(Citizen c, Game g)
         {
-            Who = c; c.Embodied = true; flee = down = talk = call = sayT = 0; helping = null; greeted = false; patience = 0; murmur = 1 + c.Id % 7; reply = c.MetBy >= 0; heard = c.SayId; bubble.Visible = false; Reset2(); look.Wear(c); look.Pose = Pose.Move; var p = Stand(c, g, out _, out _); GlobalPosition = U.V(p, U.GroundY(p)); bubble.Position = Vector3.Up * (1.98f * look.Scale.Y + c.Id % 4 * .2f); ResetPhysicsInterpolation(); Visible = true;
+            Who = c; c.Embodied = true; flee = down = talk = call = sayT = 0; helping = null; greeted = false; patience = 0; murmur = 1 + c.Id % 7; reply = c.MetBy >= 0; heard = c.SayId; bubble.Visible = false; Reset2(); look.Wear(c); look.Pose = Pose.Move; var p = Stand(c, g, out _, out _); GlobalPosition = U.V(p, U.GroundY(p)); Note(); bubble.Position = Vector3.Up * (1.98f * look.Scale.Y + c.Id % 4 * .2f); ResetPhysicsInterpolation(); Visible = true;
             bool pet = c.Id % 8 == 3 && c.Now != Activity.Work; if (pet && dog == null) { dog = new MeshInstance3D { TopLevel = true, VisibilityRangeEnd = 90 }; AddChild(dog); } if (dog != null) { dog.Visible = pet; if (pet) { dogs ??= new[] { Dog(0x8A5A34), Dog(0x2A2522), Dog(0xD8C7A0) }; dog.Mesh = dogs[c.Id / 8 % 3]; dog.GlobalPosition = GlobalPosition; dog.ResetPhysicsInterpolation(); } }
         }
         public static void Forget() => dogs = brollies = null;
@@ -99,11 +101,11 @@ namespace MarlowBay
             }
             else
             {
-                var at = Stand(Who, g, out pose, out face); var to = U.V(at, pos.Y) - pos; to.Y = 0; float d = to.Length(), pace = Who.Hold == 1 ? 0 : Who.Doing?.Id == "jog" || Who.Hurry ? 3.3f : 1.25f + Who.Id % 5 * .1f; bool blocked = g.Population.VehicleAhead(U.P(pos), U.P(-GlobalBasis.Z), 1.6f); patience = blocked ? patience + dt : Mathf.Max(0, patience - dt * .5f); if (patience > 2.5f) blocked = false; /* contourne une voiture arrêtée au lieu d'attendre sans fin */ if (Who.Travelling && Kerb(g)) { if ((stand += dt) < 25) blocked = true; } else stand = 0; if (Who.Travelling && d < 1.2f && !blocked) Who.Route.Advance(pace * dt);
+                long m0 = Meter.Go(); var at = Stand(Who, g, out pose, out face); Meter.End(Meter.Of.Place, m0); var to = U.V(at, pos.Y) - pos; to.Y = 0; float d = to.Length(), pace = Who.Hold == 1 ? 0 : Who.Doing?.Id == "jog" || Who.Hurry ? 3.3f : 1.25f + Who.Id % 5 * .1f; bool blocked = g.Population.VehicleAhead(U.P(pos), U.P(-GlobalBasis.Z), 1.6f); patience = blocked ? patience + dt : Mathf.Max(0, patience - dt * .5f); if (patience > 2.5f) blocked = false; /* contourne une voiture arrêtée au lieu d'attendre sans fin */ if (Who.Travelling && Kerb(g)) { if ((stand += dt) < 25) blocked = true; } else stand = 0; if (Who.Travelling && d < 1.2f && !blocked) Who.Route.Advance(pace * dt);
                 if (d > .15f && !blocked) { dir = to / d; speed = Mathf.Min(d > 3 ? pace * 1.8f : pace * 1.12f, d / dt); pose = Pose.Move; } else if (Who.Hold == 1) face = g.Player.Pos;
                 if (!greeted && pos.DistanceTo(me) < 4 && g.Player.Car == null) { greeted = true; float o = Who.OpinionOf(Citizen.PlayerId); if (o < -.45f) { Say("Stay away from me!"); if (Who.Traits.Courage < .5f) Scare(me, 4); } else if (o > .3f) { Say("Good to see you!"); hail = 2.4f; } else if (sayT <= 0 && Who.Traits.Outgoing > .6f) Say(g.Weather.Current == Weather.Rain ? "Some weather, huh?" : g.Clock.Hour < 12 ? "Morning!" : g.Clock.Hour < 18 ? "Afternoon." : "Evening!"); }
             }
-            pos += dir * speed * dt; float gy = U.GroundY(pos); pos.Y = Mathf.Lerp(pos.Y, gy, Mathf.Min(1, dt * 12)); GlobalPosition = pos; if (speed > .1f) Face(dir, Mathf.Min(1, dt * 8)); else if (face != null) Face(U.V(face.Value) - pos, Mathf.Min(1, dt * 6)); look.Pose = pose; look.Speed = speed; if (Art.Rich) Alive(pose, face, speed, gy, me, g); Notice(dt, g, pos, speed);
+            long m1 = Meter.Go(); pos += dir * speed * dt; float gy = U.GroundY(pos); pos.Y = Mathf.Lerp(pos.Y, gy, Mathf.Min(1, dt * 12)); GlobalPosition = pos; if (speed > .1f) Face(dir, Mathf.Min(1, dt * 8)); else if (face != null) Face(U.V(face.Value) - pos, Mathf.Min(1, dt * 6)); look.Pose = pose; look.Speed = speed; if (Art.Rich) Alive(pose, face, speed, gy, me, g); Notice(dt, g, pos, speed); Meter.End(Meter.Of.Reflex, m1);
             if (dog != null && dog.Visible) { var t = pos + GlobalBasis.X * .75f + GlobalBasis.Z * .35f; var q = dog.GlobalPosition.Lerp(t, U.Exp(5, dt)); hop += dt * (4 + speed * 5); q.Y = gy + (speed > .2f ? Mathf.Abs(Mathf.Sin(hop)) * .05f : 0); dog.GlobalPosition = q; dog.GlobalBasis = GlobalBasis; }
         }
     }

@@ -22,10 +22,15 @@ namespace MarlowBay
         public static float GroundY(P2 p, float y = float.NaN) => City.Height(p, y);
         public static float GroundY(Vector3 v) => City.Height(P(v), v.Y);
         /// <summary>Orientation d'un véhicule posé sur le sol : cap, montée et dévers, mesurés sous ses roues.</summary>
-        public static Basis Lay(P2 p, float yaw, float l, float w, float y = float.NaN)
+        public static Basis Lay(P2 p, float yaw, float l, float w, float y = float.NaN) => Lean(yaw, Slope(p, yaw, l, w, y));
+        /// <summary>Montée (x) et dévers (y) sous un véhicule.</summary>
+        public static Vector2 Slope(P2 p, float yaw, float l, float w, float y = float.NaN)
         {
-            float a = Mathf.DegToRad(yaw); var f = new P2(Mathf.Sin(a), Mathf.Cos(a)); var r = new P2(f.Z, -f.X); float G(P2 q) => GroundY(q, y); float up = Mathf.Clamp((G(p + f * l) - G(p - f * l)) / (2 * l), -.5f, .5f), tilt = Mathf.Clamp((G(p + r * w) - G(p - r * w)) / (2 * w), -.12f, .12f);
-            var z = -V(f, up).Normalized(); var x = V(r, tilt); x = (x - z * x.Dot(z)).Normalized(); return new Basis(x, z.Cross(x), z);
+            float a = Mathf.DegToRad(yaw); var f = new P2(Mathf.Sin(a), Mathf.Cos(a)); var r = new P2(f.Z, -f.X); return new Vector2(Mathf.Clamp((GroundY(p + f * l, y) - GroundY(p - f * l, y)) / (2 * l), -.5f, .5f), Mathf.Clamp((GroundY(p + r * w, y) - GroundY(p - r * w, y)) / (2 * w), -.12f, .12f));
+        }
+        public static Basis Lean(float yaw, Vector2 slope)
+        {
+            float a = Mathf.DegToRad(yaw); var f = new P2(Mathf.Sin(a), Mathf.Cos(a)); var z = -V(f, slope.X).Normalized(); var x = V(new P2(f.Z, -f.X), slope.Y); x = (x - z * x.Dot(z)).Normalized(); return new Basis(x, z.Cross(x), z);
         }
         /// <summary>Places assises d'un parc : quatre bancs de deux places autour du centre.</summary>
         public static P2 BenchSeat(Lot l, int k) { float a = k % 4 * Mathf.Pi / 2, s = k / 4 % 2 == 0 ? -.4f : .4f; var d = new P2(Mathf.Cos(a), Mathf.Sin(a)); var q = d * 6.3f + new P2(-d.Z, d.X) * s; return l.At(q.X, q.Z); }

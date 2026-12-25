@@ -69,7 +69,7 @@ namespace MarlowBay
         {
             if (sayT > 0 && (sayT -= (float)d) <= 0) bubble.Visible = false;
             // Au loin, une image sur trois suffit.
-            skip += (float)d; var cam = GetViewport().GetCamera3D(); float dist = cam == null ? 0 : cam.GlobalPosition.DistanceTo(GlobalPosition); if (!IsVisibleInTree() || skip < (dist > 80 ? .1f : dist > 40 ? .05f : 0)) return; delta = skip; skip = 0; time += delta; if (rich) { if (mesh.Mesh != null) Animate(delta, dist); return; }
+            skip += (float)d; var cam = GetViewport().GetCamera3D(); float dist = cam == null ? 0 : cam.GlobalPosition.DistanceTo(GlobalPosition); if (!IsVisibleInTree() || skip < (dist > 80 ? .1f : dist > 40 ? .05f : 0)) return; delta = skip; skip = 0; time += delta; if (rich) { if (mesh.Mesh != null) { long m0 = Meter.Go(); Animate(delta, dist); Meter.End(Meter.Of.Human, m0); } return; }
             float run = Mathf.Clamp((Speed - 2) / 4, 0, 1), amp = Mathf.Clamp(Speed / 1.4f, 0, 1) * Mathf.Lerp(26, 46, run); phase += delta * (Pose == Pose.Swim ? 3.5f : Mathf.Lerp(5.5f, 10.5f, run) * Mathf.Clamp(Speed / 1.6f, .4f, 1.4f)); float s = Mathf.Sin(phase), c = Mathf.Cos(phase), bob = 0, breathe = Mathf.Sin(time * 1.7f);
             if (Air && Pose == Pose.Move) { Rot(0, 4); Rot(1, 8); Rot(2, -6); Rot(3, -40, 0, -48); Rot(4, -35); Rot(5, -40, 0, 48); Rot(6, -35); Rot(7, -52); Rot(8, 64); Rot(9, 8); Rot(10, 38); }
             else switch (Pose)

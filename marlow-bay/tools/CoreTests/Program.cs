@@ -45,6 +45,15 @@ static class Program
             }
             Console.WriteLine($"      marche la plus haute : {jump * 100:0} cm par mètre en {at}"); Is(jump < .22f, "marche");
         });
+        Test("sortie du circuit : on quitte l'autoroute dans les deux sens par une bretelle, jusqu'au Cape Speedway", () =>
+        {
+            var hw = Map.Motorway; var link = Map.Roads.FindAll(r => r.Fresh && r.Class == RoadClass.Ramp); Is(link.Count == 4, link.Count + " bretelles"); hw.Project(new P2(-62, 130), out float s0, out _); var gate = Map.Speedway.Road;
+            foreach (int way in new[] { 1, -1 })
+            {
+                float s = s0 - way * 700; var from = hw.At(s, way * hw.Lane(1)); var f = Routes.Drive(from, gate, hw.Dir(s) * way, hw.Level(s)); bool ramp = false; float gap = 99; foreach (var p in f.Points) { foreach (var r in link) if (r.Project(p, out _, out _) < 2) ramp = true; gap = Math.Min(gap, P2.Distance(p, gate)); } Is(ramp, "bretelle non prise, sens " + way); Is(gap < 25, "le circuit reste à " + gap); Is(f.Length < 1500, "trajet de " + f.Length);
+                var back = Routes.Drive(gate, hw.At(s0 + way * 700, way * hw.Lane(1)), null); bool on = false; foreach (var p in back.Points) foreach (var r in link) if (r.Project(p, out _, out _) < 2) on = true; Is(on, "pas de retour sur l'autoroute, sens " + way);
+            }
+        });
         Test("bâtiments : sur terre, hors des rues, sans chevauchement, au niveau de leur porte", () =>
         {
             Is(city.Lots.Count > 900, "ville trop petite"); foreach (var l in city.Lots)

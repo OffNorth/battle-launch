@@ -18,9 +18,13 @@ namespace MarlowBay
         public float Speed => Rail != null ? railSpeed : Remote != null ? pace.Length() : LinearVelocity.Length(); public float Forward => Rail != null ? railSpeed : (Remote != null ? pace : LinearVelocity).Dot(-GlobalBasis.Z);
         public bool IsBoat => Spec.Class == VehicleClass.Boat; public bool IsBike => Bike; bool Bike => Spec.Class == VehicleClass.Motorcycle; float Boost => 1 + (Owned?.Engine ?? 0) * .1f; public P2 Pos => U.P(GlobalPosition); public P2 Dir => U.P(-GlobalBasis.Z);
 
+        /// <summary>Position, cap et vitesse relevés une fois par pas : les relire dans le moteur à chaque comparaison coûtait l'essentiel du trafic.</summary>
+        public P2 Spot, Nose; public float High, Brisk;
+        public void Note() { var t = GlobalTransform; Spot = U.P(t.Origin); High = t.Origin.Y; Nose = U.P(-t.Basis.Z); Brisk = Speed; }
+
         public static Vehicle Create(Node parent, VehicleSpec s, int paint, Vector3 at, float yaw)
         {
-            var v = new Vehicle { Spec = s, Id = ++nextId, Paint = paint, Name = "Vehicle" + nextId, Position = at, Basis = new Basis(Vector3.Up, -Mathf.DegToRad(yaw)) }; v.Setup(); parent.AddChild(v); v.ResetPhysicsInterpolation(); return v;
+            var v = new Vehicle { Spec = s, Id = ++nextId, Paint = paint, Name = "Vehicle" + nextId, Position = at, Basis = new Basis(Vector3.Up, -Mathf.DegToRad(yaw)) }; v.Setup(); parent.AddChild(v); v.ResetPhysicsInterpolation(); v.Note(); return v;
         }
         void Setup()
         {
@@ -30,7 +34,7 @@ namespace MarlowBay
         }
         void BuildVisual()
         {
-            var m = Shape(); gates[0] = gates[1] = null; swing[0] = swing[1] = 0; parts = new Node3D(); visual.AddChild(parts); painted.Clear(); bool rich = m.far != null; MeshInstance3D P(ArrayMesh x, float from = 0, float to = 260) { var i = new MeshInstance3D { Mesh = x, VisibilityRangeBegin = from, VisibilityRangeEnd = to }; parts.AddChild(i); return i; }
+            still = 0; var m = Shape(); gates[0] = gates[1] = null; swing[0] = swing[1] = 0; parts = new Node3D(); visual.AddChild(parts); painted.Clear(); bool rich = m.far != null; MeshInstance3D P(ArrayMesh x, float from = 0, float to = 260) { var i = new MeshInstance3D { Mesh = x, VisibilityRangeBegin = from, VisibilityRangeEnd = to }; parts.AddChild(i); return i; }
             if (rich) { float close = IsAir ? 80 : Close; MeshInstance3D Near(ArrayMesh x) => P(x, 0, close); body = Near(m.body); painted.Add(body); if ((cabin = m.cabin != null ? Near(m.cabin) : null) is MeshInstance3D top) painted.Add(top); painted.Add(P(m.far, close, IsAir ? 1500 : 320)); dash = rim = null; if (helms.TryGetValue(Spec.Id, out var hm)) { helmTilt = hm.Tilt; rim = P(hm.Mesh, 0, 16); rim.Position = hm.At; } for (int i = 0; i < 4; i++) { wheels[i] = null; if (IsBoat || IsAir || Bike && i > 1) continue; wheels[i] = Near(m.wheel); wheels[i].Position = WheelPos(i); } Coat3(); } else {
             body = P(m.body, 0, IsAir ? 1500 : 260); cabin = m.cabin != null ? P(m.cabin) : null; dash = rim = null; for (int i = 0; i < 4; i++) { wheels[i] = null; if (IsBoat || IsAir || Bike && i > 1) continue; wheels[i] = P(m.wheel); wheels[i].Position = WheelPos(i); } } float L = Spec.Length, W = Spec.Width, H = Spec.Height;
             if (IsAir) Rotors(); // Repère Godot : avant = -z.
@@ -93,15 +97,18 @@ namespace MarlowBay
         /// <summary>Immobilise le véhicule là où il est.</summary>
         public void Hush() { if (!IsBoat) Loose(false); }
         public void Knock() { if (Rail == null) return; float s = railSpeed; Lost = Rail; Rest = 0; Rail = null; Loose(true, s); Throttle = 0; BrakeInput = .6f; }
+        int lay; Vector2 slope;
         public void MoveRail(float target, float dt)
         {
-            slowing = target < railSpeed - .4f || railSpeed < .3f && target < .3f; railSpeed = Mathf.MoveToward(railSpeed, target, dt * (target < railSpeed ? 9 : 3)); Rail.Advance(railSpeed * dt); var p = U.V(Rail.Pos, U.GroundY(Rail.Pos, Rail.Level + .3f)); steerNow = Mathf.MoveToward(steerNow, Mathf.Clamp(U.Delta(U.Yaw(GlobalBasis), U.Yaw(Rail.Dir)) * .8f, -34, 34), dt * 90); var look = U.Lay(Rail.Pos, U.Yaw(Rail.Dir), Spec.Length * .31f, Spec.Width * .4f, Rail.Level + .3f); GlobalTransform = new Transform3D(GlobalBasis.Orthonormalized().Slerp(look, U.Exp(1 + railSpeed * .5f, dt)).Orthonormalized(), GlobalPosition.Lerp(p, U.Exp(9, dt)));
+            slowing = target < railSpeed - .4f || railSpeed < .3f && target < .3f; railSpeed = Mathf.MoveToward(railSpeed, target, dt * (target < railSpeed ? 9 : 3)); Rail.Advance(railSpeed * dt); var p = U.V(Rail.Pos, U.GroundY(Rail.Pos, Rail.Level + .3f)); var t = GlobalTransform; float yaw = U.Yaw(Rail.Dir); steerNow = Mathf.MoveToward(steerNow, Mathf.Clamp(U.Delta(U.Yaw(t.Basis), yaw) * .8f, -34, 34), dt * 90);
+            // Pente sous les roues : à chaque pas de près, un pas sur trois au loin, où l'on ne verrait pas la différence.
+            if (lay++ % 3 == 0 || Game.I?.Cam is not { } eye || eye.GlobalPosition.DistanceSquaredTo(t.Origin) < 60 * 60) slope = U.Slope(Rail.Pos, yaw, Spec.Length * .31f, Spec.Width * .4f, Rail.Level + .3f); t = new Transform3D(t.Basis.Orthonormalized().Slerp(U.Lean(yaw, slope), U.Exp(1 + railSpeed * .5f, dt)).Orthonormalized(), t.Origin.Lerp(p, U.Exp(9, dt))); GlobalTransform = t; Spot = U.P(t.Origin); High = t.Origin.Y; Nose = U.P(-t.Basis.Z); Brisk = railSpeed;
         }
 
         public override void _IntegrateForces(PhysicsDirectBodyState3D s)
         {
             float dt = s.Step; if (Freeze || dt <= 0) return; /* premier état, avant tout pas de physique : durée nulle */ Impacts(s); before = s.LinearVelocity; if (IsBoat) { Float(s); return; } if (IsAir) { Fly(s); return; }
-            Roll4(s, dt);
+            long m0 = Meter.Go(); Roll4(s, dt); Meter.End(Meter.Of.Roll4, m0);
         }
         /// <summary>Accélération angulaire (rad/s²), indépendante de la forme du véhicule.</summary>
         static void Twist(PhysicsDirectBodyState3D s, Vector3 acc) => s.AngularVelocity += acc * s.Step;
@@ -152,9 +159,15 @@ namespace MarlowBay
         }
         /// <summary>Les jantes ne sont décorées que d'un côté : celles de gauche sont retournées.</summary>
         static readonly Basis Flip = new(Vector3.Up, Mathf.Pi);
-        public override void _Process(double dd)
+        public override void _Process(double dd) { long m0 = Meter.Go(); Show(dd); Meter.End(Meter.Of.Vehicle, m0); }
+        float still;
+        /// <summary>Garée, vide, portières closes : rien ne bougera tant que l'on n'y touche pas.</summary>
+        bool Parked => Rail == null && !PlayerDriven && Remote == null && Lost == null && !IsAir && !(crew >= 0 && aboard) && gates[0] == null && gates[1] == null && ajar[0] == 0 && ajar[1] == 0 && (siren == null || !siren.Playing) && Freeze;
+        void Show(double dd)
         {
-            float dt = (float)dd, f = Forward; spin = Mathf.PosMod(spin + f / Mathf.Max(.1f, Spec.WheelRadius) * dt, Mathf.Tau); Sway(dt); Rubber(dt); Lights(); Doors(dt); if (IsAir) Whirling(dt);
+            float dt = (float)dd; if (!Parked) still = 0; else if ((still += dt) > 3) return; float f = Forward; spin = Mathf.PosMod(spin + f / Mathf.Max(.1f, Spec.WheelRadius) * dt, Mathf.Tau); Sway(dt); Rubber(dt); Lights(); Doors(dt); if (IsAir) Whirling(dt);
+            // Trop loin pour les voir : les roues ne sont plus dessinées une à une.
+            if (!PlayerDriven && painted.Count > 0 && Game.I?.Cam is { } eye && eye.GlobalPosition.DistanceSquaredTo(GlobalPosition) > (Close + 14) * (Close + 14)) { if (lamp != null) lamp.Visible = false; return; }
             for (int i = 0; i < 4; i++) if (wheels[i] != null) { var p = WheelPos(i); if (!Freeze) p.Y += Mathf.Clamp(compress[Bike ? i * 2 : i] - .105f, -.12f, .1f); bool front = Bike ? i == 0 : i < 2; var turn = new Basis(Vector3.Up, front ? -Mathf.DegToRad(steerNow) : 0) * new Basis(Vector3.Right, -spin); if (painted.Count > 0 && !Bike && i % 2 == 0) turn *= Flip; wheels[i].Transform = new Transform3D(turn, p); }
             if (rim != null) rim.Basis = painted.Count > 0 ? new Basis(Vector3.Right, -helmTilt) * new Basis(Vector3.Back, -Mathf.DegToRad(steerNow * 4)) : Basis.FromEuler(new Vector3(-.35f, 0, -Mathf.DegToRad(steerNow * 4))); if (!PlayerDriven) { if (lamp != null) lamp.Visible = false; return; }
             if (engine != null) { float high = Spec.Class switch { VehicleClass.Motorcycle => 1.55f, VehicleClass.Super or VehicleClass.Sports => 1.25f, VehicleClass.Truck or VehicleClass.Bus => .62f, _ => 1 }; engine.PitchScale = Mathf.Max(.1f, Mathf.Lerp(engine.PitchScale, Health <= 0 ? .1f : (.55f + Revs * 1.55f) * high, U.Exp(14, dt))); Sfx.Volume(engine, Health <= 0 ? 0 : .17f + Mathf.Abs(gas) * .16f + Revs * .07f); }

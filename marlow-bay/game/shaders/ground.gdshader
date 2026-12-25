@@ -31,5 +31,5 @@ void fragment() {
 	float damp = (1.0 - smoothstep(-0.95, -0.35, v_world.y)) * (1.0 - wet); col *= 1.0 - damp * 0.42; vec3 up = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	float rough = mix(re.b, max(re.b, 0.85), soft); rough = mix(rough, 0.35, damp); float pool = smoothstep(0.92, 1.12, macro) * smoothstep(0.985, 1.0, up.y) * wet * (1.0 - soft * 0.6); col *= mix(1.0, 0.6, wet); rough = mix(rough * mix(1.0, 0.6, wet), 0.05, pool); n *= 1.0 - pool;
 	NORMAL = bump(normalize(NORMAL), VERTEX, p, vec2(n.x, n.y)); ALBEDO = to_srgb(min(col, vec3(0.9))); ROUGHNESS = clamp(rough, 0.05, 1.0); SPECULAR = mix(0.5, 0.18, soft * (1.0 - damp)); METALLIC = 0.0;
-	vec3 gloss, wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), lamp = street_light(v_world, wn, normalize(CAMERA_POSITION_WORLD - v_world), ROUGHNESS, night, gloss); EMISSION = to_srgb(col * lamp + gloss);
+	vec3 gloss = vec3(0.0), lamp = vec3(0.0); if (night > 0.02) lamp = street_light(v_world, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), normalize(CAMERA_POSITION_WORLD - v_world), ROUGHNESS, night, gloss); EMISSION = to_srgb(col * lamp + gloss);
 }
