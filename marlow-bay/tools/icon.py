@@ -11,5 +11,5 @@ def art(full):
     if not full:
         m = Image.new("L", (S, S), 0); ImageDraw.Draw(m).rounded_rectangle([0, 0, S, S], 210, fill=255); im.putalpha(m)
     return im
-art(False).resize((192, 192), Image.LANCZOS).save("icon.png"); f = art(True)
+art(True).convert("RGB").save("icon_ios.png"); art(False).resize((192, 192), Image.LANCZOS).save("icon.png"); f = art(True)
 bg = f.resize((432, 432), Image.LANCZOS); bg.save("icon_bg.png"); Image.new("RGBA", (432, 432), (0, 0, 0, 0)).save("icon_fg.png")

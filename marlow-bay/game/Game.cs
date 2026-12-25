@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 using Godot;
 using MarlowBay.Core;
@@ -16,25 +17,31 @@ namespace MarlowBay
         public void Clear() { Move = Look = Vector2.Zero; Run = Gas = Brake = Handbrake = Fire = jump = use = cam = false; Steer = 0; }
     }
 
+    /// <summary>Lecture et écriture des sauvegardes, préparées à la compilation : l'iPhone n'autorise pas la découverte des champs à l'exécution.</summary>
+    [JsonSourceGenerationOptions(IncludeFields = true)]
+    [JsonSerializable(typeof(SaveData))]
+    [JsonSerializable(typeof(List<CitizenSave>))]
+    public sealed partial class SaveJson : JsonSerializerContext { }
+
     /// <summary>Sauvegarde locale : écriture dans un fichier temporaire puis remplacement, avec copie de secours.</summary>
     public static class SaveFile
     {
-        public static string Path = "user://save.json"; static string Backup => Path + ".bak"; static readonly JsonSerializerOptions Opt = new() { IncludeFields = true };
+        public static string Path = "user://save.json"; static string Backup => Path + ".bak";
         public static SaveData Load() => Read(Path) ?? Read(Backup) ?? new SaveData();
-        static SaveData Read(string p) { try { if (!FileAccess.FileExists(p)) return null; var d = JsonSerializer.Deserialize<SaveData>(FileAccess.GetFileAsString(p), Opt); return d != null && d.Sanitize() ? d : null; } catch (Exception e) { GD.PushWarning("Sauvegarde illisible : " + e.Message); return null; } }
+        static SaveData Read(string p) { try { if (!FileAccess.FileExists(p)) return null; var d = JsonSerializer.Deserialize(FileAccess.GetFileAsString(p), SaveJson.Default.SaveData); return d != null && d.Sanitize() ? d : null; } catch (Exception e) { GD.PushWarning("Sauvegarde illisible : " + e.Message); return null; } }
         // La vie des habitants est volumineuse : fichier à part, écrit en arrière-plan pour ne pas figer l'image.
         static string LivesPath => Path + ".lives3"; static System.Threading.Tasks.Task writing;
-        public static List<CitizenSave> LoadLives() { try { return FileAccess.FileExists(LivesPath) ? JsonSerializer.Deserialize<List<CitizenSave>>(FileAccess.GetFileAsString(LivesPath), Opt) : null; } catch (Exception e) { GD.PushWarning("Vies illisibles : " + e.Message); return null; } }
+        public static List<CitizenSave> LoadLives() { try { return FileAccess.FileExists(LivesPath) ? JsonSerializer.Deserialize(FileAccess.GetFileAsString(LivesPath), SaveJson.Default.ListCitizenSave) : null; } catch (Exception e) { GD.PushWarning("Vies illisibles : " + e.Message); return null; } }
         public static void WriteLives(List<CitizenSave> l)
         {
-            if (writing is { IsCompleted: false }) return; string to = ProjectSettings.GlobalizePath(LivesPath); writing = System.Threading.Tasks.Task.Run(() => { try { System.IO.File.WriteAllText(to + ".tmp", JsonSerializer.Serialize(l, Opt)); System.IO.File.Move(to + ".tmp", to, true); } catch (Exception e) { Console.Error.WriteLine("Vies non sauvegardées : " + e.Message); } });
+            if (writing is { IsCompleted: false }) return; string to = ProjectSettings.GlobalizePath(LivesPath); writing = System.Threading.Tasks.Task.Run(() => { try { System.IO.File.WriteAllText(to + ".tmp", JsonSerializer.Serialize(l, SaveJson.Default.ListCitizenSave)); System.IO.File.Move(to + ".tmp", to, true); } catch (Exception e) { Console.Error.WriteLine("Vies non sauvegardées : " + e.Message); } });
         }
         public static void Flush() => writing?.Wait(3000);
         public static bool Write(SaveData d)
         {
             try
             {
-                string tmp = Path + ".tmp"; using (var f = FileAccess.Open(tmp, FileAccess.ModeFlags.Write)) { if (f == null) return false; f.StoreString(JsonSerializer.Serialize(d, Opt)); }
+                string tmp = Path + ".tmp"; using (var f = FileAccess.Open(tmp, FileAccess.ModeFlags.Write)) { if (f == null) return false; f.StoreString(JsonSerializer.Serialize(d, SaveJson.Default.SaveData)); }
                 if (FileAccess.FileExists(Path)) DirAccess.CopyAbsolute(Path, Backup); return DirAccess.RenameAbsolute(tmp, Path) == Error.Ok;
             }
             catch (Exception e) { GD.PushError("Sauvegarde impossible : " + e.Message); return false; }

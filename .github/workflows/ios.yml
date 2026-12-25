@@ -1,0 +1,43 @@
+# Fabrique l'IPA de Marlow Bay (non signé) sur un Mac de GitHub : Godot n'exporte un jeu C# vers iOS que depuis macOS.
+# Gratuit tant que le dépôt est public. Résultat : page « Actions », artefact « MarlowBay-iOS ».
+name: iOS
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, "claude/**"]
+    paths: ["marlow-bay/**", ".github/workflows/ios.yml", "!marlow-bay/README.md", "!README.md"]
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      URL: https://github.com/godotengine/godot/releases/download/4.5-stable
+      EDITEUR: 09dd9a9ce250eac8ce9b621a8cc84f1853d968fd81fc3d9455a4c2c486aaec9db0ae431580bb967c6ae1fc96786a58a8babdc8ed08834aa61eff5d103fb064d9
+      MODELES: e681b2c3d61eda0e2b0030f8c8fb16d21b88c774c86b65534148842468aa790a8743014ae66a784a3d6827077a0463ba751dd352983a5cb656593ccea1e8e98a
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Godot et modèles d'export, empreintes vérifiées
+        run: |
+          set -e; cd "$RUNNER_TEMP"
+          curl -fsSL --retry 4 -o g.zip "$URL/Godot_v4.5-stable_mono_macos.universal.zip"; echo "$EDITEUR  g.zip" | shasum -a 512 -c
+          curl -fsSL --retry 4 -o t.zip "$URL/Godot_v4.5-stable_mono_export_templates.tpz"; echo "$MODELES  t.zip" | shasum -a 512 -c
+          unzip -q g.zip; T="$HOME/Library/Application Support/Godot/export_templates/4.5.stable.mono"; mkdir -p "$T"
+          unzip -qj t.zip 'templates/ios.zip' 'templates/version.txt' -d "$T"; rm t.zip g.zip
+          echo "GODOT=$RUNNER_TEMP/Godot_mono.app/Contents/MacOS/Godot" >> "$GITHUB_ENV"
+      - name: Exporter puis compiler avec Xcode
+        run: |
+          printf '{"sdk":{"version":"8.0.100","rollForward":"latestFeature"}}' > marlow-bay/global.json
+          sh marlow-bay/tools/ipa.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MarlowBay-iOS
+          path: marlow-bay/build/MarlowBay.ipa
+          if-no-files-found: error
