@@ -5,7 +5,7 @@ namespace MarlowBay
     /// <summary>Écran de chargement : nom de la ville, barre d'avancement et un conseil. La baie se construit derrière.</summary>
     public sealed partial class Splash : CanvasLayer
     {
-        static readonly string[] Tips = { "People here remember what you do. So do their friends.", "Traffic lights are for everyone. Constables notice.", "Hold the bell to call a cab from the phone.", "Swim across the river if the bridge is too far.", "Beacon Ridge has the best view of the bay.", "Nightlife wakes up after dark. Old Town after breakfast.", "A stranger waving at you may need a ride." };
+        static readonly string[] Tips = { "People here remember what you do. So do their friends.", "Constables only chase what they see, or what someone reports.", "Too far to walk? Call a cab from the menu.", "Swim across the river if the bridge is too far.", "Beacon Ridge has the best view of the bay.", "Nightlife wakes up after dark. Old Town after breakfast.", "A stranger waving at you may need a ride." };
         ColorRect bar; Label step; float shown, goal;
         public static Splash Create(Node parent) { var s = new Splash { Layer = 50, ProcessMode = ProcessModeEnum.Always, Name = "Splash" }; parent.AddChild(s); s.Build(); return s; }
         void Build()
