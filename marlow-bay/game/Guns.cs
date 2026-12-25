@@ -66,6 +66,7 @@ namespace MarlowBay
         }
         void Strike(object who, float dmg)
         {
+            var hit = who switch { Friend x => x.Look, Body x => x.Shape, Actor x => x.Look, Police.Cop x => x.Look, _ => null }; if (GodotObject.IsInstanceValid(hit)) hit.Flinch(hit.GlobalPosition - g.Player.GlobalPosition, Mathf.Clamp(dmg * .035f, .6f, 1.8f));
             switch (who)
             {
                 case Friend f: g.Online.Hit(f, dmg, false); break;
@@ -81,7 +82,7 @@ namespace MarlowBay
         {
             var from = who.Muzzle; var me = g.Player; var chest = me.GlobalPosition + Vector3.Up * (me.Car != null ? .9f : 1.2f); float d = from.DistanceTo(chest), odds = skill * Mathf.Clamp(1.15f - d / s.Range, .12f, 1) * (me.Speed > 4.5f ? .55f : me.Speed > 1.5f ? .8f : 1); bool hit = rng.Chance(odds); var aim = hit ? chest : chest + new Vector3(rng.Range(-1f, 1f), rng.Range(-.6f, .9f), rng.Range(-1f, 1f)) * 1.1f; var dir = (aim - from).Normalized(); who.Recoil(s.Kick); g.Fx.Muzzle(from, dir); Sfx.Shot(s.Id, from);
             var q = PhysicsRayQueryParameters3D.Create(from, from + dir * (hit ? d : s.Range), U.World | U.Vehicles); if (me.Car != null) q.Exclude = new Godot.Collections.Array<Rid> { me.Car.GetRid() }; var r = g.GetWorld3D().DirectSpaceState.IntersectRay(q); var end = r.Count > 0 ? (Vector3)r["position"] : from + dir * (hit ? d : 60); g.Fx.Tracer(from, end); if (r.Count > 0) { g.Fx.Puff(end, (Vector3)r["normal"], new Color(.62f, .58f, .5f)); if (r["collider"].AsGodotObject() is Vehicle v) v.Shot(s.Damage * .5f); return; } if (!hit) return;
-            if (me.Car != null) { me.Car.Shot(s.Damage * .8f); me.Hurt(s.Damage * .12f); Sfx.Ping(chest); } else { me.Hurt(s.Damage * .3f); g.Fx.Puff(chest, -dir, new Color(.55f, .5f, .45f)); }
+            if (me.Car != null) { me.Car.Shot(s.Damage * .8f); me.Hurt(s.Damage * .12f); Sfx.Ping(chest); } else { me.Hurt(s.Damage * .3f); me.Look.Flinch(dir, Mathf.Clamp(s.Damage * .03f, .6f, 1.5f)); g.Fx.Puff(chest, -dir, new Color(.55f, .5f, .45f)); }
         }
 
         /// <summary>Explosion : souffle les véhicules, renverse les gens, blesse le joueur. `mine` : le joueur en est la cause.</summary>
@@ -89,7 +90,7 @@ namespace MarlowBay
         {
             g.Fx.Fire(at, r); Sfx.Boom(at); if (mine) g.Online.Boom(at, r); foreach (var v in g.Population.All) { float d = v.GlobalPosition.DistanceTo(at); if (v == self || d > r) continue; float k = 1 - d / r; v.Shot(damage * k * 4); v.Shove(((v.GlobalPosition - at).Normalized() + Vector3.Up * .8f) * k * 6); }
             foreach (var m in Marks()) { float d = m.Foot.DistanceTo(at); if (d > r) continue; switch (m.Who) { case Body b: b.KnockDown("Caught in an explosion", 14); break; case Actor a: a.Hit(damage * 2 * (1 - d / r)); break; case Police.Cop u: u.Life -= damage * (1 - d / r) * 2; if (u.Life <= 0 && !u.Down) g.Police.Fell(u); break; } }
-            float me = g.Player.GlobalPosition.DistanceTo(at); if (me < r) g.Player.Hurt(damage * (1 - me / r)); g.Population.Panic(at, 90, 10); if (mine && g.Population.Crowd(at, 120) > 0) g.Report(Crime.ArmedAssault, "Explosion reported");
+            float me = g.Player.GlobalPosition.DistanceTo(at); if (me < r) { g.Player.Look.Flinch(g.Player.GlobalPosition - at, 2 * (1 - me / r)); g.Player.Hurt(damage * (1 - me / r)); } g.Population.Panic(at, 90, 10); if (mine && g.Population.Crowd(at, 120) > 0) g.Report(Crime.ArmedAssault, "Explosion reported");
         }
     }
 }

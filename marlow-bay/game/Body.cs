@@ -10,7 +10,7 @@ namespace MarlowBay
     /// </summary>
     public sealed partial class Body : Node3D
     {
-        static ArrayMesh[] dogs; public Citizen Who; Human look; Label3D bubble; MeshInstance3D dog; Body helping; float flee, down, talk, call, probe, sayT, hop, murmur, patience; int heard; bool wall, wall2, greeted, reply; Vector3 danger;
+        static ArrayMesh[] dogs; public Citizen Who; Human look; public Human Shape => look; Label3D bubble; MeshInstance3D dog; Body helping; float flee, down, talk, call, probe, sayT, hop, murmur, patience; int heard; bool wall, wall2, greeted, reply; Vector3 danger;
         public bool Busy => flee > 0 || down > 0; public bool IsDown => down > 0; public P2 Pos => U.P(GlobalPosition); public string Bubble => bubble.Visible ? bubble.Text : "";
         public static Body Create(Node p)
         {

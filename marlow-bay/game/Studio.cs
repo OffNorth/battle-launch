@@ -47,6 +47,17 @@ namespace MarlowBay
                 case "jack": case "enter": v = g.Population.Spawn(q[1], 3, lane, cap); g.Population.Loose.Add(v); props.Add(v); if (q[0] == "jack") v.Crew((int)N(2, 14)); g.Player.Teleport(v.GlobalTransform * new Vector3(-v.Spec.Width * .5f - 1.6f, .1f, 1.6f)); g.Input.Use(); break;
                 // aim:arme:allure:recul:hauteur:côté — le joueur vise ; fight:arme — il tire sur des passants ; cop:arme — un agent riposte.
                 case "aim": case "carry": case "gunrun": case "strafe": { Arsenal.Give(g.Save, q[1], 3); g.Player.Teleport(U.V(lane, U.GroundY(lane) + .05f)); g.Player.GlobalBasis = new Basis(Vector3.Up, -Mathf.DegToRad(cap)); g.Cam.Snap(g.Player); g.Cam.Yaw = cap; g.Cam.Pitch = 0; g.Guns.Equip(q[1]); if (q[0] is "aim" or "strafe") g.Guns.ToggleZoom(); Force(q[0] switch { "gunrun" => new Vector2(0, 1), "strafe" => new Vector2(1, 0), _ => Vector2.Zero }, N(2, 0) > 0, q[0] == "gunrun"); var pl = g.Player; return () => { var x = pl.GlobalTransform; return (x * new Vector3(N(5, 1.5f), N(4, 1.5f), N(3, -2.2f)), x * new Vector3(0, 1.15f, -.15f)); }; }
+                // move:geste:recul:hauteur:côté — le joueur saute, court, tourne, s'arrête, se relève… vu d'une caméra qui le suit.
+                case "move":
+                {
+                    var pl = g.Player; var o = U.V(lane, U.GroundY(lane) + .05f); pl.Teleport(o + Vector3.Up * (q[1] == "roll" ? 4 : 0)); pl.GlobalBasis = new Basis(Vector3.Up, -Mathf.DegToRad(cap)); g.Cam.Snap(pl); g.Cam.Yaw = cap; double t0 = g.LightTime; bool done = false; pl.Look.Force = null;
+                    return () =>
+                    {
+                        float t = (float)(g.LightTime - t0); g.Cam.Yaw = cap; bool run = q[1] is "leap" or "roll" or "turn" or "stop" or "sprint"; var m = q[1] switch { "jump" or "pivot" or "down" or "downf" => Vector2.Zero, "turn" => t < 1.2f ? new Vector2(0, 1) : new Vector2(1, .15f), "stop" => t < 1.2f ? new Vector2(0, 1) : Vector2.Zero, "walk" => new Vector2(0, .45f), _ => new Vector2(0, 1) }; Force(m, false, run);
+                        if (!done && t > 1.2f) { done = true; if (q[1] is "jump" or "leap") g.Input.Jump(); if (q[1] is "down" or "downf") { pl.Look.Flinch(q[1] == "down" ? pl.GlobalBasis.Z : -pl.GlobalBasis.Z, 1.5f); pl.Hurt(200); } }
+                        if (q[1] == "pivot" && t > .4f) pl.GlobalBasis = pl.GlobalBasis.Rotated(Vector3.Up, .075f); var p = pl.GlobalPosition; var b = new Basis(Vector3.Up, -Mathf.DegToRad(cap)); return (p + b * new Vector3(N(4, 3), N(3, 1.1f), N(2, -.4f)), p + Vector3.Up * .9f);
+                    };
+                }
                 default: v = g.Population.Spawn(q[1], 3, lane, cap); g.Population.Loose.Add(v); props.Add(v); g.Player.Teleport(v.GlobalPosition); g.Player.Enter(v); g.Input.Use(); break;
             }
             var rig = v.GlobalTransform; Vector3 eye = rig * new Vector3(N(5, -4.2f), N(4, 1.9f), N(3, 3.4f)), at = rig * new Vector3(-v.Spec.Width * .4f, .85f, -.1f); return () => (eye, at);
@@ -54,7 +65,7 @@ namespace MarlowBay
         void Force(Vector2 move, bool fire, bool run) { AutoTest.Driving = true; g.Input.Move = move; g.Input.Fire = fire; g.Input.Run = run; }
         IEnumerator<double> Go(string text)
         {
-            g.Hud.Visible = false; foreach (var line in text.Split('\n'))
+            g.Hud.Visible = false; if (text.Split('\n').All(l => l.Trim() == "" || l.Contains(";film;"))) RenderingServer.RenderLoopEnabled = false; foreach (var line in text.Split('\n'))
             {
                 if (line.Trim() == "" || line[0] == '#') continue; var p = line.Split(';').Select(s => s.Trim()).ToArray(); Vector3 from, to; if (p[1][0] == '@') (from, to) = Facing(p[1], At(p[2])); else if (p[1][0] == '%') (from, to) = Along(p[1], At(p[2])); else { from = At(p[1]); to = At(p[2]); } foreach (var n in props) n.QueueFree(); props.Clear();
                 g.SetQuality(int.Parse(p[5])); while (g.Busy) yield return 0; g.Quality.MaxCars = g.Quality.MaxPeople = 0; string extra = p.Length > 7 ? p[7] : ""; if (extra == "people") { g.Quality.MaxPeople = 30; g.Quality.MaxCars = 14; }
@@ -82,7 +93,7 @@ namespace MarlowBay
                     {
                         var c = aim(); cam.LookAtFromPosition(c.eye, c.at); bool now = g.LightTime - began >= times[shot]; GetViewport().Scaling3DScale = 1; RenderingServer.RenderLoopEnabled = now; if (now) { GetTree().Paused = true; yield return 0; yield return 0; } else { yield return 0; continue; } GetTree().Paused = false; DirAccess.MakeDirRecursiveAbsolute("user://shots"); GetViewport().GetTexture().GetImage().SavePng($"user://shots/{p[0]}_{shot}.png"); GD.Print($"VUE {p[0]}_{shot} t={g.LightTime - began:0.00} {g.Boarding.Stage}"); shot++;
                     }
-                    RenderingServer.RenderLoopEnabled = true; g.Boarding.Finish(); continue;
+                    g.Boarding.Finish(); continue; /* le dessin reste coupé jusqu'à la prochaine image utile */
                 }
                 // Interface : « hud » ; scène (walk, drive, job, wanted, hurt, pause, settings, map, shop, clothes, talk, card, done, news). La vue est celle du joueur.
                 bool hud = extra == "hud"; if (hud) Stage(p[8], me);

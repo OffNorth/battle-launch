@@ -110,6 +110,8 @@ def ground(rig, g, h, how):
     """Pose les semelles au sol : à chaque image (marche, attente), au plus bas du mouvement (course), ou pas du tout."""
     if how is None: return h
     y = rig.soles(g, h)[..., 1].min(1); h = h.copy()
+    if how == 'body':  # corps couché ou roulé : dos, tête, mains et genoux touchent aussi le sol
+        X = rig.pose(g, h); X = np.concatenate([X, X[:, 4:5] + turn(g[:, 4], np.broadcast_to(np.array([0, .13, 0.]), (len(g), 3)))[:, None]], 1); r = np.zeros(22); r[[0, 1, 2]] = .11; r[[3, 4, 21]] = .08; r[[6, 7, 10, 11, 14, 18]] = .05; r[[8, 12]] = .03; y = np.minimum(y, (X[..., 1] - r).min(1)); how = 'each'
     if how == 'each':
         k = np.array([1, 2, 3, 2, 1.]) / 9; y = sum(np.roll(y, i - 2) * w for i, w in enumerate(k)) if len(y) > 9 else y
         h[:, 1] -= y
@@ -122,10 +124,10 @@ def pace(rig, g, h, fps):
 # nom dans le jeu, source, animation, allure (vitesse à mesurer), inclinaison voulue du tronc, pose au sol
 MOVES = [('walk0', 1, 'Walk_Loop', 1, None, 'each'), ('walk1', 1, 'Walk_Formal_Loop', 1, None, 'each'), ('sprint', 1, 'Sprint_Loop', 1, None, 'min'), ('carry', 2, 'Walk_Carry_Loop', 1, None, 'each'),
          ('idle0', 1, 'Idle_Loop', 0, None, 'each'), ('talk0', 1, 'Idle_Talking_Loop', 0, None, 'each'), ('phone', 2, 'Idle_TalkingPhone_Loop', 0, None, 'each'), ('arms', 2, 'Idle_FoldArms_Loop', 0, None, 'each'), ('rail', 2, 'Idle_Rail_Loop', 0, None, 'each'), ('no', 2, 'Idle_No_Loop', 0, None, 'each'),
-         ('sit', 1, 'Sitting_Idle_Loop', 0, None, 'min'), ('sittalk', 1, 'Sitting_Talking_Loop', 0, None, 'min'), ('drive', 1, 'Driving_Loop', 0, None, 'min'), ('dance0', 1, 'Dance_Loop', 0, None, 'each'), ('swim', 1, 'Swim_Fwd_Loop', 0, None, None), ('float', 1, 'Swim_Idle_Loop', 0, None, None), ('cower', 1, 'Crouch_Idle_Loop', 0, None, 'each'), ('fix', 1, 'Fixing_Kneeling', 0, None, 'each'), ('fall', 1, 'Jump_Loop', 0, None, None), ('aim', 1, 'Pistol_Idle_Loop', 0, None, 'each'), ('push', 1, 'Push_Loop', 0, None, 'each')]
-SHOTS = [('jump', 1, 'Jump_Start', None), ('land', 1, 'Jump_Land', 'each'), ('down', 1, 'Death01', None), ('getup', 2, 'LayToIdle', None), ('drink', 2, 'Consume', 'each'), ('yes', 2, 'Yes', 'each'), ('pick', 1, 'PickUp_Table', 'each'), ('use', 1, 'Interact', 'each'), ('water', 2, 'Farm_Watering', 'each'), ('hit', 1, 'Hit_Chest', 'each'), ('sitdown', 1, 'Sitting_Enter', 'min'), ('standup', 1, 'Sitting_Exit', 'min'), ('stagger', 2, 'Hit_Knockback', None), ('shoot', 1, 'Pistol_Shoot', 'each'), ('reload', 1, 'Pistol_Reload', 'each')]
+         ('sit', 1, 'Sitting_Idle_Loop', 0, None, 'min'), ('sittalk', 1, 'Sitting_Talking_Loop', 0, None, 'min'), ('drive', 1, 'Driving_Loop', 0, None, 'min'), ('dance0', 1, 'Dance_Loop', 0, None, 'each'), ('swim', 1, 'Swim_Fwd_Loop', 0, None, None), ('float', 1, 'Swim_Idle_Loop', 0, None, None), ('cower', 1, 'Crouch_Idle_Loop', 0, None, 'each'), ('fix', 1, 'Fixing_Kneeling', 0, None, 'each'), ('fall', 1, 'Jump_Loop', 0, None, 'each'), ('aim', 1, 'Pistol_Idle_Loop', 0, None, 'each'), ('push', 1, 'Push_Loop', 0, None, 'each')]
+SHOTS = [('jump', 1, 'Jump_Start', 'each'), ('land', 1, 'Jump_Land', 'each'), ('down', 1, 'Death01', None), ('getup', 2, 'LayToIdle', None), ('drink', 2, 'Consume', 'each'), ('yes', 2, 'Yes', 'each'), ('pick', 1, 'PickUp_Table', 'each'), ('use', 1, 'Interact', 'each'), ('water', 2, 'Farm_Watering', 'each'), ('hit', 1, 'Hit_Chest', 'each'), ('sitdown', 1, 'Sitting_Enter', 'min'), ('standup', 1, 'Sitting_Exit', 'min'), ('stagger', 2, 'Hit_Knockback', None), ('shoot', 1, 'Pistol_Shoot', 'each'), ('reload', 1, 'Pistol_Reload', 'each'), ('roll', 1, 'Roll', 'body'), ('hithead', 1, 'Hit_Head', 'each')]
 
-def build(rig, ual1, ual2, cap, takes, out=None):
+def build(rig, ual1, ual2, cap, takes, out=None, cuts=()):
     out = [] if out is None else out
     def put(name, g, h, speed=0., loops=True, fps=30):
         if speed > 0: k = int(np.argmin(rig.pose(g, h)[:, 15, 2] - h[:, 2])); g, h = np.roll(g, -k, 0), np.roll(h, -k, 0)
@@ -141,6 +143,11 @@ def build(rig, ual1, ual2, cap, takes, out=None):
         G, H, sp, c = z; fix = pitch(G) - np.array(lean, float) if lean is not None else pitch(convert(rig, cap, clip)[0][:12]) - (0, 0, 1, 1, 0)
         for i in range(5): G[:, i] = mul(G[:, i], np.broadcast_to(tilt(fix[i]), (len(G), 4)))
         H = ground(rig, G, H, floor); put(name, G, H, pace(rig, G, H, 30) if travel else 0); out[-1] += (clip, c, sp)
+    for name, clip, t0, t1, rate, face, floor in cuts:
+        # Le corps est déplacé par le jeu : l'avance est retirée, le bassin reste au-dessus de l'origine.
+        g, h = convert(rig, cap, clip); g, h = g[int(t0 * 30):int(t1 * 30)], h[int(t0 * 30):int(t1 * 30)]; k = -1 if face else 0; a = heading(turn(g[k:k + 1 or None, 0], FWD[None])[0]); g, h = yaw(g, a), spun(h, a); h = h * (0, 1, 0)
+        if rate < 0: g, h = g[::-1], h[::-1]
+        T = np.arange(0, len(g) - 1, abs(rate)); i = T.astype(int); u = T - i; g = slerp(g[i], g[i + 1], u[:, None, None]); h = h[i] * (1 - u[:, None]) + h[i + 1] * u[:, None]; put(name, smooth(unit(g)), ground(rig, g, h, floor), 0, False)
     return out
 def write(path, out):
     with open(path, 'wb') as f:
@@ -149,4 +156,4 @@ def write(path, out):
     print('total', sum(len(o[4]) for o in out), 'images,', os.path.getsize(path) // 1000, 'ko')
 if __name__ == '__main__':
     import cmu
-    write(sys.argv[5], build(Rig(sys.argv[4]), Glb(sys.argv[1], UAL1, 'DEF-'), Glb(sys.argv[2], UAL2, ''), Cap(sys.argv[3]), cmu.TAKES))
+    write(sys.argv[5], build(Rig(sys.argv[4]), Glb(sys.argv[1], UAL1, 'DEF-'), Glb(sys.argv[2], UAL2, ''), Cap(sys.argv[3]), cmu.TAKES, None, cmu.CUTS))

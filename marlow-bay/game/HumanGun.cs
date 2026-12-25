@@ -21,7 +21,7 @@ namespace MarlowBay
         public void Arm(string id) { if (id == "") id = null; if (armed == id) return; armed = id; aim = 0; reloadLen = 0; if (id == null) { if (gun != null) gun.Visible = false; model = null; return; } model = Model(id); if (gun == null) AddChild(gun = new MeshInstance3D { VisibilityRangeEnd = 90 }); gun.Mesh = model.Mesh; gun.Visible = true; }
         /// <summary>Après un changement de graphismes : le modèle d'arme n'a plus la bonne matière.</summary>
         public void Rearm() { string a = armed; armed = null; if (a != null) Arm(a); }
-        public void Recoil(float k) => kick = Mathf.Min(1.4f, kick + k);
+        public void Recoil(float k) { kick = Mathf.Min(1.4f, kick + k); joltV += Vector3.Right * k * 1.1f; }
         public void ReloadFor(float s) { reloadT = 0; reloadLen = s; }
         /// <summary>Bout du canon et axe de tir, dans le monde.</summary>
         public Vector3 Muzzle => gun != null && model != null ? gun.GlobalTransform * model.Muzzle : GlobalPosition + Vector3.Up * 1.4f;
@@ -31,7 +31,7 @@ namespace MarlowBay
         Basis PlaceGun(float dt, out Vector3 right, out Vector3 left)
         {
             aim = Mathf.MoveToward(aim, Aiming ? 1 : 0, dt * 6.5f); gunW = Mathf.MoveToward(gunW, Holds && Force == null ? 1 : 0, dt * 5); kick = Mathf.MoveToward(kick, 0, dt * 7); gunPitch = Mathf.Lerp(gunPitch, AimPitch, U.Exp(18, dt)); if (gun != null) gun.Visible = armed != null && gunW > .35f;
-            if (model == null) { right = left = Vector3.Zero; return Basis.Identity; } float a = Mathf.SmoothStep(0, 1, aim), sway = Mathf.Sin(ct * Mathf.Tau * 1.4f) * Mathf.Min(1, Speed * .25f), r = 0; if (reloadLen > 0) { reloadT += dt; if (reloadT >= reloadLen) reloadLen = 0; else r = Mathf.Sin(Mathf.Pi * Mathf.Clamp(reloadT / reloadLen, 0, 1)); }
+            if (model == null) { right = left = Vector3.Zero; return Basis.Identity; } float a = Mathf.SmoothStep(0, 1, aim), sway = Mathf.Sin((moving ? ct * 2 : ct * 1.4f) * Mathf.Tau) * Mathf.Min(1, Speed * .25f), r = 0; if (reloadLen > 0) { reloadT += dt; if (reloadT >= reloadLen) reloadLen = 0; else r = Mathf.Sin(Mathf.Pi * Mathf.Clamp(reloadT / reloadLen, 0, 1)); }
             bool lng = model.Long; var low = lng ? new Vector3(.19f, 1.08f + sway * .015f, -.20f) : new Vector3(.24f, 1.02f + sway * .02f, -.27f); var high = lng ? new Vector3(.115f, 1.42f, -.27f) : new Vector3(.035f, 1.46f, -.50f);
             float down = Mathf.DegToRad(lng ? -22 : -38), side = Mathf.DegToRad(lng ? 46 : 12); var b0 = new Basis(Vector3.Up, side) * new Basis(Vector3.Right, down); var lift = new Basis(Vector3.Right, gunPitch); var neck = new Vector3(0, 1.42f, 0); high = neck + lift * (high - neck) + lift * new Vector3(0, kick * .015f, kick * .05f); var b1 = lift * new Basis(Vector3.Right, kick * .1f);
             var b = new Basis(b0.GetRotationQuaternion().Slerp(b1.GetRotationQuaternion(), a)); right = low.Lerp(high, a) + new Vector3(0, -.05f, .03f) * r; b *= new Basis(Vector3.Back, r * .45f) * new Basis(Vector3.Right, r * .3f); if (gun != null) gun.Transform = new Transform3D(b, right);

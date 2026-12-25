@@ -16,6 +16,8 @@ TAKES = [('walk2', 'CMU_016_22', 0, 99, .9, 1.5, True, W, 'each'), ('walk3', 'CM
          ('talk1', 'CMU_026_05', 0, 9, 4, 8, False, I, 'each'), ('talk2', 'CMU_026_05', 11.5, 27, 7, 14, False, I, 'each'), ('talk3', 'CMU_014_24', 5.4, 11.6, 3, 5.6, False, I, 'each'), ('talk4', 'CMU_015_12', 0, 10.8, 4, 9.5, False, I, 'each'), ('direct', 'CMU_014_24', 11, 31, 7, 14, False, I, 'each'),
          ('jacks', 'CMU_014_06', .3, 4, .7, 1.4, False, N, 'min'), ('squat', 'CMU_014_06', 8.4, 13.2, 1.5, 2.6, False, N, 'each'), ('knees', 'CMU_014_06', 13, 19.2, 1.4, 3, False, N, 'each'), ('bends', 'CMU_014_06', 19.2, 27, 4, 7, False, N, 'each'), ('twist', 'CMU_014_06', 36.6, 43.8, 1.8, 3.6, False, N, 'each'),
          ('dance1', 'CMU_061_01', 8, 20, 3.5, 8, False, N, 'each'), ('dance2', 'CMU_061_01', 24, 33.5, 3.5, 8, False, N, 'each'), ('dance3', 'CMU_060_12', 13, 21.6, 3.5, 7, False, N, 'each')]
+# Gestes joués une fois : nom dans le jeu, capture, extrait (s), vitesse de lecture (négative : à l'envers), image qui donne le cap (0 début, 1 fin), pose au sol
+CUTS = [('leap', 'CMU_049_04', 1.08, 1.92, 1.0, 0, 'each'), ('getupf', 'CMU_140_02', 1.6, 5.35, 2.1, 1, 'body'), ('downf', 'CMU_140_02', .9, 5.2, -3.6, 1, 'body')]
 NAMES = ['root', 'lowerback', 'thorax', 'lowerneck', 'head'] + [f'{s}{b}' for s in 'lr' for b in ('clavicle', 'humerus', 'radius', 'hand')] + [f'{s}{b}' for s in 'lr' for b in ('femur', 'tibia', 'foot', 'toes')]
 if __name__ == '__main__':
     import fsspec, h5py, mujoco
@@ -31,5 +33,5 @@ if __name__ == '__main__':
             # Dans le fichier (mannequin agrandi de 1,2) la racine est à part, et les corps qui la suivent sont décalés d'un rang jusqu'à la tête.
             w = h5[c]['walkers/walker_0']; r = lambda f, g, n: np.concatenate([w[g][:].T[:, None], w[f][:].T.reshape(-1, 31, n)[:, :16], w[f][:].T.reshape(-1, 31, n)[:, 17:]], 1); return c, r('body_quaternions', 'quaternion', 4), r('body_positions', 'position', 3)
     with ThreadPoolExecutor(7) as ex:
-        for c, q, p in ex.map(read, sys.argv[3:] or sorted({t[1] for t in TAKES})): k = [i - 1 for i in ids]; out[c + '_q'] = frommat(C @ mats(q[:, k])); out[c + '_p'] = p[:, k] @ C.T / 1.2; print(c, q.shape, 'déplacement', (out[c + '_p'][-1, 0] - out[c + '_p'][0, 0]).round(2))
+        for c, q, p in ex.map(read, sys.argv[3:] or sorted({t[1] for t in TAKES + CUTS})): k = [i - 1 for i in ids]; out[c + '_q'] = frommat(C @ mats(q[:, k])); out[c + '_p'] = p[:, k] @ C.T / 1.2; print(c, q.shape, 'déplacement', (out[c + '_p'][-1, 0] - out[c + '_p'][0, 0]).round(2))
     np.savez_compressed(sys.argv[2], **out)

@@ -115,7 +115,7 @@ namespace MarlowBay
         void Blame(Friend f) { foe = f.Id; foeAt = now; }
         void Suffer(Friend f, float dmg, bool car)
         {
-            if (!Fire || now < safe || !f.Here || f.GlobalPosition.DistanceTo(g.Player.GlobalPosition) > 520 || g.Player.Health <= 0) return; dmg = f.Allow(dmg); Blame(f); var v = g.Player.Car; if (car) { if (v == null) return; v.Shot(dmg * .8f); g.Player.Hurt(dmg * .12f); Sfx.Ping(v.GlobalPosition); } else if (v == null) { g.Player.Hurt(dmg * .45f); g.Fx.Puff(g.Player.GlobalPosition + Vector3.Up * 1.2f, Vector3.Up, new Color(.55f, .5f, .45f)); }
+            if (!Fire || now < safe || !f.Here || f.GlobalPosition.DistanceTo(g.Player.GlobalPosition) > 520 || g.Player.Health <= 0) return; dmg = f.Allow(dmg); Blame(f); var v = g.Player.Car; if (car) { if (v == null) return; v.Shot(dmg * .8f); g.Player.Hurt(dmg * .12f); Sfx.Ping(v.GlobalPosition); } else if (v == null) { g.Player.Look.Flinch(g.Player.GlobalPosition - f.GlobalPosition, Mathf.Clamp(dmg * .035f, .6f, 1.6f)); g.Player.Hurt(dmg * .45f); g.Fx.Puff(g.Player.GlobalPosition + Vector3.Up * 1.2f, Vector3.Up, new Color(.55f, .5f, .45f)); }
         }
         /// <summary>On est à terre : le dit aux autres. Rend le nom du joueur responsable, null si ce n'est la faute de personne.</summary>
         public string Fallen() { if (!On) return null; var f = now - foeAt < 9 ? Find(foe) : null; Tell(new Packer().U8(Talk.Down).U8(f?.Id ?? 0).Done()); foeAt = -99; safe = now + 5; return f?.Title; }

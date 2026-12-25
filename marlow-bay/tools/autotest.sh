@@ -2,11 +2,11 @@
 # Joue le jeu tout seul, en 11 parties parallèles. Usage : tools/autotest.sh <dossier de sortie> [render]
 # EXTRA="--quality=3 --only=14,15" : niveau de graphismes, lieux de la partie 4.
 # PARTS="2 4" ne joue que ces parties ; LIMIT=900 leur laisse 900 s (le dessin sans carte graphique est lent).
-cd "$(dirname "$0")/.." || exit 1; OUT=$1; MODE=$2; for p in ${PARTS:-1 2 3 4 5 6 7 8 9 0 n d r l v q}; do rm -f "$OUT/part$p.log"; done
-for p in ${PARTS:-1 2 3 4 5 6 7 8 9 0 n d r l v q}; do (
+cd "$(dirname "$0")/.." || exit 1; OUT=$1; MODE=$2; for p in ${PARTS:-1 2 3 4 5 6 7 8 9 0 n d r l v q m}; do rm -f "$OUT/part$p.log"; done
+for p in ${PARTS:-1 2 3 4 5 6 7 8 9 0 n d r l v q m}; do (
   export HOME="$OUT/home$p"; rm -rf "$HOME"; mkdir -p "$HOME"
   if [ "$MODE" = render ]; then timeout ${LIMIT:-400} xvfb-run -a -s "-screen 0 ${SIZE:-1280x720}x24" godot --path . --rendering-method gl_compatibility --rendering-driver opengl3 --audio-driver Dummy --resolution ${SIZE:-1280x720} --fixed-fps 15 -- --autotest --part=$p $EXTRA
   else timeout ${LIMIT:-400} godot --headless --path . --fixed-fps 60 -- --autotest --part=$p $EXTRA; fi > "$OUT/part$p.log" 2>&1
 ) & done; wait
-cat $(for p in ${PARTS:-1 2 3 4 5 6 7 8 9 0 n d r l v q}; do echo "$OUT/part$p.log"; done) > "$OUT/all.txt"; grep -hE 'ok  |ECHEC|ERROR|AUTOTEST|   at Marlow' "$OUT/all.txt" | grep -v 'Leaked unsafe'
+cat $(for p in ${PARTS:-1 2 3 4 5 6 7 8 9 0 n d r l v q m}; do echo "$OUT/part$p.log"; done) > "$OUT/all.txt"; grep -hE 'ok  |ECHEC|ERROR|AUTOTEST|   at Marlow' "$OUT/all.txt" | grep -v 'Leaked unsafe'
 ! grep -qE 'ECHEC|^ERROR' "$OUT/all.txt"

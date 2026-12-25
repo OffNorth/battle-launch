@@ -206,7 +206,7 @@ namespace MarlowBay
         public void PedestrianHit(Body b, Vehicle v) { b.Who.Remember(MemoryKind.Hurt, Citizen.PlayerId, Clock.Total); b.KnockDown(); Sfx.Crash(b.GlobalPosition, .4f); Report(Crime.HitPedestrian, b.Who.Name + " was knocked down"); }
         public void OnCrash(Vehicle v, Vehicle o, float hit)
         {
-            if (!v.PlayerDriven) return; if (Race.Active) hit *= .7f; if (hit > 12) Player.Hurt((hit - 12) * (v.Spec.Class == VehicleClass.Motorcycle ? 5 : 2)); if (o == null) return; if (o.Driver != null) o.Driver.Remember(MemoryKind.Hurt, Citizen.PlayerId, Clock.Total); if (hit < 5) return; if (Race.Active) return; if (hit > 8) Population.Attract(v.GlobalPosition, 2, 9); bool cop = o.Spec.Class == VehicleClass.Police; if (cop || Police.SeesPlayer) Report(cop ? Crime.RammedPolice : Crime.PropertyDamage, cop ? "You rammed a patrol car" : "Traffic collision");
+            if (!v.PlayerDriven) return; if (hit > 3) Player.Look.Flinch(v.Forward < 0 ? v.GlobalBasis.Z : -v.GlobalBasis.Z, Mathf.Min(1.6f, hit * .09f)); if (Race.Active) hit *= .7f; if (hit > 12) Player.Hurt((hit - 12) * (v.Spec.Class == VehicleClass.Motorcycle ? 5 : 2)); if (o == null) return; if (o.Driver != null) o.Driver.Remember(MemoryKind.Hurt, Citizen.PlayerId, Clock.Total); if (hit < 5) return; if (Race.Active) return; if (hit > 8) Population.Attract(v.GlobalPosition, 2, 9); bool cop = o.Spec.Class == VehicleClass.Police; if (cop || Police.SeesPlayer) Report(cop ? Crime.RammedPolice : Crime.PropertyDamage, cop ? "You rammed a patrol car" : "Traffic collision");
         }
 
         // ---- Missions ---------------------------------------------------------

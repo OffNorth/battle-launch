@@ -59,11 +59,40 @@ namespace MarlowBay
                 var c = new Clip { Name = S(m, ref o), Fps = F(m, ref o), Loop = m[o++] != 0, Speed = F(m, ref o), N = I(m, ref o) }; c.Length = (c.Loop ? c.N : c.N - 1) / c.Fps; c.Hip = new Vector3[c.N]; c.Q = new Quaternion[c.N * 21]; var h = MemoryMarshal.Cast<byte, short>(m.Slice(o, c.N * 6)); o += c.N * 6; for (int i = 0; i < c.N; i++) c.Hip[i] = new Vector3(h[i * 3], h[i * 3 + 1], h[i * 3 + 2]) / 10000f;
                 var q = MemoryMarshal.Cast<byte, short>(m.Slice(o, c.N * 168)); o += c.N * 168; for (int i = 0; i < c.Q.Length; i++) c.Q[i] = new Quaternion(q[i * 4], q[i * 4 + 1], q[i * 4 + 2], q[i * 4 + 3]).Normalized(); clips[c.Name] = c;
             }
+            foreach (var n in Wide) Narrow(clips[n], n == "look" ? .55f : .6f, .35f);
             mat = new ShaderMaterial { Shader = GD.Load<Shader>("res://game/shaders/people.gdshader") }; mat.SetShaderParameter("tex_color", GD.Load<TextureLayered>("res://assets/people_color.jpg")); mat.SetShaderParameter("tex_cloth", GD.Load<TextureLayered>("res://assets/people_normal.jpg")); Lit();
         }
         /// <summary>Donne aux personnages les lampadaires de la ville.</summary>
         public static void Lit() { if (mat != null) Art.Lamps(mat); }
-        public static Clip Move(string name) => clips[name];
+        static readonly string[] Wide = { "idle0", "talk0", "phone", "arms", "no", "drink", "yes", "pick", "use", "water", "hit", "hithead", "look" };
+        /// <summary>Gestes debout de la bibliothèque : les pieds, écartés de 60 cm comme un héros de dessin animé, sont ramenés sous les hanches. Le bassin remonte d'autant.</summary>
+        static void Narrow(Clip c, float kx, float kz)
+        {
+            // Jambes : à leur plus tendu, presque droites, comme quelqu'un qui attend vraiment.
+            var q = new Quaternion[21]; float most = 0, full = Man.Local[14].Length() + Man.Local[15].Length(); for (int i = 0; i < c.N; i++) foreach (int leg in stackalloc[] { 13, 17 }) most = Mathf.Max(most, (Man.Local[leg + 1] + c.Q[i * 21 + leg + 1] * Man.Local[leg + 2]).Length()); float slack = Mathf.Max(0, full * .988f - most);
+            for (int i = 0; i < c.N; i++)
+            {
+                Array.Copy(c.Q, i * 21, q, 0, 21); var hip = c.Hip[i]; var root = Man.Joint[0] + hip; Span<Vector3> at = stackalloc Vector3[2]; Span<Quaternion> rot = stackalloc Quaternion[2]; float rise = 9; for (int s = 0; s < 2; s++)
+                {
+                    int leg = 13 + s * 4; var p = root + q[0] * Man.Local[leg]; var A = (q[0] * q[leg]).Normalized(); var B = (A * q[leg + 1]).Normalized(); var a = p + A * Man.Local[leg + 1] + B * Man.Local[leg + 2]; float len = a.DistanceTo(p) + slack; var t = new Vector3(root.X + (a.X - root.X) * kx, a.Y, root.Z + (a.Z - root.Z) * kz); float dx = t.X - p.X, dz = t.Z - p.Z; rise = Mathf.Min(rise, Mathf.Sqrt(Mathf.Max(.01f, len * len - dx * dx - dz * dz)) - (p.Y - a.Y)); at[s] = t; rot[s] = (B * q[leg + 2]).Normalized();
+                }
+                hip.Y += rise; c.Hip[i] = hip; for (int s = 0; s < 2; s++) Leg(q, Man, hip, 13 + s * 4, at[s], rot[s], 1); Array.Copy(q, 0, c.Q, i * 21, 21);
+            }
+        }
+        /// <summary>Mouvement par son nom ; « nom~ » en donne l'image dans un miroir, fabriquée à la première demande.</summary>
+        public static string[] Moves { get { var l = new List<string>(); foreach (var k in clips.Keys) if (k[^1] != '~') l.Add(k); return l.ToArray(); } }
+        public static Clip Move(string name)
+        {
+            if (clips.TryGetValue(name, out var c)) return c; var o = clips[name[..^1]]; c = new Clip { Name = name, Fps = o.Fps, Speed = o.Speed, Length = o.Length, Loop = o.Loop, N = o.N, Hip = new Vector3[o.N], Q = new Quaternion[o.Q.Length] };
+            for (int i = 0; i < o.N; i++) { var h = o.Hip[i]; c.Hip[i] = new Vector3(-h.X, h.Y, h.Z); for (int k = 0; k < 21; k++) { var q = o.Q[i * 21 + (k < 5 ? k : k < 9 ? k + 4 : k < 13 ? k - 4 : k < 17 ? k + 4 : k - 4)]; c.Q[i * 21 + k] = new Quaternion(q.X, -q.Y, -q.Z, q.W); } } clips[name] = c; return c;
+        }
+        /// <summary>Jambe : hanche et genou tournés pour que la cheville arrive en `at`, le genou restant dans son plan ; `foot` est l'orientation voulue du pied.</summary>
+        public static void Leg(Quaternion[] q, Frame f, Vector3 hip, int leg, Vector3 at, Quaternion foot, float w)
+        {
+            var g = q[0]; var p = f.Joint[0] + hip + g * f.Local[leg]; var A = (g * q[leg]).Normalized(); var B = (A * q[leg + 1]).Normalized(); var u = A * f.Local[leg + 1]; var l = B * f.Local[leg + 2]; float a = u.Length(), b = l.Length(); var d = at - p; float r = Mathf.Clamp(d.Length(), .2f, (a + b) * .9985f); d = d.Normalized();
+            var pole = u - d * u.Dot(d); var ahead = foot * Vector3.Forward; ahead -= d * ahead.Dot(d); pole = (pole + ahead.Normalized() * .03f).Normalized(); float x = (a * a + r * r - b * b) / (2 * r), y = Mathf.Sqrt(Mathf.Max(0, a * a - x * x)); var up = d * x + pole * y; var low = d * r - up;
+            var A2 = (Arc(u, up) * A).Normalized(); var B2 = (A2 * q[leg + 1]).Normalized(); B2 = (Arc(B2 * f.Local[leg + 2], low) * B2).Normalized(); q[leg] = q[leg].Slerp((g.Inverse() * A2).Normalized(), w).Normalized(); q[leg + 1] = q[leg + 1].Slerp((A2.Inverse() * B2).Normalized(), w).Normalized(); q[leg + 2] = q[leg + 2].Slerp((B2.Inverse() * foot).Normalized(), w).Normalized();
+        }
         public static bool Has(string part) => parts.ContainsKey(part);
         public static void Forget() => cache.Clear();
         static float Lin(float c) => c <= .04045f ? c / 12.92f : Mathf.Pow((c + .055f) / 1.055f, 2.4f);

@@ -12,13 +12,13 @@ namespace MarlowBay
     {
         /// <summary>Ce que la personne tient en marchant ou en attendant.</summary>
         public enum Item { None, Phone, Drink }
-        MeshInstance3D far; bool rich, woman; int seed; readonly Quaternion[] b = new Quaternion[21], old = new Quaternion[21], tmp = new Quaternion[21]; Vector3 hip, oldHip; People.Clip clip; float ct, mix = 1, mixLen = .3f, blinkAt, blinkT = 9, jaw, holdW, lookW; int turn; Vector2 gaze; string walk = "walk2"; float bodyScale = 1;
+        MeshInstance3D far; bool rich, woman; int seed; readonly Quaternion[] b = new Quaternion[21], tmp = new Quaternion[21]; Vector3 hip; People.Clip clip; float ct, blinkAt, blinkT = 9, jaw, holdW, lookW; int turn; Vector2 gaze; string walk = "walk2"; float bodyScale = 1;
         /// <summary>Point regardé (repère du monde), s'il y en a un ; les gens tournent la tête vers lui.</summary>
         public Vector3? Watch; public bool Speaking; public Item Holding;
         /// <summary>Mouvement imposé (banc photo).</summary>
         public string Force; float forceRate = 1, forceFade = .35f;
         /// <summary>Joue un geste une fois, depuis son début.</summary>
-        public void Play(string name, float speed = 1, float blend = .2f) { Force = name; forceRate = speed; forceFade = blend; if (rich && clip == People.Move(name)) ct = 0; }
+        public void Play(string name, float speed = 1, float blend = .2f) { Force = name; forceRate = speed; forceFade = blend; if (rich) again = true; }
         /// <summary>Points à saisir, dans le repère du corps : zéro laisse la main libre.</summary>
         public People.Hold Hands; People.Hold held; float handW;
         /// <summary>Geste précis à l'arrêt : mouvement de la bibliothèque. Les gestes courts sont refaits après une pause.</summary>
@@ -26,18 +26,18 @@ namespace MarlowBay
         /// <summary>Au volant ou au guidon : où poser les mains.</summary>
         public People.Hold Grip;
 
-        static readonly string[] Walks = { "walk0", "walk2", "walk3", "walk4", "walk5", "walk8", "walk2", "walk3" }, WalksF = { "walk6", "walk7", "walk3", "walk8", "walk6", "walk5", "walk0", "walk7" }, Idles = { "idle5", "idle4", "idle6", "idle0", "arms", "idle5", "look", "idle6", "idle4", "idle3", "idle5", "idle2", "idle6" }, Talks = { "talk0", "talk1", "talk2", "talk3", "talk4", "talk0", "arms", "talk2" }, Drills = { "jacks", "squat", "bends", "knees", "twist", "jacks" }, Dances = { "dance1", "dance2", "dance3", "dance0" };
+        static readonly string[] Walks = { "walk0", "walk2", "walk3", "walk4", "walk5", "walk8", "walk2", "walk3" }, WalksF = { "walk6", "walk7", "walk3", "walk8", "walk6", "walk5", "walk0", "walk7" }, Idles = { "idle5", "idle4", "idle6", "idle0", "arms", "idle5", "look", "idle6", "idle4", "idle3", "idle5", "idle3", "idle6" }, Talks = { "talk0", "talk1", "talk2", "talk3", "talk4", "talk0", "arms", "talk2" }, Drills = { "jacks", "squat", "bends", "knees", "twist", "jacks" }, Dances = { "dance1", "dance2", "dance3", "dance0" };
 
         void Build(bool on)
         {
-            rich = on; sk.ClearBones(); clip = null; mix = 1; Bone = on ? 23 : 11; if (!on) { far?.QueueFree(); far = null; for (int i = 0; i < 11; i++) { sk.AddBone("b" + i); if (Up[i] >= 0) sk.SetBoneParent(i, Up[i]); sk.SetBoneRest(i, new Transform3D(Basis.Identity, Pivot[i] - (Up[i] < 0 ? Vector3.Zero : Pivot[Up[i]]))); q[i] = Quaternion.Identity; } sk.ResetBonePoses(); mesh.Skin = sk.CreateSkinFromRestTransforms(); mesh.VisibilityRangeEnd = 130; mesh.CustomAabb = new Aabb(); return; }
+            rich = on; sk.ClearBones(); clip = null; easeT = -1; Bone = on ? 23 : 11; if (!on) { far?.QueueFree(); far = null; for (int i = 0; i < 11; i++) { sk.AddBone("b" + i); if (Up[i] >= 0) sk.SetBoneParent(i, Up[i]); sk.SetBoneRest(i, new Transform3D(Basis.Identity, Pivot[i] - (Up[i] < 0 ? Vector3.Zero : Pivot[Up[i]]))); q[i] = Quaternion.Identity; } sk.ResetBonePoses(); mesh.Skin = sk.CreateSkinFromRestTransforms(); mesh.VisibilityRangeEnd = 130; mesh.CustomAabb = new Aabb(); return; }
             People.Load(); for (int i = 0; i < 23; i++) { sk.AddBone("b" + i); if (People.Up[i] >= 0) sk.SetBoneParent(i, People.Up[i]); } if (far == null) { far = new MeshInstance3D(); sk.AddChild(far); far.Skeleton = far.GetPathTo(sk); far.VisibilityRangeBegin = 26; far.VisibilityRangeEnd = 150; } mesh.VisibilityRangeEnd = 26; mesh.CustomAabb = far.CustomAabb = new Aabb(new Vector3(-1.1f, -.4f, -1.1f), new Vector3(2.2f, 2.7f, 2.2f)); sexed = false;
         }
         int Bone; bool sexed;
         void Put(Look l, int id, int age, float scale)
         {
             if (!rich) Build(true); seed = id * 7919 & 0xFFFF; var f = l.Woman ? People.Woman : People.Man; if (!sexed || l.Woman != woman) { woman = l.Woman; sexed = true; for (int i = 0; i < 23; i++) sk.SetBoneRest(i, new Transform3D(Basis.Identity, f.Local[i])); sk.ResetBonePoses(); mesh.Skin = far.Skin = f.Skin; }
-            var (n, d) = People.Mesh(l); mesh.Mesh = n; far.Mesh = d; bodyScale = scale; walk = age > 66 ? "old" : (l.Woman ? WalksF : Walks)[seed / 5 % 8]; turn = seed % 97;
+            var (n, d) = People.Mesh(l); mesh.Mesh = n; far.Mesh = d; bodyScale = scale; walk = age > 66 ? "old" : (l.Woman ? WalksF : Walks)[seed / 5 % 8]; turn = seed % 97; Gaits();
         }
 
         // ---- Apparence ------------------------------------------------------------------
@@ -66,7 +66,7 @@ namespace MarlowBay
         People.Clip Pick(out float rate, out float fade)
         {
             rate = 1; fade = .35f; string n; float v = Speed / bodyScale; int hash = seed + turn * 31;
-            if (Force != null) { rate = forceRate; fade = forceFade; return People.Move(Force); }
+            if (Force != null) { rate = forceRate; fade = forceFade; return People.Move(Force == "getup" ? Risen() : Force); } if (Pose != Pose.Down) laid = null;
             if (Act != null && v < .15f && Pose is Pose.Move or Pose.Phone or Pose.Lift or Pose.Talk or Pose.Dance)
             {
                 var c = People.Move(Act); if (c.Loop) { rate = .92f + seed % 7 * .025f; return c; }
@@ -75,27 +75,35 @@ namespace MarlowBay
             switch (Pose)
             {
                 case Pose.Swim: n = Speed > .5f ? "swim" : "float"; break; case Pose.Sit: n = "drive"; rate = .7f; break; case Pose.Bench: n = hash % 3 == 0 ? "sittalk" : "sit"; rate = .8f; break; case Pose.Dance: n = Dances[hash % 4]; if (n == "dance0") rate = .9f; break; case Pose.Phone: n = "phone"; rate = .8f; break;
-                case Pose.Lift: n = "squat"; rate = .62f; break; case Pose.Stretch: n = Drills[hash % 6]; break; case Pose.Lie: n = "getup"; rate = 0; fade = .8f; break; case Pose.Wave: n = "idle0"; break; case Pose.Cower: n = "cower"; fade = .2f; break; case Pose.Talk: n = Talks[hash % 8]; rate = .9f; break; case Pose.Down: n = "down"; fade = .12f; break;
+                case Pose.Lift: n = "squat"; rate = .62f; break; case Pose.Stretch: n = Drills[hash % 6]; break; case Pose.Lie: n = "getup"; rate = 0; fade = .8f; break; case Pose.Wave: n = "idle0"; break; case Pose.Cower: n = "cower"; fade = .2f; break; case Pose.Talk: n = Talks[hash % 8]; rate = .9f; break; case Pose.Down: n = Fallen(); fade = .16f; break;
                 default:
                     if (v < .15f) { n = Idles[hash % 13]; rate = n is "arms" or "look" ? .85f : 1; fade = .45f; break; }
-                    bool jogs = clip?.Name is "jog" or "run", fast = clip?.Name == "sprint"; n = v < (jogs ? 2.05f : 2.3f) ? walk : v < 3.6f ? "jog" : v < (fast ? 5 : 5.4f) ? "run" : "sprint"; var c = People.Move(n); rate = Mathf.Clamp(v / c.Speed, .55f, 1.75f) * (Backward && Aiming ? -1 : 1); fade = .28f; return c;
+                    fade = .3f; return gaits[0]; /* l'allure exacte est mélangée par Gait */
             }
-            return People.Move(n);
+            // Une personne sur deux est gauchère : ses attentes et ses conversations sont en miroir.
+            return People.Move(seed / 2 % 2 == 1 && Pose is Pose.Move or Pose.Talk or Pose.Bench && n != "look" ? n + "~" : n);
         }
         void Animate(float dt, float dist)
         {
-            var want = Pick(out float rate, out float fade); if (clip == null) { clip = want; ct = seed % 100 * .01f * want.Length; if (!want.Loop) ct = 0; mix = 1; }
-            else if (want != clip) { Array.Copy(b, old, 21); oldHip = hip; mix = 0; mixLen = fade; ct = want.Speed > 0 && clip.Speed > 0 ? ct / clip.Length * want.Length : want.Loop && want.Speed == 0 ? seed % 10 * .1f * want.Length : 0; clip = want; }
-            rest -= dt; ct += dt * rate; if (ct < 0) ct += clip.Length; if (clip.Loop && ct >= clip.Length) { ct %= clip.Length; if (clip.Speed == 0 && (clip.Length > 5 || turn++ % 3 == 2)) turn += 7; }
-            clip.Sample(ct, b, out var h); if (Pose == Pose.Lie) { h.Y += .02f; } if (Pose == Pose.Sit) h = new Vector3(0, .95f - sk.GetBoneRest(0).Origin.Y, 0);
-            if (mix < 1) { mix = Mathf.Min(1, mix + dt / mixLen); float k = mix * mix * (3 - 2 * mix); for (int i = 0; i < 21; i++) b[i] = old[i].Slerp(b[i], k).Normalized(); h = oldHip.Lerp(h, k); } hip = h;
+            Feel(dt); var want = Fly(dt, out float rate, out float fade, out float start); bool wasMoving = moving; float leave = fade; if (want == null) { want = Pick(out rate, out fade); moving = want == gaits[0] && Force == null && Pose == Pose.Move; if (leave == .34f) fade = leave; } else moving = false;
+            bool first = clip == null, change = !first && (want != clip || moving != wasMoving || again || start >= 0); again = false; if (first) { clip = want; ct = moving ? seed % 100 * .01f : seed % 100 * .01f * want.Length; if (!want.Loop) ct = 0; }
+            else if (change) { clip = want; ct = start >= 0 ? start : moving ? lead : want.Loop ? seed % 10 * .1f * want.Length : 0; }
+            rest -= dt; if (moving) Gait(pace / bodyScale, dt, Backward && Aiming ? -1 : 1, b, out hip);
+            else { ct += dt * rate; if (ct < 0) ct += clip.Length; if (clip.Loop && ct >= clip.Length) { ct %= clip.Length; if (clip.Speed == 0 && (clip.Length > 5 || turn++ % 3 == 2)) turn += 7; } clip.Sample(ct, b, out hip); }
+            // Pivoter sur place : de petits pas, au lieu de glisser comme sur un plateau.
+            stepW = Mathf.MoveToward(stepW, !moving && Force == null && landing == null && !Air && Pose is Pose.Move or Pose.Talk or Pose.Phone && Mathf.Abs(turnRate) > .7f ? Mathf.Min(.6f, Mathf.Abs(turnRate) * .28f) : 0, dt * 3); if (stepW > .01f) { phase2 = Mathf.PosMod(phase2 + dt * 1.05f, 1); gaits[0].Sample(phase2 * gaits[0].Length, tmp, out var h2, 13, 21); for (int i = 13; i < 21; i++) b[i] = b[i].Slerp(tmp[i], stepW).Normalized(); hip.Y = Mathf.Lerp(hip.Y, h2.Y, stepW); }
+            if (Pose == Pose.Lie) hip.Y += .02f; if (Pose == Pose.Sit) hip = new Vector3(0, .95f - sk.GetBoneRest(0).Origin.Y, 0);
+            if (first) { Array.Copy(b, last, 21); hipLast = hip; } if (change) Begin(fade, dist); Settle2(dt); Array.Copy(last, last2, 21); Array.Copy(b, last, 21); hipLast2 = hipLast; hipLast = hip; lastDt = dt;
             // Bras droit occupé : téléphone à l'oreille en marchant.
             holdW = Mathf.MoveToward(holdW, Holding == Item.Phone && Pose == Pose.Move ? 1 : 0, dt * 3); if (holdW > 0) { People.Move("phone").Sample(time * .7f, tmp, out _, 9, 13); for (int i = 9; i < 13; i++) tmp[i] = b[i].Slerp(tmp[i], holdW).Normalized(); } if (Pose == Pose.Wave) { tmp[9] = b[9]; tmp[10] = U.Eul(-28, 0, 118).GetRotationQuaternion(); tmp[11] = U.Eul(-18, 0, 34 + Mathf.Sin(time * 7) * 20).GetRotationQuaternion(); tmp[12] = b[12]; }
             bool arm = holdW > 0 || Pose == Pose.Wave; for (int i = 0; i < 21; i++) q[i] = arm && i is >= 9 and < 13 ? tmp[i] : b[i];
-            if (dist < 40) Alive(dt); if (Grip != null && Pose == Pose.Sit) People.Grasp(q, woman ? People.Woman : People.Man, hip, Grip); 
+            // Les pieds visent l'endroit prévu par la capture, même quand le corps se penche ou s'accroupit.
+            bool feet = dist < 24 && Force == null && Pose is Pose.Move or Pose.Talk or Pose.Phone or Pose.Wave; Vector3 aL = default, aR = default; Quaternion rL = default, rR = default; if (feet) { var f = woman ? People.Woman : People.Man; Ankle(f, 13, out aL, out rL); Ankle(f, 17, out aR, out rR); } else { footW = 0; grade = 0; }
+            LeanIn(); if (dist < 40) Alive(dt); if (Grip != null && Pose == Pose.Sit) People.Grasp(q, woman ? People.Woman : People.Man, hip, Grip); 
             if (armed != null || gunW > 0) HoldGun(dt);
             // Mains tendues vers une poignée ou vers quelqu'un.
             if (Hands != null) held = Hands; handW = Mathf.MoveToward(handW, Hands != null ? 1 : 0, dt * 6); if (handW > 0 && held != null) { Array.Copy(q, tmp, 21); People.Grasp(tmp, woman ? People.Woman : People.Man, hip, held, false); float w = handW * handW * (3 - 2 * handW); for (int i = 1; i < 13; i++) q[i] = q[i].Slerp(tmp[i], w).Normalized(); }
+            if (feet) Feet(dt, aL, rL, aR, rR);
             for (int i = 0; i < 21; i++) sk.SetBonePoseRotation(i, q[i]); sk.SetBonePosePosition(0, sk.GetBoneRest(0).Origin + hip);
         }
         /// <summary>Fait passer du temps sans rien dessiner (banc photo).</summary>
@@ -103,8 +111,8 @@ namespace MarlowBay
         /// <summary>Petits signes de vie : respiration, regard, clignements, lèvres.</summary>
         void Alive(float dt)
         {
-            float br = Mathf.Sin(time * 1.5f + seed); var tilt = new Quaternion(Vector3.Right, br * .012f); q[2] = (q[2] * tilt).Normalized(); q[3] = (q[3] * tilt.Inverse()).Normalized();
-            var aim = new Vector2(Noise(time * .31f + seed) * .45f, Noise(time * .23f + seed * 2) * .12f); float w = Speed > .3f ? .55f : .8f; bool free = Pose is Pose.Move or Pose.Bench or Pose.Talk or Pose.Phone or Pose.Wave;
+            breath += dt * (1.5f + 3.6f * effort); float br = Mathf.Sin(breath + seed); var tilt = new Quaternion(Vector3.Right, br * (.012f + .032f * effort)); q[2] = (q[2] * tilt).Normalized(); q[3] = (q[3] * tilt.Inverse()).Normalized();
+            var aim = new Vector2(Noise(time * .31f + seed) * .45f, Noise(time * .23f + seed * 2) * .12f); float w = Speed > .3f ? .55f : .8f; aim.X += Mathf.Clamp(turnRate * .16f, -.55f, .55f); bool free = Pose is Pose.Move or Pose.Bench or Pose.Talk or Pose.Phone or Pose.Wave;
             if (free && Watch is { } p) { var to = GlobalBasis.Inverse() * (p - (GlobalPosition + GlobalBasis.Y * 1.62f)); var flat = new Vector2(to.X, to.Z).Length(); float yaw = Mathf.Atan2(-to.X, -to.Z); if (Mathf.Abs(yaw) < 1.75f && flat > .4f) { aim = new Vector2(Mathf.Clamp(yaw, -1.15f, 1.15f), Mathf.Clamp(Mathf.Atan2(to.Y, flat), -.5f, .45f)); w = 1; } }
             lookW = Mathf.MoveToward(lookW, free ? w : 0, dt * 2); gaze = gaze.Lerp(aim, U.Exp(5, dt)); if (lookW > .01f) { float y = gaze.X * lookW, x = gaze.Y * lookW; q[2] = (q[2] * new Quaternion(Vector3.Up, y * .15f)).Normalized(); q[3] = (q[3] * new Quaternion(Vector3.Up, y * .35f) * new Quaternion(Vector3.Right, x * .4f)).Normalized(); q[4] = (q[4] * new Quaternion(Vector3.Up, y * .5f) * new Quaternion(Vector3.Right, x * .6f)).Normalized(); }
             var f = woman ? People.Woman : People.Man; if (time > blinkAt) { blinkAt = time + 1.6f + (seed * 13 + turn++ * 57) % 100 * .035f; blinkT = 0; } blinkT += dt; float lid = Pose is Pose.Lie or Pose.Down ? 1 : Mathf.Max(0, 1 - Mathf.Abs(blinkT - .09f) / .09f); sk.SetBonePosePosition(People.Lids, f.Local[People.Lids] + f.Lid * lid);

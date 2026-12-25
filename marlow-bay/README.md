@@ -105,6 +105,21 @@ modèle de langage. Pour chaque habitant :
 
 Chacun garde un journal, des souvenirs, des lieux préférés et des avis sur les autres, sauvegardés avec la partie.
 
+## Animations
+
+71 mouvements, presque tous captés sur de vraies personnes (`assets/motion.bin`, fabriqué par `tools/assets/motion.py`). Le jeu leur donne du poids
+dans `game/HumanStep.cs` :
+
+- marche, petite foulée, course et sprint se fondent selon la vitesse, pieds en phase ;
+- un changement de geste garde l'élan du précédent, sans saut d'image ;
+- le corps se penche dans les virages, à l'accélération et au freinage ; sur place, on pivote à petits pas ;
+- chaque pied se pose sur le terrain, le genou plie pour cela (personnages à moins de 24 m) ;
+- saut sur place, saut en course, chute, réception accroupie ou roulade selon la hauteur et la vitesse ;
+- un coup reçu pousse le buste ; on tombe en avant ou en arrière selon son origine, et on se relève en conséquence ;
+- la moitié des habitants fait ses gestes en miroir, pour la variété.
+
+Au niveau Low, les personnages gardent une animation calculée plus simple.
+
 ## Organisation
 
 - `core/` : règles du jeu sans moteur (ville, habitants, police, économie, missions).
@@ -146,6 +161,7 @@ La résolution baisse d'elle-même si le téléphone peine.
 cd tools/CoreTests && dotnet run     # règles du jeu
 tools/autotest.sh /tmp/essai         # le jeu se joue tout seul, sans image
 tools/autotest.sh /tmp/essai render  # idem avec captures d'écran (Xvfb)
+PARTS=m tools/autotest.sh /tmp/essai # seulement les animations (gestes, sauts, pieds sur la pente)
 tools/online.sh /tmp/essai wifi      # deux jeux complets jouent ensemble (net : par le serveur)
 tools/apk.sh                         # APK signé dans build/
 tools/ipa.sh                         # IPA non signé dans build/ (sur un Mac avec Xcode)
