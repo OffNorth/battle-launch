@@ -2,7 +2,7 @@ using System;
 
 namespace MarlowBay.Core
 {
-    public enum Grounds { Fort, Aerodrome, Harbor, Marina, Circuit, Cross, Fair }
+    public enum Grounds { Fort, Aerodrome, Harbor, Marina, Circuit, Cross, Fair, Touge }
     /// <summary>Grand terrain aplani hors du réseau de rues : aérodrome, base, ports, circuits. Rectangle aligné sur les axes de la carte.</summary>
     public sealed class Field
     {
@@ -15,6 +15,8 @@ namespace MarlowBay.Core
         public P2 Road, Gate;
         /// <summary>Zone interdite au public.</summary>
         public bool Restricted;
+        /// <summary>Terrain qui garde ses pentes.</summary>
+        public bool Hilly;
         /// <summary>Distance au bord : négative à l'intérieur.</summary>
         public float Edge(P2 p) { float x = Math.Abs(p.X - Center.X) - W * .5f, z = Math.Abs(p.Z - Center.Z) - D * .5f; return x > 0 && z > 0 ? (float)Math.Sqrt(x * x + z * z) : Math.Max(x, z); }
         public bool Has(P2 p, float margin = 0) => Edge(p) < margin;
@@ -33,10 +35,12 @@ namespace MarlowBay.Core
         public static readonly Field Speedway = new Field { Name = "Cape Speedway", Kind = Grounds.Circuit, Center = new P2(-230, -225), W = 500, D = 290, Y = 2.6f, Road = new P2(-218, -45), Gate = new P2(-218, -80) };
         public static readonly Field Quarry = new Field { Name = "Old Quarry Motocross", Kind = Grounds.Cross, Center = new P2(-690, -285), W = 250, D = 150, Y = 2.6f, Road = new P2(-690, -185), Gate = new P2(-690, -210) };
         public static readonly Field Fairground = new Field { Name = "Northcape Fair", Kind = Grounds.Fair, Center = new P2(1960, 1945), W = 170, D = 116, Y = 2.4f, Road = new P2(1960, 1858), Gate = new P2(1960, 1887) };
-        public static readonly Field[] Fields = { Base, Airfield, Harbor, Marina, Speedway, Quarry, Fairground };
+        /// <summary>Circuit de drift dans la montagne. Son sol n'est pas plat : voir Ebisu.cs.</summary>
+        public static readonly Field Touge = new Field { Name = "Ebisu Minami", Kind = Grounds.Touge, Center = new P2(-600, 1650), W = 322, D = 216, Y = 48, Hilly = true, Road = new P2(-692, 1593), Gate = new P2(-678, 1593) };
+        public static readonly Field[] Fields = { Base, Airfield, Harbor, Marina, Speedway, Quarry, Fairground, Touge };
         /// <summary>Terrain aménagé sous un point, s'il y en a un.</summary>
         public static Field FieldAt(P2 p, float margin = 0) { foreach (var f in Fields) if (f.Has(p, margin)) return f; return null; }
         /// <summary>Aplanit les terrains : plat jusqu'à 18 m autour, puis raccord doux au relief.</summary>
-        static double Level(double x, double z, double y) { foreach (var f in Fields) { float e = f.Edge(new P2((float)x, (float)z)); if (e < f.Flat + f.Blend) y = f.Y + (y - f.Y) * Smooth(f.Flat, f.Flat + f.Blend, e); } return y; }
+        static double Level(double x, double z, double y) { foreach (var f in Fields) { if (f.Hilly) continue; float e = f.Edge(new P2((float)x, (float)z)); if (e < f.Flat + f.Blend) y = f.Y + (y - f.Y) * Smooth(f.Flat, f.Flat + f.Blend, e); } return y; }
     }
 }

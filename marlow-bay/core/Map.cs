@@ -115,12 +115,16 @@ namespace MarlowBay.Core
         }
         static float[] Grid()
         {
-            if (grid != null) return grid; var g = new float[Nx * Nz]; Shape(0, 0); System.Threading.Tasks.Parallel.For(0, Nz, j => { for (int i = 0; i < Nx; i++) g[i + j * Nx] = (float)Shape(MinX + i * Mesh, MinZ + j * Mesh); }); return grid = g;
+            if (grid != null) return grid; var g = new float[Nx * Nz]; Shape(0, 0); System.Threading.Tasks.Parallel.For(0, Nz, j => { for (int i = 0; i < Nx; i++) g[i + j * Nx] = (float)Shape(MinX + i * Mesh, MinZ + j * Mesh); }); Func<P2, float> land = p => Spline(g, p); site = Carve(land); return grid = g;
         }
         /// <summary>Relief naturel, sans les terrassements des routes : splines cubiques, donc sans arête.</summary>
         public static float Relief(P2 p)
         {
-            var g = grid ?? Grid(); float x = (p.X - MinX) / Mesh, z = (p.Z - MinZ) / Mesh; if (x < 1 || z < 1 || x >= Nx - 2 || z >= Nz - 2) return -14; int i = (int)x, j = (int)z; x -= i; z -= j;
+            var g = grid ?? Grid(); return Sculpted(p, out float y) ? y : Spline(g, p);
+        }
+        static float Spline(float[] g, P2 p)
+        {
+            float x = (p.X - MinX) / Mesh, z = (p.Z - MinZ) / Mesh; if (x < 1 || z < 1 || x >= Nx - 2 || z >= Nz - 2) return -14; int i = (int)x, j = (int)z; x -= i; z -= j;
             float a0 = (1 - x) * (1 - x) * (1 - x) / 6, a1 = (3 * x * x * x - 6 * x * x + 4) / 6, a2 = (-3 * x * x * x + 3 * x * x + 3 * x + 1) / 6, a3 = x * x * x / 6, b0 = (1 - z) * (1 - z) * (1 - z) / 6, b1 = (3 * z * z * z - 6 * z * z + 4) / 6, b2 = (-3 * z * z * z + 3 * z * z + 3 * z + 1) / 6, b3 = z * z * z / 6; int o = i - 1 + (j - 1) * Nx;
             float Row(int q) => g[q] * a0 + g[q + 1] * a1 + g[q + 2] * a2 + g[q + 3] * a3; return Row(o) * b0 + Row(o + Nx) * b1 + Row(o + 2 * Nx) * b2 + Row(o + 3 * Nx) * b3;
         }

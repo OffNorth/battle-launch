@@ -88,7 +88,7 @@ namespace MarlowBay
         /// <summary>Courses : le joueur est conduit par le même pilote que ses adversaires.</summary>
         IEnumerator<double> PartRace()
         {
-            var inp = g.Input; yield return .5; Calm(); g.Quality.MaxPeople = 0; g.Quality.MaxCars = 0; foreach (var c in Racing.Courses)
+            var inp = g.Input; yield return .5; Calm(); g.Quality.MaxPeople = 0; g.Quality.MaxCars = 0; foreach (var c in Racing.Courses.Where(c => c.Fee > 0))
             {
                 Calm(); Go(c.Desk, 0); yield return 1; Check(c.Name + " : inscription proposée", g.Race.Offer == c && g.Prompt() == "RACE", g.Prompt()); Shot("79_" + c.Id); yield return .1; inp.Use(); yield return .4; Check("le menu s'ouvre", g.Hud.MenuOpen); g.Hud.Close(); int cash = g.Save.Money = 5000, laps = c.Laps; c.Laps = 2; g.Race.Auto = true; Check("départ : six sur la grille, la mise est payée", g.Race.Start(c, false) && g.Race.Field.Count == 6 && g.Save.Money == cash - c.Fee && g.Player.Car != null); var w = g.Race; yield return 2; var hold = g.Player.Pos; yield return 1; Check("on attend le signal", w.Hold && P2.Distance(hold, g.Player.Pos) < .5f); Shot("80_" + c.Id + "_grille");
                 float q = 0, wide = 0, air = 0, top = 0; int seen = 0; var mine = w.Mine; var all = new List<Racing.Racer>(w.Field); while (w.Active && q < 190) { q += .1f; top = Mathf.Max(top, g.Player.Speed); if (c.Loop.Project(g.Player.Pos, out _, out _) > c.Half + 2) wide += .1f; if (g.Player.Car is { } v && v.GlobalPosition.Y - U.GroundY(v.Pos) > .45f) air += .1f; if (q > 12 && seen == 0) { seen = 1; Shot("81_" + c.Id + "_course"); } yield return .1; }

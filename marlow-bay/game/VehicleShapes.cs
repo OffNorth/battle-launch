@@ -58,7 +58,7 @@ namespace MarlowBay
                 }
             }
             var w = new MeshKit(); float t = s.Class == VehicleClass.Motorcycle ? .08f : .12f + R * .1f; w.Tube(new Vector3(-t, 0, 0), new Vector3(t, 0, 0), R, R, 0x17181A, 14); w.Tube(new Vector3(-t - .006f, 0, 0), new Vector3(t + .006f, 0, 0), R * .62f, R * .62f, 0xAEB4B8, 10); for (int i = 0; i < 3; i++) { w.M = new Basis(Vector3.Right, Mathf.DegToRad(i * 60)); w.Box(Vector3.Zero, new Vector3(t * 2 + .03f, R * 1.15f, R * .16f), 0x6A7178); }
-            return (k.Build(), hasCabin ? c.Build() : null, w.Build());
+            Plain4(k, s, paint); return (k.Build(), hasCabin ? c.Build() : null, w.Build());
         }
     }
 }

@@ -20,7 +20,7 @@ namespace MarlowBay
             HeadK = Tone(0xFFF1D6, 5), TailK = Tone(0xC01008, 6), Amber = Tone(0xD07010, 7), Mesh8 = Tone(0x34383B, 8, .35f), White9 = Tone(0xFFFFFF, 9, .4f), Tread = Tone(0x232426, 14, .9f), Felt = Tone(0x8E8B84, 10, .95f), Seat10 = Tone(0x26272A, 10, .8f), Dash10 = Tone(0x1D1F21, 10, .7f);
 
         /// <summary>Tout ce qu'il faut pour dessiner une voiture : tôle, habitacle, et les trois sorties (caisse, habitacle, vue lointaine).</summary>
-        sealed class Kit
+        sealed partial class Kit
         {
             public VehicleSpec S; public float L, W, H, R; public MeshKit B, C, F; public Hull Hull; public House Cab; public Ink Col;
             public Kit(VehicleSpec s) { S = s; L = s.Length; W = s.Width; H = s.Height; R = s.WheelRadius; B = New(); C = New(); F = New(); F.Bevel = 0; } static MeshKit New() => new() { Skin = Art.Car, Glaze = Art.CarGlass, Bevel = .012f };
@@ -29,7 +29,7 @@ namespace MarlowBay
             public static int[] Both = { -1, 1 };
 
             public void Shell(float open0 = 0, float open1 = 0, Ink? lid = null) { Hull.Draw(B, Col, true, open0, open1, .06f, lid); Hull.Under(B, Pit, true); Hull.Draw(F, Col, false, 0, 0, .06f, lid); Hull.Under(F, Pit, false); }
-            public void House(Ink? roof = null) { var g = Tone(0xFFFFFF, 0); Cab.Draw(C, roof ?? Col, Matte, Felt, g, true); Cab.Draw(F, roof ?? Col, Matte, Felt, Tint4, false); }
+            public void House(Ink? roof = null) { Cab.Tint = Shade(Cab.Tint); var g = Tone(0xFFFFFF, 0); Cab.Draw(C, roof ?? Col, Matte, Felt, g, true); Cab.Draw(F, roof ?? Col, Matte, Felt, Tint4, false); }
             /// <summary>Bandeau horizontal sur les flancs, entre deux hauteurs, qui contourne les passages de roue.</summary>
             public void Stripe(Ink k, float u0, float u1, float y0, float y1, float lift = .003f, bool far = true)
             {
@@ -91,16 +91,16 @@ namespace MarlowBay
             }
             public void Pipes(float x, float y, float r = .034f, bool pair = false) { foreach (int q in Both) if (pair || q > 0) { float z = -L * .5f; B.Tube(new Vector3(q * x, y, z + .3f), new Vector3(q * x, y, z - .005f), r, r, Bright, 12, false); B.Tube(new Vector3(q * x, y, z + .08f), new Vector3(q * x, y, z + .085f), r * .86f, r * .86f, Pit, 10); } }
             public void Rolling(params float[] zs) { float t = .12f + R * .1f; foreach (float z in zs) foreach (int q in Both) { float x = q * (W * .5f - .12f); F.Tube(new Vector3(x - t, R, z), new Vector3(x + t, R, z), R, R, Tone(0x232426, 0, .9f), 12); F.Tube(new Vector3(x - t - .005f, R, z), new Vector3(x + t + .005f, R, z), R * .62f, R * .62f, Alloy, 9); } }
-            public Model Done(MeshKit wheel) { if (Cab != null) posts[S.Id] = (Cab.Zb1 - Cab.CfB, Cab.Yb, Cab.Zt1 - Cab.CfT, Cab.Yt); B.Contact(-W * .5f + .18f, -L * .5f + .25f, W * .5f - .18f, L * .5f - .25f, .035f, .42f, .78f, true); return new Model { Body = B.Build(), Cabin = C.Build(), Wheel = wheel?.Build(), Far = F.Build() }; }
+            public Model Done(MeshKit wheel) { Extras(); if (Cab != null) posts[S.Id] = (Cab.Zb1 - Cab.CfB, Cab.Yb, Cab.Zt1 - Cab.CfT, Cab.Yt); B.Contact(-W * .5f + .18f, -L * .5f + .25f, W * .5f - .18f, L * .5f - .25f, .035f, .42f, .78f, true); return new Model { Body = B.Build(), Cabin = C.Build(), Wheel = wheel?.Build(), Far = F.Build() }; }
         }
 
         // ---- Roues -----------------------------------------------------------
         enum Rim { Steel, Ten, Five, Six, Chrome, Moto, Sand, Heavy }
         static MeshKit Tyre(VehicleSpec s, Rim style)
         {
-            var w = new MeshKit { Skin = Art.Car, Bevel = .006f }; float R = s.WheelRadius, t = s.Class == VehicleClass.Motorcycle ? .08f : .10f + R * .06f, q = style == Rim.Moto ? .80f : style == Rim.Sand ? .56f : style == Rim.Five || style == Rim.Ten ? .72f : .66f; var o = Vector3.Zero; int n = 32;
+            style = Wear(style);             var w = new MeshKit { Skin = Art.Car, Bevel = .006f }; float R = s.WheelRadius, t = s.Class == VehicleClass.Motorcycle ? .08f : .10f + R * .06f, q = style == Rim.Moto ? .80f : style == Rim.Sand ? .56f : style == Rim.Five || style == Rim.Ten ? .72f : .66f; var o = Vector3.Zero; int n = 32;
             if (style == Rim.Moto) w.Lathe(o, Tread, n, 0, (-t * .62f, q * R), (-t * .92f, .88f * R), (-t * .82f, .945f * R), (-t * .55f, .985f * R), (-t * .2f, R), (t * .2f, R), (t * .55f, .985f * R), (t * .82f, .945f * R), (t * .92f, .88f * R), (t * .62f, q * R)); else w.Lathe(o, Tread, n, 0, (-t * .9f, q * R), (-t, (q + .06f) * R), (-t * 1.02f, .88f * R), (-t * .96f, .955f * R), (-t * .8f, R), (t * .8f, R), (t * .96f, .955f * R), (t * 1.02f, .88f * R), (t, (q + .06f) * R), (t * .9f, q * R));
-            var face = style switch { Rim.Five => Gun, Rim.Heavy or Rim.Steel => Tone(0xB9BDC0, 2, .35f), Rim.Sand => Tone(0xD8DAD6, 2, .3f), Rim.Chrome => Bright, _ => Alloy }; float x0 = style == Rim.Moto ? 0 : -t * .3f; if (style == Rim.Moto) { foreach (int e in Kit.Both) w.M = Basis.Identity; }
+            var face = style switch { Rim.Five => Gun, Rim.Heavy or Rim.Steel => Tone(0xB9BDC0, 2, .35f), Rim.Sand => Tone(0xD8DAD6, 2, .3f), Rim.Chrome => Bright, _ => Alloy }; if (RimInk() is { } own) face = own; float x0 = style == Rim.Moto ? 0 : -t * .3f; if (style == Rim.Moto) { foreach (int e in Kit.Both) w.M = Basis.Identity; }
             // Jante : rebord, tonneau, disque de frein, moyeu.
             void Half() { w.Lathe(o, face, n, 1, (t * .86f, (q + .025f) * R), (t * .97f, (q + .012f) * R), (t * .96f, (q - .035f) * R), (t * .8f, (q - .055f) * R)); w.Lathe(o, Tone(0x3A3D40, 3, .5f, 1), n / 2, 1, (t * .8f, (q - .05f) * R), (x0, (q - .09f) * R), (x0, 0)); w.Lathe(o, Raw, n / 2, 1, (x0 + t * .32f, (q - .22f) * R), (x0 + t * .32f, .14f * R)); w.Lathe(o, face, 14, 1, (t * .35f, .19f * R), (t * .72f, .165f * R), (t * .80f, .11f * R), (t * .80f, 0)); }
             Half(); void Spokes(int count, float w0, float w1, float a, float b, float lean, float split = 0) { for (int i = 0; i < count; i++) foreach (float e in split > 0 ? new[] { -split, split } : new[] { 0f }) { w.M = new Basis(Vector3.Right, i * Mathf.Tau / count + e * .3f); float r0 = .10f * R, r1 = (q - .03f) * R, d = e * R * .22f; Vector3 P(float x, float r, float z) => new(x, r, z); w.Hex(P(a - t * .22f, r0, -w0 * R), P(a, r0, -w0 * R), P(a, r0, w0 * R), P(a - t * .22f, r0, w0 * R), P(b - t * .22f, r1, d - w1 * R), P(b, r1, d - w1 * R), P(b, r1, d + w1 * R), P(b - t * .22f, r1, d + w1 * R), face); } w.M = Basis.Identity; }

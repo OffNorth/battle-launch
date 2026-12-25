@@ -10,12 +10,13 @@ namespace MarlowBay
     {
         public sealed class Course
         {
-            public string Id, Name, Loan; public bool Dirt; public Road Loop; public float Half, Row, Side; public int Laps, Fee; public int[] Prize; public P2 Desk;
+            public string Id, Name, Loan; public bool Dirt; public Road Loop; public float Half, Row, Side; public float Line; /* abscisse du départ */ public int Laps, Fee; public int[] Prize; public P2 Desk;
         }
         public static readonly Course[] Courses =
         {
             new Course { Id = "speedway", Name = "Cape Speedway", Loan = "kestrel", Loop = Map.Lap, Half = Map.LapHalf, Row = 8, Side = 2.8f, Laps = 3, Fee = 100, Prize = new[] { 2400, 1200, 600 }, Desk = new P2(-218, -106) },
-            new Course { Id = "motocross", Name = "Old Quarry Motocross", Loan = "burr", Dirt = true, Loop = Map.Dirt, Half = Map.DirtHalf, Row = 4.5f, Side = 1.8f, Laps = 3, Fee = 60, Prize = new[] { 1600, 800, 400 }, Desk = new P2(-690, -219) }
+            new Course { Id = "motocross", Name = "Old Quarry Motocross", Loan = "burr", Dirt = true, Loop = Map.Dirt, Half = Map.DirtHalf, Row = 4.5f, Side = 1.8f, Laps = 3, Fee = 60, Prize = new[] { 1600, 800, 400 }, Desk = new P2(-690, -219) },
+            new Course { Id = "minami", Name = "Ebisu Minami", Loan = "kestrel", Loop = Map.Minami, Half = Map.MinamiHalf, Row = 7, Side = 2, Line = Map.MinamiLine, Laps = 3, Fee = 0, Prize = new[] { 0, 0, 0 }, Desk = new P2(1e6f, 1e6f) }
         };
         public sealed class Racer { public Vehicle V; public string Name; public float S, Gone, Lane, Skill, Stuck, Off, Time, Best, LapAt; public int Lap; public bool Me, Done, Out; public float Total(float length) => Gone / length; }
         enum Phase { None, Grid, Run, After }
@@ -28,7 +29,7 @@ namespace MarlowBay
         public IEnumerable<Vehicle> Cars { get { foreach (var r in field) if (!r.Me && GodotObject.IsInstanceValid(r.V) && !r.V.IsQueuedForDeletion()) yield return r.V; } }
         /// <summary>Course proposée ici, si l'on est devant un bureau d'inscription.</summary>
         public Course Offer { get { if (phase != Phase.None || g.Runner.Active != null || g.Law.Heat > 0 || g.Player.Speed > 3 || g.Player.Aboard is { IsAir: true }) return null; foreach (var c in Courses) if (P2.Distance(g.Player.Pos, c.Desk) < (g.Player.Car == null ? 3.2f : 6)) return c; return null; } }
-        public static float Record(SaveData s, Course c) => c.Dirt ? s.BestDirt : s.BestLap;
+        public static float Record(SaveData s, Course c) => c.Id == "minami" ? s.LapMinami : c.Dirt ? s.BestDirt : s.BestLap;
         public static string Stamp(float s) => s <= 0 ? "--" : $"{(int)s / 60}:{s % 60:00.00}".Replace(',', '.');
         /// <summary>Place du joueur, 1 pour la tête.</summary>
         public int Place { get { int n = 1; foreach (var r in field) if (!r.Me && !r.Out && (r.Done && !Mine.Done || r.Done == Mine.Done && (r.Done ? r.Time < Mine.Time : r.Gone > Mine.Gone))) n++; return n; } }
@@ -38,12 +39,12 @@ namespace MarlowBay
             if (Active) return false; Clear(); if (!alone && !g.Economy.Spend(c.Fee, "Entry fee")) { g.Hud.Toast("You can't afford the entry fee."); return false; }
             On = c; trial = alone; var v = g.Player.Car; int rivals = alone ? 0 : 5; var (at, yaw) = Slot(c, rivals); g.World.LoadAround(at, 150);
             if (v == null) { v = g.Population.Spawn(c.Loan, rng.Range(0, 8), at, yaw); g.Population.Adopt(v); g.Player.Enter(v); } Put(v, at, yaw); g.Cam.Interior = false; g.Cam.Snap(g.Player);
-            field.Add(Mine = new Racer { V = v, Me = true, Name = "You", S = Map.Wrap(-Back(c, rivals), c.Loop.Length), Gone = -Back(c, rivals), Skill = .95f }); float pace = v.Spec.TopSpeed; string[] set = c.Dirt ? new[] { "burr" } : pace > 66 ? new[] { "vesper", "vesper", "kestrel" } : pace > 50 ? new[] { "kestrel", "kestrel", "regent" } : new[] { "minnow", "regent", "cab", "drover" };
+            field.Add(Mine = new Racer { V = v, Me = true, Name = "You", S = Map.Wrap(c.Line - Back(c, rivals), c.Loop.Length), Gone = -Back(c, rivals), Skill = .95f }); float pace = v.Spec.TopSpeed; string[] set = c.Dirt ? new[] { "burr" } : pace > 66 ? new[] { "vesper", "vesper", "kestrel" } : pace > 50 ? new[] { "kestrel", "kestrel", "regent" } : new[] { "minnow", "regent", "cab", "drover" };
             for (int i = 0; i < rivals; i++) { var (p, a) = Slot(c, i); var r = g.Population.Spawn(set[i % set.Length], i + 1, p, a); r.Crew(20 + i * 7); field.Add(new Racer { V = r, Name = Names[(i + count) % Names.Length], S = Map.Wrap(-Back(c, i), c.Loop.Length), Gone = -Back(c, i), Lane = (i % 2 == 0 ? -1 : 1) * .3f, Skill = (c.Dirt ? .8f : .84f) + .035f * (4 - i) * .7f }); }
             phase = Phase.Grid; t = 0; count = 4; return true;
         }
         static float Back(Course c, int i) => 7 + i * c.Row * (c.Dirt ? .75f : 1);
-        static (P2, float) Slot(Course c, int i) { float s = Map.Wrap(-Back(c, i), c.Loop.Length); return (c.Loop.At(s, i % 2 == 0 ? -c.Side : c.Side), U.Yaw(c.Loop.Dir(s))); }
+        static (P2, float) Slot(Course c, int i) { float s = Map.Wrap(c.Line - Back(c, i), c.Loop.Length); return (c.Loop.At(s, i % 2 == 0 ? -c.Side : c.Side), U.Yaw(c.Loop.Dir(s))); }
         static void Put(Vehicle v, P2 at, float yaw) { v.GlobalTransform = new Transform3D(new Basis(Vector3.Up, -Mathf.DegToRad(yaw)), U.V(at, U.GroundY(at) + .08f)); v.LinearVelocity = v.AngularVelocity = Vector3.Zero; v.ResetPhysicsInterpolation(); }
         public void Clear() { foreach (var r in field) if (!r.Me && GodotObject.IsInstanceValid(r.V) && !r.V.PlayerDriven) r.V.QueueFree(); field.Clear(); Mine = null; On = null; phase = Phase.None; }
         public void Quit(string why) { if (!Active) return; phase = Phase.After; t = 0; g.Hud.Banner(why); }
@@ -73,7 +74,7 @@ namespace MarlowBay
             if (r.Me && r.Off > 0) r.Off = 0; r.S = s; r.Gone += d; int lap = Mathf.FloorToInt(r.Gone / L); if (lap <= r.Lap) return; r.Lap = lap; float time = t - r.LapAt; r.LapAt = t; if (r.Best <= 0 || time < r.Best) r.Best = time;
             if (r.Me)
             {
-                Sfx.Chime(); g.World.Sites.Excite = 6; float old = Record(g.Save, c); if (old <= 0 || time < old) { if (c.Dirt) g.Save.BestDirt = time; else g.Save.BestLap = time; if (old > 0) g.Economy.Earn(150, "New lap record"); g.Hud.Toast("Best lap  " + Stamp(time)); } else g.Hud.Toast("Lap  " + Stamp(time));
+                Sfx.Chime(); g.World.Sites.Excite = 6; float old = Record(g.Save, c); if (old <= 0 || time < old) { if (c.Id == "minami") g.Save.LapMinami = time; else if (c.Dirt) g.Save.BestDirt = time; else g.Save.BestLap = time; if (old > 0) g.Economy.Earn(150, "New lap record"); g.Hud.Toast("Best lap  " + Stamp(time)); } else g.Hud.Toast("Lap  " + Stamp(time));
             }
             if (lap < c.Laps || r.Done) return; r.Done = true; r.Time = t; if (!r.Me) return; int place = Place; if (trial) { g.Hud.Banner("Best lap  " + Stamp(r.Best)); return; }
             g.Hud.Banner(place == 1 ? "You win!" : $"Finished {place}{(place == 2 ? "nd" : place == 3 ? "rd" : "th")}"); if (place <= 3) g.Economy.Earn(c.Prize[place - 1], c.Name); if (place == 1) g.Save.RacesWon++; g.SaveNow(false);

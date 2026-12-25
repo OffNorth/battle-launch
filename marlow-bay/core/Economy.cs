@@ -15,7 +15,7 @@ namespace MarlowBay.Core
         public bool Rough;
         /// <summary>Vol : vitesse de décrochage, montée (m/s), virage (rad/s), demi-voie du train, demi-envergure ; canon de bord.</summary>
         public float Stall, Climb, Turn, Track, Span; public bool Armed;
-        public bool Heli => Class == VehicleClass.Helicopter; public bool Flies => Heli || Class == VehicleClass.Plane;
+        public VehicleSpec Copy() => (VehicleSpec)MemberwiseClone(); public bool Heli => Class == VehicleClass.Helicopter; public bool Flies => Heli || Class == VehicleClass.Plane;
     }
     public sealed class PropertySpec { public string Id, Name; public int Price, DailyIncome; public LotKind Kind; public District District; }
     public sealed class OutfitSpec { public string Id, Name; public int Price; public int Top, Legs, Shoes, Hat; }
@@ -57,6 +57,7 @@ namespace MarlowBay.Core
             Paint(Air(V("vandal", "Orlan Vandal", VehicleClass.Plane,      0,     8200, 92, 17f,  9,  1, 0, 13.6f,1.90f, 2.6f, 0), 42, 0, .72f, 1.5f, 4.7f, true), 0x7C868B),
             // Ajouts : toujours à la fin, le jeu en ligne désigne un modèle par son rang.
             Dirt(V("burr", "Tanaro Burr 450",  VehicleClass.Motorcycle, 7400,  125,  39, 9.5f, 10, 1.12f, 36, 2.12f, 0.80f, 1.25f, 0.35f)),
+            V("sable", "Dorsey Sable",         VehicleClass.Sports,     9500,  1190, 51, 6.9f, 10, 1.12f, 38, 4.42f, 1.73f, 1.29f, 0.315f),
         };
         public static readonly PropertySpec[] Properties =
         {
@@ -89,7 +90,7 @@ namespace MarlowBay.Core
         public static OutfitSpec Outfit(string id) { foreach (var v in Outfits) if (v.Id == id) return v; return Outfits[0]; }
     }
 
-    [Serializable] public sealed class OwnedVehicle { public string Id; public int Paint; public int Engine; }
+    [Serializable] public sealed class OwnedVehicle { public string Id; public int Paint; public int Engine; /* pièces montées, voir Tuning */ public List<int> Parts; }
 
     /// <summary>Progression. Champs publics et listes seulement : format compatible avec JsonUtility.</summary>
     [Serializable]
@@ -121,6 +122,8 @@ namespace MarlowBay.Core
         public int Nick = -1, Persona; public string Server = "";
         /// <summary>Meilleurs tours (secondes, 0 si aucun) et victoires.</summary>
         public float BestLap, BestDirt; public int RacesWon, TalkedOut;
+        /// <summary>Drift : conduite en glisse choisie ou non, meilleure figure, meilleur passage et meilleur tour à Ebisu, tandems gagnés, points par zone.</summary>
+        public bool Slide; public float BestDrift, BestMinami, LapMinami; public int DriftRuns, TandemWins; public List<float> Zones = new List<float>();
 
         /// <summary>Répare un fichier incomplet ou modifié à la main. Faux si la version est inconnue.</summary>
         public bool Sanitize()
@@ -134,9 +137,10 @@ namespace MarlowBay.Core
             Quality = Math.Max(-1, Math.Min(3, Quality)); GfxTop = Math.Max(1, Math.Min(3, GfxTop)); Wheel = Math.Max(0, Math.Min(2, Wheel)); Persona = Math.Max(0, Math.Min(7, Persona)); Server ??= ""; if (Server.Length > 120) Server = "";
             Outfits ??= new List<string>(); if (!Outfits.Contains("courier")) Outfits.Add("courier"); if (!Outfits.Contains(Outfit)) Outfit = "courier";
             Vehicles ??= new List<OwnedVehicle>(); Vehicles.RemoveAll(v => v == null || Catalog.Vehicle(v.Id) == null);
-            foreach (var v in Vehicles) v.Engine = City.Clamp(v.Engine, 0, Catalog.MaxEngine);
+            foreach (var v in Vehicles) { v.Engine = City.Clamp(v.Engine, 0, Catalog.MaxEngine); if (v.Parts != null) v.Parts = Tuning.Clean(Catalog.Vehicle(v.Id), v.Parts); }
             Weapons ??= new List<OwnedWeapon>(); Arsenal.Sanitize(Weapons); if (Weapon == null || Weapons.Find(w => w.Id == Weapon) == null) Weapon = "";
             Properties ??= new List<string>(); Properties.RemoveAll(p => Catalog.Property(p) == null);
+            BestDrift = F(BestDrift, 0, 1e7f, 0); BestMinami = F(BestMinami, 0, 1e7f, 0); LapMinami = F(LapMinami, 0, 3600, 0); BestLap = F(BestLap, 0, 3600, 0); BestDirt = F(BestDirt, 0, 3600, 0); Zones ??= new List<float>(); while (Zones.Count < 8) Zones.Add(0); for (int i = 0; i < Zones.Count; i++) Zones[i] = F(Zones[i], 0, 1e7f, 0);
             MissionsDone ??= new List<string>(); Markers ??= new List<int>(); KnownIds ??= new List<int>(); KnownOpinions ??= new List<float>();
             return true;
         }
@@ -172,6 +176,8 @@ namespace MarlowBay.Core
         {
             var k = Arsenal.Of(id); if (k == null) return false; bool own = S.Weapons.Exists(w => w.Id == id); if (own && S.Weapons.Find(w => w.Id == id).Ammo >= k.MaxAmmo || !Spend(own ? k.PackPrice : k.Price, own ? "Ammunition" : k.Name)) return false; return Arsenal.Give(S, id, own ? 1 : 2);
         }
+        /// <summary>Monte une préparation : on paie les pièces nouvelles, ou rien ne change.</summary>
+        public bool Fit(OwnedVehicle v, List<int> parts) { var s = Catalog.Vehicle(v.Id); var to = Tuning.Clean(s, parts); int cost = Tuning.Cost(Tuning.Clean(s, v.Parts), to); if (cost > 0 && !Spend(cost, "Workshop")) return false; v.Parts = to; return true; }
         public bool UpgradeEngine(OwnedVehicle v) { if (v.Engine >= Catalog.MaxEngine || !Spend(Catalog.EnginePrice * (v.Engine + 1), "Engine tuning")) return false; v.Engine++; return true; }
         public int CollectIncome(int days)
         {

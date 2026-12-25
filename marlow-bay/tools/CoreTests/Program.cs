@@ -54,6 +54,23 @@ static class Program
                 var back = Routes.Drive(gate, hw.At(s0 + way * 700, way * hw.Lane(1)), null); bool on = false; foreach (var p in back.Points) foreach (var r in link) if (r.Project(p, out _, out _) < 2) on = true; Is(on, "pas de retour sur l'autoroute, sens " + way);
             }
         });
+        Test("glisse : les points montent avec l'angle, s'encaissent, se perdent", () =>
+        {
+            float Go(float slip, float v, float sec) { var d = new DriftScore(); for (float t = 0; t < sec; t += .02f) d.Step(.02f, v, slip, 99, true); for (float t = 0; t < 2; t += .02f) d.Step(.02f, v, 0, 99, true); return d.Banked; }
+            Is(Go(40, 18, 3) > Go(20, 18, 3) && Go(40, 18, 3) > Go(40, 9, 3) && Go(40, 18, 6) > 2.2f * Go(40, 18, 3), "note"); Is(Go(8, 18, 3) == 0 && Go(40, 3, 3) == 0, "points sans glisser");
+            var c = new DriftScore(); for (int i = 0; i < 100; i++) c.Step(.02f, 18, 35, 99, true); float one = c.Combo; for (int i = 0; i < 50; i++) c.Step(.02f, 18, -35, 99, true); Is(c.Turns == 1 && c.Combo > one, "transition"); c.Clip(); Is(c.Clips == 1, "corde"); c.Lose("X"); Is(c.Run == 0 && c.Banked == 0 && c.Combo == 1, "perte"); for (int i = 0; i < 5000; i++) c.Step(.02f, 18, i / 60 % 2 == 0 ? 35 : -35, 1, true); Is(c.Combo <= DriftScore.MaxCombo, "plafond");
+        });
+        Test("Ebisu Minami : boucle fermée d'un kilomètre, vrai relief, mur au bord", () =>
+        {
+            var r = Map.Minami; Is(r.Length > 900 && r.Length < 1100 && P2.Distance(r.At(0), r.At(r.Length)) < 1, $"{r.Length:0} m"); float lo = 999, hi = -999, steep = 0; for (float x = 0; x < r.Length; x += 4) { float a = Map.Terrain(r.At(x)), b = Map.Terrain(r.At(Map.Wrap(x + 8, r.Length))); lo = Math.Min(lo, a); hi = Math.Max(hi, a); steep = Math.Max(steep, Math.Abs(b - a) / 8); Is(Map.Hard(r.At(x)), "hors goudron à " + x); }
+            Console.WriteLine($"      {r.Length:0} m, de {lo:0.0} à {hi:0.0} m, pente {steep:P0}"); Is(hi - lo > 20 && steep < .2f, "relief"); Is(Map.DriftZones.Length == 8, "zones"); foreach (var (s, side) in Map.MinamiClips) Is(s >= 0 && s < r.Length && Math.Abs(side) == 1, "cordes");
+        });
+        Test("préparation : prix, bornes, fiche d'origine intacte", () =>
+        {
+            Is(Enum.GetValues(typeof(Part)).Length == Tuning.Count, "pièces"); foreach (Part p in Enum.GetValues(typeof(Part))) Is(Tuning.Spec(p) != null && Array.IndexOf(Tuning.Groups, Tuning.Spec(p).Group) >= 0, p.ToString());
+            foreach (var s in Catalog.Vehicles) { var bad = new List<int>(); for (int i = 0; i < 40; i++) bad.Add(i % 3 == 0 ? -9 : 99); var k = Tuning.Clean(s, bad); Is(k.Count == Tuning.Count && Tuning.Cost(Tuning.Clean(s, null), k) == 0, "nettoyage " + s.Id); if (!Tuning.Fits(s, Part.Turbo)) continue; var top = new List<int>(); foreach (Part p in Enum.GetValues(typeof(Part))) top.Add(Tuning.Spec(p).Options.Length - 1); top = Tuning.Clean(s, top); float a0 = s.Accel, m0 = s.Mass; var v = Tuning.Apply(s, top); Is(s.Accel == a0 && s.Mass == m0 && v.Id == s.Id, "fiche modifiée"); Is(v.Accel > 0 && v.TopSpeed < s.TopSpeed * 1.35f && v.Accel < s.Accel * 2.4f, s.Id + " hors bornes"); Is(Tuning.Rating(v, Tuning.Sheet(top), 1) >= Tuning.Rating(s, new TuneSheet(), 1), s.Id + " cote"); }
+            var d = new SaveData { Money = 5000 }; var e = new Economy(d); d.Vehicles.Add(new OwnedVehicle { Id = "sable" }); var o = d.Vehicles[0]; var want = Tuning.Clean(Catalog.Vehicle("sable"), null); want[(int)Part.Turbo] = 1; Is(e.Fit(o, want) && d.Money == 2400, "paiement"); Is(e.Fit(o, want) && d.Money == 2400, "payé deux fois"); want = new List<int>(want); want[(int)Part.Swap] = 3; Is(!e.Fit(o, want) && d.Money == 2400 && Tuning.Get(o.Parts, Part.Swap) == 0, "crédit");
+        });
         Test("bâtiments : sur terre, hors des rues, sans chevauchement, au niveau de leur porte", () =>
         {
             Is(city.Lots.Count > 900, "ville trop petite"); foreach (var l in city.Lots)

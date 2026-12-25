@@ -57,7 +57,7 @@ namespace MarlowBay
         {
             bool fine = d.Net.Fine; var b = d.B; float margin = fine ? 42 : 80, g = fine ? 10 : 34; var w = new Weave(b.Center, 420); var cuts = new List<(int, int)>(); var lots = City.Close(b);
             for (int dj = -1; dj <= 1; dj++) for (int di = -1; di <= 1; di++) { int i = b.I + di, j = b.J + dj; if (i < 0 || j < 0 || i >= City.BlocksX || j >= City.BlocksZ || d.Net.Cuts[i + j * City.BlocksX] is not { } l) continue; foreach (var (p, q) in l) if (d.Away(Flat2(p)) < margin || d.Away(Flat2(q)) < margin) cuts.Add((w.Add(Flat2(p), p.Y), w.Add(Flat2(q), q.Y))); }
-            void Try(P2 p, float clear) { float y = City.Bed(p, out var k); if (k.Zone == Zone.Ground && k.Edge > clear) w.Add(p, y); }
+            void Try(P2 p, float clear) { float y = City.Bed(p, out var k); if (Map.Touge.Has(p, 20)) y -= Mathf.SmoothStep(3.4f, 1.2f, Math.Min(Map.MinamiEdge(p), UpperLot(p) + 1)) * .1f; /* le bitume est dessiné par-dessus */ if (k.Zone == Zone.Ground && k.Edge > clear) w.Add(p, y); }
             // Terrasses des bâtiments : contour plat, puis pied du talus.
             if (fine) foreach (var l in lots)
                 {
@@ -66,6 +66,8 @@ namespace MarlowBay
             // Semis régulier, à peine décalé, plus lâche au fond de la mer.
             int i0 = Mathf.FloorToInt((b.Center.X - City.Size * .5f - margin) / g), i1 = Mathf.CeilToInt((b.Center.X + City.Size * .5f + margin) / g), j0 = Mathf.FloorToInt((b.Center.Z - City.Size * .5f - margin) / g), j1 = Mathf.CeilToInt((b.Center.Z + City.Size * .5f + margin) / g);
             for (int j = j0; j <= j1; j++) for (int i = i0; i <= i1; i++) { uint h = (uint)(i * 73856093 ^ j * 19349663); h = (h ^ h >> 13) * 1274126177u; var p = new P2((i + .5f + ((h & 255) / 255f - .5f) * .5f) * g, (j + .5f + ((h >> 8 & 255) / 255f - .5f) * .5f) * g); if ((i % 3 != 0 || j % 3 != 0) && Map.Relief(p) < -5.5f) continue; if (fine) { bool on = false; foreach (var l in lots) { var q = l.Local(p); if (l.Kind != LotKind.Beach && Math.Abs(q.X) < l.W * .5f + l.Flank + 1 && q.Z < l.D * .5f + 1 && q.Z > -l.D * .5f - l.Yard - 1) { on = true; break; } } if (on) continue; } Try(p, fine ? 2.4f : 4.6f); }
+            // Circuit de montagne : semis serré sous la piste, pour que le sol suive le bitume au plus près.
+            if (Map.Touge.Has(b.Center, 110)) { float e = fine ? 3 : 9, wide = fine ? 15 : 26; int u0 = Mathf.FloorToInt((b.Center.X - 60 - margin * .4f) / e), u1 = Mathf.CeilToInt((b.Center.X + 60 + margin * .4f) / e), v0 = Mathf.FloorToInt((b.Center.Z - 60 - margin * .4f) / e), v1 = Mathf.CeilToInt((b.Center.Z + 60 + margin * .4f) / e); for (int j = v0; j <= v1; j++) for (int i = u0; i <= u1; i++) { var p = new P2((i + (j & 1) * .5f) * e, j * e); if (Map.MinamiEdge(p) < wide) Try(p, fine ? 1.4f : 4); } }
             w.Fix(cuts); int n = w.P.Count; var nor = new Vector3[n]; var tris = new List<(int a, int b, int c)>();
             foreach (var t in w.Triangles()) { Vector3 p = V3(w.P[t.a], w.Y[t.a]), q = V3(w.P[t.b], w.Y[t.b]), r = V3(w.P[t.c], w.Y[t.c]); var u = (r - p).Cross(q - p); if (u.Y < 0) u = -u; nor[t.a] += u; nor[t.b] += u; nor[t.c] += u; float lo = Math.Min(p.X, Math.Min(q.X, r.X)), hi = Math.Max(p.X, Math.Max(q.X, r.X)), dn = Math.Min(p.Z, Math.Min(q.Z, r.Z)), up = Math.Max(p.Z, Math.Max(q.Z, r.Z)), s = City.Size * .5f; if (hi <= b.Center.X - s || lo >= b.Center.X + s || up <= b.Center.Z - s || dn >= b.Center.Z + s) continue; tris.Add(t); }
             for (int i = 0; i < n; i++) nor[i] = nor[i].Normalized(); var soil = new Color[n]; var known = new bool[n]; var place = new Dictionary<int, int>(); var c3 = new List<MeshKit.Pin>();
@@ -96,6 +98,7 @@ namespace MarlowBay
             if (shore < 95) { bool beach = City.OnBeach(p) || shore < 0; sand = beach ? Mathf.SmoothStep(88, 62, (float)shore) : Mathf.SmoothStep(2.6f, 1.2f, dry); rock = Mathf.Max(rock, Mathf.SmoothStep(.07f, .16f, slope) * (y > -3 ? 1 : 0)); }
             if (dry < 1) { float wet = Mathf.SmoothStep(.75f, .1f, dry); if (shore > 95) { sand = Mathf.Max(sand, wet * .75f); dirt = wet * .25f; } }
             var k = Map.Bed(p); if (k.Edge < 4.9f) pave = 1; foreach (var l in lots) { var q = l.Local(p); float x = Math.Max(0, Math.Abs(q.X) - l.W * .5f), z = Math.Max(0, Math.Abs(q.Z) - l.D * .5f), e = Mathf.Sqrt(x * x + z * z); if (l.Kind == LotKind.Park) { if (e < 1) pave = 0; continue; } pave = Mathf.Max(pave, Mathf.SmoothStep(9, 5, e)); if (l.Kind is LotKind.Farm) dirt = Mathf.Max(dirt, Mathf.SmoothStep(7, 1, e) * .7f); }
+            if (Map.Touge.Has(p, 40)) { float e = Map.MinamiEdge(p); rock *= Mathf.SmoothStep(1, 9, e); dirt = Mathf.Max(dirt, Mathf.SmoothStep(5, 1, e) * .55f); }
             rock *= 1 - pave * .9f; sand *= 1 - rock; dirt *= 1 - rock - sand; pave *= Mathf.Max(0, 1 - rock - sand - dirt); return new Color(rock, sand, dirt, pave);
         }
 

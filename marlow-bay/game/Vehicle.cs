@@ -24,7 +24,7 @@ namespace MarlowBay
 
         public static Vehicle Create(Node parent, VehicleSpec s, int paint, Vector3 at, float yaw)
         {
-            var v = new Vehicle { Spec = s, Id = ++nextId, Paint = paint, Name = "Vehicle" + nextId, Position = at, Basis = new Basis(Vector3.Up, -Mathf.DegToRad(yaw)) }; v.Setup(); parent.AddChild(v); v.ResetPhysicsInterpolation(); v.Note(); return v;
+            var v = new Vehicle { Spec = s, Stock = s, Id = ++nextId, Paint = paint, Name = "Vehicle" + nextId, Position = at, Basis = new Basis(Vector3.Up, -Mathf.DegToRad(yaw)) }; v.Setup(); parent.AddChild(v); v.ResetPhysicsInterpolation(); v.Note(); return v;
         }
         void Setup()
         {
@@ -43,22 +43,23 @@ namespace MarlowBay
                 VehicleClass.Helicopter => Spec.Armed ? (new Vector3(-.48f, .36f, -3.45f), new Vector3(-.48f, 2.18f, -3.75f)) : (new Vector3(-.36f, -.08f, -.75f), new Vector3(-.36f, 1.76f, -1f)), VehicleClass.Plane => Spec.Armed ? (new Vector3(0, .86f, -2.9f), new Vector3(0, 2.62f, -3.2f)) : (new Vector3(-.27f, .12f, -.75f), new Vector3(-.27f, 1.98f, -1f)),
                 VehicleClass.Motorcycle => (new Vector3(0, -.13f, .2f), new Vector3(0, 1.5f, -.05f)), VehicleClass.Boat => (new Vector3(0, -.05f, .5f), new Vector3(0, 1.55f, .2f)), VehicleClass.Truck => (new Vector3(-.5f, .55f, -L * .36f), new Vector3(-.5f, 2.2f, -L * .39f)), VehicleClass.Van => (new Vector3(-.45f, .28f, -L * .2f), new Vector3(-.45f, 1.75f, -L * .23f)), VehicleClass.Bus => (new Vector3(-.65f, .6f, -L * .4f), new Vector3(-.65f, 2.2f, -L * .43f)), VehicleClass.Buggy when rich => (new Vector3(-.27f, H - 1.95f, .12f), new Vector3(-.27f, H * .84f, .05f)), _ => (new Vector3(-W * .21f, H - 1.95f, .15f), new Vector3(-W * .21f, H * .84f, -.05f))
             };
+            if (Fitted != null) { Dress(Tune.Drop); Seat.Position += Vector3.Down * Tune.Drop; Eye.Position += Vector3.Down * Tune.Drop; }
         }
         /// <summary>Distance à laquelle le modèle détaillé laisse place à la version légère.</summary>
         const float Close = 46; readonly List<MeshInstance3D> painted = new(); ShaderMaterial coat; Vector4 lit;
         (ArrayMesh body, ArrayMesh cabin, ArrayMesh wheel, ArrayMesh far) Shape()
         {
-            string key = Art.Rich ? Spec.Id : Spec.Id + Paint % 8; if (meshes.TryGetValue(key, out var m)) return m; if (IsAir) { var r = Craft(Spec, Catalog.Paints[Paint % 8]); m = (r.Body, null, null, r.Far); } else if (Art.Rich) { var r = Rich(Spec); m = (r.Body, r.Cabin, r.Wheel, r.Far); } else { var (b, c, w) = Shapes(Spec, Hue); m = (b, c, w, null); } return meshes[key] = m;
+            string key = Key(); plan = Fitted; if (meshes.TryGetValue(key, out var m)) return m; if (IsAir) { var r = Craft(Spec, Catalog.Paints[Paint % 8]); m = (r.Body, null, null, r.Far); } else if (Art.Rich) { var r = Rich(Spec); m = (r.Body, r.Cabin, r.Wheel, r.Far); } else { var (b, c, w) = Shapes(Spec, Hue); m = (b, c, w, null); } return meshes[key] = m;
         }
-        int Hue => Spec.Livery >= 0 ? Spec.Livery : Catalog.Paints[Paint % 8];
+        int Hue => Spec.Livery >= 0 ? Spec.Livery : Tuning.Get(Fitted, Part.Color) >= 0 ? Tuning.ToneRgb[Got(Part.Color)] : Catalog.Paints[Paint % 8];
         /// <summary>Teinte de la carrosserie et numéro : des valeurs propres à ce véhicule, sur un modèle partagé.</summary>
-        void Coat3() { var c = Art.Rgb(Hue).SrgbToLinear(); coat = (ShaderMaterial)Art.Car.Duplicate(); coat.SetShaderParameter("paint", new Vector3(c.R, c.G, c.B)); coat.SetShaderParameter("tag", (float)(Id % 977)); coat.SetShaderParameter("lamps", lit); foreach (var i in painted) if (i.GetSurfaceOverrideMaterialCount() > 0) i.SetSurfaceOverrideMaterial(0, coat); }
+        void Coat3() { var c = Art.Rgb(Hue).SrgbToLinear(); coat = (ShaderMaterial)Art.Car.Duplicate(); coat.SetShaderParameter("paint", new Vector3(c.R, c.G, c.B)); coat.SetShaderParameter("tag", (float)(Id % 977)); coat.SetShaderParameter("lamps", lit); Finish4(); foreach (var i in painted) if (i.GetSurfaceOverrideMaterialCount() > 0) i.SetSurfaceOverrideMaterial(0, coat); }
         /// <summary>Feux : freins, clignotant, phares, gyrophare. N'écrit que si quelque chose change.</summary>
         void Signal(float brake, float turn, float head, float beacon) { var v = new Vector4(brake, turn, head, beacon); if (v == lit) return; lit = v; coat?.SetShaderParameter("lamps", v); }
         Vector3 WheelPos(int i) => Bike ? new Vector3(0, Spec.WheelRadius, (i == 0 ? -.36f : .36f) * Spec.Length) : new Vector3((i % 2 == 0 ? -1 : 1) * (Spec.Width * .5f - .12f), Spec.WheelRadius, (i < 2 ? -.31f : .31f) * Spec.Length);
         /// <summary>Vide les modèles gardés en mémoire.</summary>
         public static void Forget() { meshes.Clear(); crews.Clear(); helms.Clear(); cuts.Clear(); posts.Clear(); whirls.Clear(); }
-        public void Repaint(int paint) { Paint = paint; if (Owned != null) Owned.Paint = paint; parts.QueueFree(); own = null; BuildVisual(); Board(); }
+        public void Repaint(int paint) { if (paint != Paint && Fitted != null) { Fitted[(int)Part.Color] = -1; if (Owned != null) Owned.Parts = Fitted; } Paint = paint; if (Owned != null) Owned.Paint = paint; parts.QueueFree(); own = null; BuildVisual(); Board(); }
         public void Repair() { Punctured = false; Health = 100; Wrecked = Charred = false; Burn = 0; Repaint(Paint); if (smoke != null) smoke.Emitting = false; }
         public void SetInterior(bool on)
         {
@@ -168,9 +169,9 @@ namespace MarlowBay
             float dt = (float)dd; if (!Parked) still = 0; else if ((still += dt) > 3) return; float f = Forward; spin = Mathf.PosMod(spin + f / Mathf.Max(.1f, Spec.WheelRadius) * dt, Mathf.Tau); Sway(dt); Rubber(dt); Lights(); Doors(dt); if (IsAir) Whirling(dt);
             // Trop loin pour les voir : les roues ne sont plus dessinées une à une.
             if (!PlayerDriven && painted.Count > 0 && Game.I?.Cam is { } eye && eye.GlobalPosition.DistanceSquaredTo(GlobalPosition) > (Close + 14) * (Close + 14)) { if (lamp != null) lamp.Visible = false; return; }
-            for (int i = 0; i < 4; i++) if (wheels[i] != null) { var p = WheelPos(i); if (!Freeze) p.Y += Mathf.Clamp(compress[Bike ? i * 2 : i] - .105f, -.12f, .1f); bool front = Bike ? i == 0 : i < 2; var turn = new Basis(Vector3.Up, front ? -Mathf.DegToRad(steerNow) : 0) * new Basis(Vector3.Right, -spin); if (painted.Count > 0 && !Bike && i % 2 == 0) turn *= Flip; wheels[i].Transform = new Transform3D(turn, p); }
+            Pose4();
             if (rim != null) rim.Basis = painted.Count > 0 ? new Basis(Vector3.Right, -helmTilt) * new Basis(Vector3.Back, -Mathf.DegToRad(steerNow * 4)) : Basis.FromEuler(new Vector3(-.35f, 0, -Mathf.DegToRad(steerNow * 4))); if (!PlayerDriven) { if (lamp != null) lamp.Visible = false; return; }
-            if (engine != null) { float high = Spec.Class switch { VehicleClass.Motorcycle => 1.55f, VehicleClass.Super or VehicleClass.Sports => 1.25f, VehicleClass.Truck or VehicleClass.Bus => .62f, _ => 1 }; engine.PitchScale = Mathf.Max(.1f, Mathf.Lerp(engine.PitchScale, Health <= 0 ? .1f : (.55f + Revs * 1.55f) * high, U.Exp(14, dt))); Sfx.Volume(engine, Health <= 0 ? 0 : .17f + Mathf.Abs(gas) * .16f + Revs * .07f); }
+            if (Tune != Plain) Pops(dt); if (engine != null) { float high = Spec.Class switch { VehicleClass.Motorcycle => 1.55f, VehicleClass.Super or VehicleClass.Sports => 1.25f, VehicleClass.Truck or VehicleClass.Bus => .62f, _ => 1 } * (Got(Part.Swap) switch { 2 => 1.32f, 3 => .74f, _ => 1 }); engine.PitchScale = Mathf.Max(.1f, Mathf.Lerp(engine.PitchScale, Health <= 0 ? .1f : (.55f + Revs * 1.55f) * high, U.Exp(14, dt))); Sfx.Volume(engine, Health <= 0 ? 0 : .17f + Mathf.Abs(gas) * .16f + Revs * .07f + (Got(Part.Exhaust) > 0 ? .07f : 0)); }
             bool night = Dark; if (night && lamp == null) { lamp = new SpotLight3D { SpotRange = 48, SpotAngle = 31, LightEnergy = 9, LightColor = new Color(1, .95f, .82f), Position = new Vector3(0, Spec.Height * .5f, -Spec.Length * .5f), RotationDegrees = new Vector3(-6, 0, 0) }; visual.AddChild(lamp); } if (lamp != null) lamp.Visible = night;
         }
     }

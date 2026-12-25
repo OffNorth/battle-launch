@@ -48,6 +48,8 @@ namespace MarlowBay.Core
             // L'avenue du circuit passe d'abord : la route du lac s'y raccorde, le chemin de la carrière en part.
             Path(A, "Speedway Road", E(0, 4.5).X, E(0, 4.5).Z, 30, 470, -130, 440, -200, 390, -214, 300, -206, 180, -222, 60, -218, -45);
             Path(T, "Tarn Road", -705, 1165, -760, 1080, -800, 985, -775, 880, -735, 800, -790, 690, -760, 570, -660, 500, -560, 440, -450, 455, -360, 520, -250, 500, -158, 428); Path(T, "Quarry Track", -221, 20, -330, -30, -470, -78, -600, -130, -690, -185);
+            // Accès au circuit de drift, posé en dernier : le reste de la carte garde ses numéros.
+            roads = Roads.Count; nodes = Nodes.Count; Path(T, "Ebisu Road", -545, 1480, -592, 1510, -640, 1534, -680, 1562, Touge.Road.X, Touge.Road.Z); for (int i = roads; i < Roads.Count; i++) Roads[i].Fresh = true; for (int i = nodes; i < Nodes.Count; i++) Nodes[i].Fresh = true;
         }
 
         // ---- Profils en long -----------------------------------------------------------------

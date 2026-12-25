@@ -20,7 +20,7 @@ namespace MarlowBay
         public void Show(float dt, double t)
         {
             if (LineT > 0) LineT -= dt; if (Wave > 0) Wave -= dt; budget = Mathf.Min(250, budget + dt * 220); made -= dt; BoomT -= dt; DownT -= dt; SayT -= dt; if (!Track.Sample(t, out var s)) return; bool first = !Here; Here = Visible = true; Now = s; if (outfit != s.Outfit || persona != s.Persona) { outfit = s.Outfit; persona = s.Persona; Look.WearOutfit(Catalog.Outfits[outfit], persona); }
-            if (s.Car > 0) { var spec = Catalog.Vehicles[s.Car - 1]; if (!Ok(Car) || CarId != s.CarId || Car.Spec != spec) Drive(spec, s); if (Car != null) { if (Car.Paint != s.Paint && made < 0) { made = .5f; Car.Repaint(s.Paint); } Car.Follow(s); } } else if (Car != null) StepOut();
+            if (s.Car > 0) { var spec = Catalog.Vehicles[s.Car - 1]; if (!Ok(Car) || CarId != s.CarId || Car.Stock != spec) Drive(spec, s); if (Car != null) { if (Car.Paint != s.Paint && made < 0) { made = .5f; Car.Repaint(s.Paint); } Car.Follow(s); } } else if (Car != null) StepOut();
             int k = -1; seat = Car; if (s.RideOf > 0) { seat = g.Online.CarOf(s.RideOf); k = s.Seat; } string arm = null; var o = GlobalPosition;
             if (Ok(seat)) { GlobalTransform = seat.Place(k); Look.Pose = Pose.Sit; Look.Speed = 0; Look.Grip = k < 0 ? seat.Hands : null; Look.Aiming = false; Look.Hands = null; }
             else
@@ -31,7 +31,7 @@ namespace MarlowBay
         }
         void Drive(VehicleSpec spec, in Snap s)
         {
-            if (Ok(Car)) StepOut(); Car = null; if (made > 0) return; /* au plus deux véhicules par seconde */ made = .5f; CarId = s.CarId; foreach (var v in g.Population.Loose) if (Ok(v) && v.TagWho == Id && v.TagId == CarId && v.Spec == spec && !v.PlayerDriven) { Car = v; break; } if (Car != null) g.Population.Loose.Remove(Car); else Car = Vehicle.Create(g.Population, spec, s.Paint, new Vector3(s.X, s.Y, s.Z), s.Yaw); Car.Lend(this);
+            if (Ok(Car)) StepOut(); Car = null; if (made > 0) return; /* au plus deux véhicules par seconde */ made = .5f; CarId = s.CarId; foreach (var v in g.Population.Loose) if (Ok(v) && v.TagWho == Id && v.TagId == CarId && v.Stock == spec && !v.PlayerDriven) { Car = v; break; } if (Car != null) g.Population.Loose.Remove(Car); else Car = Vehicle.Create(g.Population, spec, s.Paint, new Vector3(s.X, s.Y, s.Z), s.Yaw); Car.Lend(this);
         }
         /// <summary>Descendu de voiture : elle reste là où elle est.</summary>
         void StepOut() { var v = Car; Car = null; if (!Ok(v)) return; v.Quit(Id, CarId); int kept = 0; for (int i = g.Population.Loose.Count - 1; i >= 0; i--) { var x = g.Population.Loose[i]; if (Ok(x) && x.TagWho == Id && !x.PlayerDriven && ++kept > 2) { g.Population.Loose.RemoveAt(i); x.QueueFree(); } } g.Population.Loose.Add(v); if (g.Player.Lift == v) g.Player.Hopoff(); }
