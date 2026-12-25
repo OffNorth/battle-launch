@@ -56,13 +56,15 @@ namespace MarlowBay.Core
             for (int k = tileAt[t], end = tileAt[t + 1]; k < end;)
             {
                 int id = tileItems[k] >> 10; if (id == Roads.Count) { k++; continue; } var r = Roads[id]; float far = float.MaxValue, s = 0, d = 0; for (; k < end && tileItems[k] >> 10 == id; k++) { float f = r.Project(tileItems[k] & 1023, p, out float a, out float b); if (f < far) { far = f; s = a; d = b; } }
-                if (s < r.TrimA - .02f || s > r.Length - r.TrimB + .02f) continue; float rim2 = far - r.Half - r.Walk; if (rim2 > 0) { if (!r.Bridge(s)) g.Edge = Math.Min(g.Edge, rim2); continue; } var zone = far <= r.Half ? Zone.Road : Zone.Walk;
+                if (s < r.TrimA - .02f || s > r.Length - r.TrimB + .02f || Past(r, s, p, far)) continue; float rim2 = far - r.Half - r.Walk; if (rim2 > 0) { if (!r.Bridge(s)) g.Edge = Math.Min(g.Edge, rim2); continue; } var zone = far <= r.Half ? Zone.Road : Zone.Walk;
                 if (r.Bridge(s)) { if (bed) continue; float l = r.Surface(s, p, land); if ((float.IsNaN(y) || l < y + 1.3f) && (l > deck.Y + .5f || l > deck.Y - .5f && (zone > deck.Zone || zone == deck.Zone && l > deck.Y))) deck = new Spot { Zone = zone, Y = l, S = s, D = d, Road = r, Deck = true }; continue; }
                 if (g.Node != null && g.Zone >= zone) continue; float rank = far - r.Half - (r.Class == RoadClass.Highway ? 100 : 0); if (g.Road != null && (g.Zone > zone || g.Zone == zone && rank >= best)) continue; best = rank; g.Zone = zone; g.Road = r; g.S = s; g.D = d; g.Node = null;
             }
             if (g.Zone == Zone.Ground && river > 0) { g.Zone = Zone.River; g.Y = Channel(land + Curb, river, p); } else if (g.Road != null) { float f = g.Road.Surface(g.S, p, land), rim = Math.Abs(g.D) - g.Road.Half; g.Y = g.Zone == Zone.Road ? f : f + Curb * (g.Road.Paved ? 1 : Math.Min(1, rim / g.Road.Walk)); } else g.Y = g.Zone == Zone.Road ? land : land + Curb;
             if (!bed && deck.Road != null && !(deck.Zone == Zone.Walk && g.Zone == Zone.Road && Math.Abs(deck.Y - g.Y) < .5f)) { if (deck.Zone == Zone.Walk) deck.Y += Curb * (deck.Road.Paved ? 1 : 0); if (!float.IsNaN(y) ? deck.Y > g.Y - 1.5f : deck.Road.Class < RoadClass.Ramp || g.Y < WaterLevel(p)) return deck; } return g;
         }
+        /// <summary>Au-delà du bout d'un tronçon : le suivant prend le relais, sinon le premier s'y prolongerait à plat.</summary>
+        static bool Past(Road r, float s, P2 p, float far) { int e = s <= 1e-3f ? 0 : s >= r.Length - 1e-3f ? r.P.Length - 1 : -1; if (e < 0) return false; var d = e == 0 ? r.P[0] - r.P[1] : r.P[e] - r.P[e - 1]; var q = p - r.P[e]; return (q.X * d.X + q.Z * d.Z) / Math.Max(1e-4f, d.Length) > .05f + .03f * far; }
         /// <summary>Niveau de l'eau à cet endroit, qu'il y en ait ou non.</summary>
         public static float WaterLevel(P2 p) { foreach (var l in Lakes) if (l.Level != Sea && l.Rho(p) < 1.12f) return l.Level; return Sea; }
         static float Rim(P2[] o, P2 p) { float best = 99; for (int q = 0; q < o.Length; q++) { var a = o[q]; var e = o[q + 1 < o.Length ? q + 1 : 0] - a; var w = p - a; float u = Math.Max(0, Math.Min(1, (w.X * e.X + w.Z * e.Z) / Math.Max(1e-4f, e.X * e.X + e.Z * e.Z))); w -= e * u; best = Math.Min(best, w.X * w.X + w.Z * w.Z); } return (float)Math.Sqrt(best); }

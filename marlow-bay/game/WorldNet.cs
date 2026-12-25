@@ -64,7 +64,7 @@ namespace MarlowBay
                 {
                     if (i + 1 < b.S.Length && !b.Deck[i]) for (int q = 0; q < 2; q++) { var oa = (b.Back[i][q] - b.V[i][q == 0 ? 0 : ^1]).Normalized() * .12f; var ob = (b.Back[i + 1][q] - b.V[i + 1][q == 0 ? 0 : ^1]).Normalized() * .12f; oa.Y = ob.Y = 0; Cut(Low(b.Back[i][q], b.Foot[i][q]), Low(b.Back[i + 1][q], b.Foot[i + 1][q]), oa, ob); }
                     // Culée : le sol reprend sous le tablier.
-                    bool before = i > 0 && b.Deck[i - 1], after = i + 1 < b.S.Length && b.Deck[i]; if (before == after || i == 0 || i == b.S.Length - 1) continue; var dir = b.R.Along(b.S[i]) * (after ? .12f : -.12f); var o = new Vector3(dir.X, 0, dir.Z); float w = b.R.Half + b.R.Walk; const int M = 4; for (int k = 0; k < M; k++) { Vector3 Q(int e) { var p = b.R.At(b.S[i], w * (2f * e / M - 1)); return new Vector3(p.X, Map.Terrain(p) + Map.Curb, p.Z); } Cut(Q(k), Q(k + 1), o, o); }
+                    bool before = i > 0 && b.Deck[i - 1], after = i + 1 < b.S.Length && b.Deck[i]; if (before == after || i == 0 || i == b.S.Length - 1) continue; var dir = b.R.Along(b.S[i]) * (after ? .12f : -.12f); var o = new Vector3(dir.X, 0, dir.Z); float w = b.R.Half + b.R.Walk; const int M = 4; for (int k = 0; k < M; k++) { Vector3 Q(int e) { var p = b.R.At(b.S[i], w * (2f * e / M - 1)); return new Vector3(p.X, Map.Terrain(p) + (e is 0 or M ? Map.Curb : -.06f), p.Z); /* sous la chaussée : le sol ne doit pas dépasser au bout du tablier */ } Cut(Q(k), Q(k + 1), o, o); }
                 }
             });
             Parallel.For(0, Plazas.Length, i => { var z = Plazas[i]; if (z == null) return; foreach (var (kerb, back, foot) in z.Corner) for (int q = 0; q + 1 < back.Length; q++) { var oa = (back[q] - kerb[q]).Normalized() * .12f; var ob = (back[q + 1] - kerb[q + 1]).Normalized() * .12f; oa.Y = ob.Y = 0; Cut(Low(back[q], foot[q]), Low(back[q + 1], foot[q + 1]), oa, ob); } });
@@ -82,6 +82,8 @@ namespace MarlowBay
             float a = r.TrimA, z = Math.Max(a + .5f, r.Length - r.TrimB), max = Fine ? 13.6f : 46, tol = Fine ? .03f : .45f, w = r.Half + r.Walk; var all = new List<float> { a }; for (int i = 0; i < r.P.Length; i++) { float s = i * r.Step; if (s > a + 1 && s < z - 1) all.Add(s); } all.Add(z);
             bool Air(float s) => r.Air != null && r.Bridge(s); Vector3 Mid(float s, float d) { var p = r.At(s, d); return new Vector3(p.X, r.Surface(s, p, Map.Terrain(p)), p.Z); }
             var keep = new List<float> { a }; var edge = new Dictionary<float, (Vector3 l, Vector3 r)>(); (Vector3 l, Vector3 r) E(float s) => edge.TryGetValue(s, out var e) ? e : edge[s] = (Mid(s, -w), Mid(s, w));
+            // Creux ou bosse entre deux points de l'axe : rangs supplémentaires, pour que la chaussée suive la hauteur calculée.
+            if (Fine && r.Class != RoadClass.Track) for (int i = 0, guard = 0; i + 1 < all.Count && guard < 4000; guard++) { float s0 = all[i], s1 = all[i + 1], m = (s0 + s1) / 2; if (s1 - s0 > 1.2f) { var e0 = E(s0); var e1 = E(s1); var q = E(m); if (Math.Abs(q.l.Y - (e0.l.Y + e1.l.Y) / 2) > .02f || Math.Abs(q.r.Y - (e0.r.Y + e1.r.Y) / 2) > .02f) { all.Insert(i + 1, m); continue; } } i++; }
             for (int i = 0; i < all.Count - 1;)
             {
                 int j = i + 1; for (int k = i + 2; k < all.Count && all[k] - all[i] <= max; k++)

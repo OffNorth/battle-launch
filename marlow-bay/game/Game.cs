@@ -70,7 +70,7 @@ namespace MarlowBay
         /// <summary>Construit la partie sans jamais figer l'écran : les calculs tournent à part, la pose se fait par petites étapes.</summary>
         async void Boot()
         {
-            ProcessMode = ProcessModeEnum.Disabled; var splash = Splash.Create(this); async Task Frame() => await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); bool Gone() => !IsInstanceValid(this) || !IsInsideTree();
+            GetTree().Paused = true; /* pas ProcessMode.Disabled : Jolt donnerait des positions invalides aux corps créés ainsi */ var splash = Splash.Create(this); async Task Frame() => await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); bool Gone() => !IsInstanceValid(this) || !IsInsideTree();
             async Task<bool> Away(Task t) { while (!t.IsCompleted) { await Frame(); if (Gone()) return false; } if (t.IsFaulted) GD.PushError(t.Exception.InnerException?.ToString()); return !Gone(); }
             await Frame(); await Frame(); if (Gone()) return; Art.Init(); Save = SaveFile.Load(); if (Save.Quality < 0) Save.Quality = Quality.Suggest(); splash.Show(.05f, "Mixing the paint"); await Frame(); if (Gone()) return; Art.SetRich(Save.Quality > 0); Economy = new Economy(Save); Clock.Day = Save.Day; Clock.Hour = Save.Hour; Weather = new WeatherSystem(Save.Day * 31 + 4);
             splash.Show(.15f, "Drawing the coastline"); if (!await Away(Task.Run(() => City = new City()))) return; Missions = Story.Build(City); World = World3D.Create(City); splash.Show(.3f, "Paving the streets"); var build = Task.Run(World.Reckon);
@@ -82,7 +82,7 @@ namespace MarlowBay
             splash.Show(.87f, "Waking everyone up"); await Frame(); if (Gone()) return; Cam = FollowCamera.Create(this); Player = Player.Create(this); Player.Health = Save.Health; Player.Look.WearOutfit(Catalog.Outfit(Save.Outfit)); Police = Police.Create(this); Population = Population.Create(this); Birds = Birds.Create(this); var at = new P2(Save.X, Save.Z); Player.Teleport(U.V(at, U.GroundY(at) + .1f));
             splash.Show(.9f, "Parking the cars"); while (World.Fill(at, 170)) { await Frame(); if (Gone()) return; }
             Hud = Hud.Create(this); ApplySettings(); Player.Teleport(U.V(at, U.GroundY(at) + .1f)); Cam.Snap(Player); BuildMarkers();
-            Economy.MoneyChanged += (d, why) => { Hud.Toast((d > 0 ? "+$" : "-$") + Mathf.Abs(d) + "  " + why); if (d > 0) Sfx.Chime(); }; Law.Changed += OnLaw; Hud.Toast(Save.MissionsDone.Count == 0 ? "Welcome to Marlow Bay. Walk to the amber light to start your first job." : "Welcome back to Marlow Bay."); ProcessMode = ProcessModeEnum.Pausable; ready = true;
+            Economy.MoneyChanged += (d, why) => { Hud.Toast((d > 0 ? "+$" : "-$") + Mathf.Abs(d) + "  " + why); if (d > 0) Sfx.Chime(); }; Law.Changed += OnLaw; Hud.Toast(Save.MissionsDone.Count == 0 ? "Welcome to Marlow Bay. Walk to the amber light to start your first job." : "Welcome back to Marlow Bay."); GetTree().Paused = false; ready = true;
             foreach (var arg in OS.GetCmdlineUserArgs()) if (arg == "--autotest") AddChild(new AutoTest()); else if (arg.StartsWith("--studio=")) AddChild(new Studio());
             splash.Show(1, "Welcome"); for (int i = 0; i < 4; i++) { await Frame(); if (Gone()) return; } splash.QueueFree();
         }

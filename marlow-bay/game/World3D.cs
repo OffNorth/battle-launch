@@ -77,6 +77,29 @@ namespace MarlowBay
             var d = new Draft(b, fine) { K = Kit(), G = Kit(), R = new Rng(b.Id * 31 + 9) }; d.K.Grove = new(); Ground(d); Streets(d); Paint(d); Bridges(d); Lamps(d); Furnish(d); Isles(d); Lots(d); Wilds(d); foreach (var (at, to) in cranes) if (d.Has(at)) { d.K.Stand(V3(at, City.Bed(at, out _)), new Vector3(-to.Z, 0, to.X)); Quarter(d, d.K.O); Crane(d.K, Vector3.Zero, d.Solid); d.K.Rest(); }
             d.K.Cook(); d.G.Cook(); return d;
         }
+        /// <summary>Contrôle : le sol solide doit suivre la hauteur calculée sur toutes les voies. Rend les bosses et les trous (écart, lieu).</summary>
+        public List<(float gap, P2 at, string road)> Bumps(float limit = .06f)
+        {
+            const float C = 4; int w = (int)(City.BlocksX * City.Size / C) + 2, h = (int)(City.BlocksZ * City.Size / C) + 2; var bins = new List<(Vector3 p, Vector3 q, Vector3 r)>[w * h]; float x0 = Map.MinX, z0 = Map.MinZ; int X(float v) => Math.Clamp((int)((v - x0) / C), 0, w - 1); int Z(float v) => Math.Clamp((int)((v - z0) / C), 0, h - 1);
+            Parallel.ForEach(City.Blocks, b =>
+            {
+                if (!b.Land) return; var f = Sketch(b).Faces; lock (bins) for (int i = 0; i + 2 < f.Count; i += 3) { Vector3 p = f[i], q = f[i + 1], r = f[i + 2]; for (int z = Z(Math.Min(p.Z, Math.Min(q.Z, r.Z))); z <= Z(Math.Max(p.Z, Math.Max(q.Z, r.Z))); z++) for (int x = X(Math.Min(p.X, Math.Min(q.X, r.X))); x <= X(Math.Max(p.X, Math.Max(q.X, r.X))); x++) (bins[z * w + x] ??= new()).Add((p, q, r)); }
+            });
+            var bad = new System.Collections.Concurrent.ConcurrentBag<(float gap, P2, string)>(); Parallel.ForEach(Map.Roads, road =>
+            {
+                for (int k = 0; k < road.Lanes; k++) foreach (int e in road.OneWay ? new[] { 1 } : new[] { 1, -1 }) for (float s = road.TrimA + 1; s < road.Length - road.TrimB - 1; s += 1.5f) for (int o = -1; o < 2; o++)
+                {
+                    var c = road.At(s, road.Lane(k) * e + o * .8f); float want = road.Y != null ? City.Height(c, road.Level(s) + .5f, out _) : City.Bed(c, out _), best = -99; if (bins[Z(c.Z) * w + X(c.X)] is { } l) foreach (var (p, q, r) in l)
+                    {
+                        float det = (q.Z - r.Z) * (p.X - r.X) + (r.X - q.X) * (p.Z - r.Z); if (Math.Abs(det) < 1e-6f) continue; float u = ((q.Z - r.Z) * (c.X - r.X) + (r.X - q.X) * (c.Z - r.Z)) / det, v = ((r.Z - p.Z) * (c.X - r.X) + (p.X - r.X) * (c.Z - r.Z)) / det; if (u < -1e-3f || v < -1e-3f || u + v > 1.001f) continue; float y = u * p.Y + v * q.Y + (1 - u - v) * r.Y; if (y < want + 1.2f && y > best) best = y;
+                    }
+                    // Petit mur en travers : on avance le long de la voie à 8, 40 et 90 cm du sol.
+                    if (road.Y != null) { var n2 = road.At(s + 1.5f, road.Lane(k) * e + o * .8f); float w2 = City.Height(n2, road.Level(s + 1.5f) + .5f, out _); foreach (float up in new[] { .08f, .4f, .9f }) { Vector3 from = V3(c, want + up), dir = V3(n2, w2 + up) - from; foreach (int cell in new HashSet<int> { Z(c.Z) * w + X(c.X), Z(n2.Z) * w + X(n2.X) }) if (bins[cell] is { } m) foreach (var (p, q, r) in m) { Vector3 e1 = q - p, e2 = r - p, nn = e1.Cross(e2); if (Math.Abs(nn.Normalized().Y) > .75f) continue; var g = dir.Cross(e2); float det = e1.Dot(g); if (Math.Abs(det) < 1e-7f) continue; var t0 = from - p; float u = t0.Dot(g) / det; if (u < 0 || u > 1) continue; var q0 = t0.Cross(e1); float v = dir.Dot(q0) / det, t = e2.Dot(q0) / det; if (v < 0 || u + v > 1 || t < 0 || t > 1) continue; bad.Add((9 + up, c, $"{road.Class} {road.Name} s={s:0.0}/{road.Length:0} voie {k * e} bord {o} MUR {p} {q} {r}")); goto done; } } done:; }
+                    if (Math.Abs(best - want) > limit) bad.Add((best - want, c, $"{road.Class} {road.Name} s={s:0.0}/{road.Length:0} voie {k * e} bord {o}"));
+                }
+            });
+            var all = new List<(float gap, P2 at, string road)>(bad); all.Sort((a, b) => Math.Abs(b.gap).CompareTo(Math.Abs(a.gap))); return all;
+        }
         Node3D Place(Draft d)
         {
             var g = d.K.Spawn("Near" + d.B.Id, this); d.G.Spawn("Ground", g, false); var body = new StaticBody3D { CollisionLayer = U.World, CollisionMask = 0 };

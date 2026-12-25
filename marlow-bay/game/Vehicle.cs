@@ -80,7 +80,7 @@ namespace MarlowBay
 
         public override void _IntegrateForces(PhysicsDirectBodyState3D s)
         {
-            if (Freeze) return; float dt = s.Step; Impacts(s); before = s.LinearVelocity; if (IsBoat) { Float(s); return; }
+            float dt = s.Step; if (Freeze || dt <= 0) return; /* premier état, avant tout pas de physique : durée nulle */ Impacts(s); before = s.LinearVelocity; if (IsBoat) { Float(s); return; }
             var t = s.Transform; Vector3 up = t.Basis.Y, fwd3 = -t.Basis.Z, vel = s.LinearVelocity; float fwd = vel.Dot(fwd3), speed = Mathf.Abs(fwd), max = Spec.TopSpeed * Boost, k = Mass * 9.81f / 4 / .11f, damp = 2 * .42f * Mathf.Sqrt(k * Mass / 4), rest = .3f; bool alive = Health > 0;
             // Garé et immobile : on coupe la physique jusqu'au prochain choc ou conducteur.
             if (!PlayerDriven && Spec.Class != VehicleClass.Police && Throttle == 0 && vel.Length() < .2f && up.Y > .9f) idle += dt; else idle = 0;
