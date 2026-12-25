@@ -90,7 +90,8 @@ la puissance ou monter, Maj pour réduire ou descendre.
   moyens suivent : interception, barrages, herses, hélicoptère à projecteur. Sortir de la zone fouillée, visible sur la carte, fait oublier plus vite.
 - Passants : bond de côté devant une voiture, mains en l'air devant une arme, attroupement autour d'un accident, parapluie sous la pluie.
 - Cape Speedway (circuit, 1,3 km) et Old Quarry Motocross : bouton **RACE** au pupitre. Trois tours contre cinq pilotes, avec mise et prix, ou
-  contre la montre, gratuit ; véhicule prêté si besoin.
+  contre la montre, gratuit ; véhicule prêté si besoin. Le circuit a sa sortie d'autoroute (**Speedway Interchange**), annoncée par panneaux
+  dans les deux sens, comme les autres échangeurs.
 - Gull Harbor Terminal (port à conteneurs), Seacliff Marina (bateau à prendre au ponton), Northcape Fair (fête foraine), avec leur personnel.
 - Missions, événements aléatoires, magasins, achats, garage, logements, revenus.
 - Jour, nuit et météo ; sauvegarde locale automatique ; 4 niveaux de graphismes et résolution dynamique.
@@ -166,6 +167,7 @@ tools/autotest.sh /tmp/essai         # le jeu se joue tout seul, sans image
 tools/autotest.sh /tmp/essai render  # idem avec captures d'écran (Xvfb)
 PARTS=m tools/autotest.sh /tmp/essai # seulement les animations (gestes, sauts, pieds sur la pente)
 PARTS=c tools/autotest.sh /tmp/essai # seulement la conduite (pouce simulé, murs, trottoirs, commandes)
+PARTS=p tools/autotest.sh /tmp/essai # seulement le coût des calculs, mesuré sur l'ordinateur et non sur un téléphone
 tools/online.sh /tmp/essai wifi      # deux jeux complets jouent ensemble (net : par le serveur)
 tools/apk.sh                         # APK signé dans build/
 tools/ipa.sh                         # IPA non signé dans build/ (sur un Mac avec Xcode)

@@ -5,7 +5,7 @@
 Jeu mobile 3D en monde ouvert pour **Android** et **iOS** : une ville en bord de mer où l'on se promène, conduit, vole,
 travaille et s'attire des ennuis. Tout est original : ville, personnages, véhicules, marques, histoire et sons.
 
-Version 0.9.0 · Godot 4.5 .NET (C#) · seul hors ligne ou jusqu'à 8 joueurs, sans compte, sans publicité.
+Version 0.10.0 · Godot 4.5 .NET (C#) · seul hors ligne ou jusqu'à 8 joueurs, sans compte, sans publicité.
 
 ![Jet sur la piste de Fort Petrel](docs/jet.jpg)
 
@@ -25,7 +25,7 @@ Version 0.9.0 · Godot 4.5 .NET (C#) · seul hors ligne ou jusqu'à 8 joueurs, s
 - **Fort Petrel**, base militaire gardée : jet, hélicoptères armés, véhicules et caisse d'armes.
 - **Quatre armes à feu**, vendues en armurerie. La police enquête, poursuit et riposte.
 - **Une police graduée** : contrôle routier et contravention pour une faute de conduite, sommations, reddition et menottes, puis barrages, herses et hélicoptère.
-- **Un circuit et un terrain de motocross** : courses contre cinq pilotes ou contre la montre. Un port à conteneurs, une marina et une fête foraine.
+- **Un circuit et un terrain de motocross** : courses contre cinq pilotes ou contre la montre, avec sortie d'autoroute dédiée. Un port à conteneurs, une marina et une fête foraine.
 - **Une conduite pensée pour le doigt** : une aide, que l'on peut couper, suit la route et ralentit avant les virages trop serrés.
 - **Des passants qui réagissent** : ils sautent de côté, lèvent les mains, s'attroupent, sortent leur parapluie.
 - **Des gestes issus de vraies captures de mouvement** : on saute, on roule après une grande chute, on se penche dans les virages, les pieds suivent la pente.
