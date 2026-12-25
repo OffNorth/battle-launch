@@ -198,7 +198,7 @@ namespace MarlowBay
             Open("Settings", $"{g.Quality.Fps:0} FPS, internal resolution {g.Quality.Scale * 100:0}%", ("Graphics: " + Quality.Names[s.Quality], Graphics), ("Frame rate: " + (s.Fps60 ? "60" : "30"), () => Set(() => s.Fps60 = !s.Fps60)), ($"Camera sensitivity: {s.LookSensitivity:0.0}", () => Set(() => s.LookSensitivity = Next(s.LookSensitivity, .2f, .4f, 2.4f))), ($"Steering sensitivity: {s.SteerSensitivity:0.0}", () => Set(() => s.SteerSensitivity = Next(s.SteerSensitivity, .1f, .5f, 1.5f))), ($"Volume: {s.Volume * 100:0}%", () => Set(() => s.Volume = Next(s.Volume, .2f, 0, 1))), ("Back", () => { g.SaveNow(false); Close(); }));
         }
         /// <summary>Choix direct du niveau : passer par les niveaux intermédiaires referait la ville pour rien.</summary>
-        void Graphics()
+        public void Graphics()
         {
             int fit = Quality.Suggest(); var l = new List<(string, Action)>(); for (int i = 0; i < 4; i++) { int q = i; l.Add((Quality.Names[q] + (q == g.Save.Quality ? "  current" : q == fit ? "  recommended" : q > fit ? "  heavy for this phone" : ""), () => { g.SetQuality(q); if (!g.Busy) Settings(); })); }
             l.Add(("Back", Settings)); badge = "gear"; Open("Graphics", "Higher levels show more detail and need a faster phone. If the game ever stops after a change, it comes back on a lighter level.", l.ToArray());
