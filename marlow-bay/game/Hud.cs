@@ -26,8 +26,15 @@ namespace MarlowBay
         void Move(Vector2 p) { var v = (p - StickAt) / StickR; v.Y = -v.Y; Stick = v.LimitLength(1); if (Stick.Length() < .12f) Stick = Vector2.Zero; QueueRedraw(); }
         public override void _Draw()
         {
-            var f = Hud.Bold; DrawCircle(StickAt, StickR, Hud.Panel, true, -1, true); DrawArc(StickAt, StickR, 0, Mathf.Tau, 48, new Color(1, 1, 1, .28f), 3, true); DrawCircle(StickAt + new Vector2(Stick.X, -Stick.Y) * StickR * .7f, 64, new Color(1, 1, 1, .5f), true, -1, true);
-            foreach (var k in Keys) { if (!Live(k)) continue; var p = At(k); DrawCircle(p, k.R, k.Down ? new Color(1, .74f, .3f, .85f) : Hud.Panel, true, -1, true); DrawArc(p, k.R, 0, Mathf.Tau, 40, new Color(1, 1, 1, .28f), 3, true); int fs = k.Label.Length > 5 ? 25 : 30; DrawString(f, p + new Vector2(-k.R, fs * .36f), k.Label, HorizontalAlignment.Center, k.R * 2, fs, k.Down ? new Color(.1f, .12f, .14f) : Hud.Ink); }
+            Pen.Begin(this); bool held = Stick != Vector2.Zero; Pen.Circle(StickAt, StickR, new Color(.04f, .085f, .11f, held ? .44f : .32f)); Pen.Arc(StickAt, StickR, 0, Mathf.Tau, new Color(1, 1, 1, held ? .5f : .3f), 3);
+            for (int i = 0; i < 4; i++) { if (Driving && i % 2 == 1) continue; var d = Vector2.FromAngle(i * Mathf.Pi / 2); var n = new Vector2(-d.Y, d.X); float on = Mathf.Clamp(new Vector2(Stick.X, -Stick.Y).Dot(d), 0, 1); var c = StickAt + d * (StickR - 22); Pen.Path(new[] { c - d * 9 + n * 13, c, c - d * 9 - n * 13 }, new Color(Hud.Ink, .45f).Lerp(Hud.Amber, on), 4); }
+            var knob = StickAt + new Vector2(Stick.X, -Stick.Y) * StickR * .62f; Pen.Circle(knob + new Vector2(0, 4), 62, new Color(0, 0, 0, .22f)); Pen.Circle(knob, 60, new Color(.93f, .95f, .95f, held ? .82f : .55f)); Pen.Arc(knob, 48, 0, Mathf.Tau, new Color(.1f, .16f, .19f, .3f), 3);
+            foreach (var k in Keys)
+            {
+                if (!Live(k)) continue; var p = At(k); bool use = k.Name == "USE"; float r = k.Down ? k.R * .95f : k.R; var ink = k.Down ? new Color(.09f, .12f, .14f) : Hud.Ink; Pen.Circle(p, r, k.Down ? new Color(Hud.Amber, .94f) : use ? new Color(.30f, .20f, .05f, .72f) : new Color(.04f, .085f, .11f, .5f)); Pen.Arc(p, r, 0, Mathf.Tau, use || k.Down ? Hud.Amber : new Color(1, 1, 1, .38f), use ? 4 : 3);
+                int fs = (int)(k.R * .27f); bool drawn = Icon.Draw(k.Label.ToLowerInvariant(), p - new Vector2(0, k.R * .17f), k.R * .4f, ink, .15f); if (!drawn) fs = 30; Ui.Write(Ui.Bold, p + new Vector2(-k.R, drawn ? k.R * .63f : fs * .36f), k.Label, Mathf.Max(18, fs), ink, HorizontalAlignment.Center, k.R * 2);
+            }
+            Pen.End();
         }
     }
 
@@ -35,7 +42,7 @@ namespace MarlowBay
     public sealed partial class MiniMap : Control
     {
         readonly List<Vector2> line = new();
-        const float Cell = 6; const int W = 700, H = 524; public Game G; Texture2D tex; System.Threading.Tasks.Task<byte[]> job; public float Wide; public void Share(MiniMap o) { tex = o.tex; job = o.job; places = o.places; ClipContents = true; }
+        const float Cell = 6; const int W = 700, H = 524; public Game G; Texture2D tex; System.Threading.Tasks.Task<byte[]> job; public float Wide; public void Share(MiniMap o) { tex = o.tex; job = o.job; places = o.places; guide = o.guide; ClipContents = true; } Guide guide = new();
         List<(string, P2)> places = new();
         /// <summary>Fond de carte (relief, eau, ville) calculé en arrière-plan ; les rues et les bâtiments sont tracés par-dessus.</summary>
         public void Build()
@@ -55,48 +62,70 @@ namespace MarlowBay
         {
             if (tex == null && job is { IsCompletedSuccessfully: true }) tex = ImageTexture.CreateFromImage(Image.CreateFromData(W, H, false, Image.Format.Rgb8, job.Result));
             float view = Wide > 0 ? Wide : G.Player.Car != null ? 420 : 260, k = Size.X / view; var me = Wide > 0 ? new P2((Map.MinX + Map.MaxX) * .5f, (Map.MinZ + Map.MaxZ) * .5f) : G.Player.Pos; var mid = Size / 2; Vector2 To(P2 p) => mid + new Vector2(p.X - me.X, me.Z - p.Z) * k; DrawRect(new Rect2(Vector2.Zero, Size), Art.Rgb(0x2C5F70)); if (tex != null) DrawTextureRect(tex, new Rect2(To(new P2(Map.MinX, Map.MinZ + H * Cell)), new Vector2(W, H) * Cell * k), false);
-            float far = Mathf.Max(Size.X, Size.Y) / k * .5f + 30; bool Near(P2 a, float m) => Mathf.Abs(a.X - me.X) < far + m && Mathf.Abs(a.Z - me.Z) < far + m;
-            if (Wide == 0) foreach (var l in G.City.Lots) if (Near(l.Center, 30) && l.Kind != LotKind.Beach) { float a = l.W * .5f, b = l.D * .5f; DrawColoredPolygon(new[] { To(l.At(-a, -b)), To(l.At(a, -b)), To(l.At(a, b)), To(l.At(-a, b)) }, l.Open ? Art.Rgb(0x6F9A5A) : Art.Rgb(0x8C9CA0)); }
-            for (int pass = 0; pass < 2; pass++) foreach (var r in Map.Roads) if (r.Class >= RoadClass.Ramp == (pass == 1))
-            {
-                if (Wide > 0 && r.Class == RoadClass.Lane) continue; int step = Wide > 0 ? 6 : 2; line.Clear(); void Flush() { if (line.Count > 1) DrawPolyline(line.ToArray(), Ink(r), Mathf.Max(Wide > 0 ? 1.6f : 2, r.Half * 2 * k)); line.Clear(); }
-                for (int i = 0; ; i += step) { if (i >= r.P.Length) i = r.P.Length - 1; if (Near(r.P[i], 25)) line.Add(To(r.P[i])); else Flush(); if (i == r.P.Length - 1) break; } Flush();
-            }
-            void Blip(P2 p, Color c, float s, bool edge) { var d = new Vector2(p.X - me.X, me.Z - p.Z) * k; if (edge) { float m = Mathf.Max(Mathf.Abs(d.X), Mathf.Abs(d.Y)) / (mid.X - 14); if (m > 1) d /= m; } DrawCircle(mid + d, s + 2, new Color(.05f, .1f, .12f)); DrawCircle(mid + d, s, c); }
+            Pen.Begin(this); float far = Mathf.Max(Size.X, Size.Y) / k * .5f + 30; bool Near(P2 a, float m) => Mathf.Abs(a.X - me.X) < far + m && Mathf.Abs(a.Z - me.Z) < far + m;
+            var water = Art.Rgb(0x2C5F70); if (Wide == 0) for (float s = 0; s < Map.River.Length - 8; s += 14) { float e = Mathf.Min(s + 14, Map.River.Length); if (!Near(Map.River.At(s), 60)) continue; float a = Map.RiverHalf(s), b = Map.RiverHalf(e); Pen.Quad(To(Map.River.At(s, -a)), To(Map.River.At(s, a)), To(Map.River.At(e, b)), To(Map.River.At(e, -b)), water); }
+            if (Wide == 0) foreach (var l in G.City.Lots) if (Near(l.Center, 30) && l.Kind != LotKind.Beach) { float a = l.W * .5f, b = l.D * .5f; Pen.Quad(To(l.At(-a, -b)), To(l.At(a, -b)), To(l.At(a, b)), To(l.At(-a, b)), l.Open ? Art.Rgb(0x6F9A5A) : Art.Rgb(0x8C9CA0)); }
+            void Trace(IReadOnlyList<P2> q, int step, Color c, float w) { line.Clear(); void Flush() { if (line.Count > 1) Pen.Path(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(line), c, w); line.Clear(); } for (int i = 0; ; i += step) { if (i >= q.Count) i = q.Count - 1; if (Near(q[i], 25)) line.Add(To(q[i])); else Flush(); if (i == q.Count - 1) break; } Flush(); }
+            for (int pass = 0; pass < 2; pass++) foreach (var r in Map.Roads) if (r.Class >= RoadClass.Ramp == (pass == 1) && !(Wide > 0 && r.Class == RoadClass.Lane)) Trace(r.P, Wide > 0 ? 6 : 2, Ink(r), Mathf.Max(Wide > 0 ? 1.8f : 2.5f, r.Half * 2 * k));
+            // Itinéraire jusqu'à l'objectif.
+            var way = guide.To(G); if (way != null) { var c = G.Runner.Active != null ? Ui.Teal : Hud.Amber; var rest = new List<P2> { G.Player.Pos }; int from = 0; float best = 1e9f; for (int i = 0; i < way.Count; i++) { float d = P2.Distance(way[i], G.Player.Pos); if (d < best) { best = d; from = i; } } for (int i = from + 1; i < way.Count; i++) if (i == way.Count - 1 || P2.Distance(way[i], rest[^1]) > (Wide > 0 ? 14 : 5)) rest.Add(way[i]); if (rest.Count > 1) { float w = Wide > 0 ? 5 : 8; Trace(rest, 1, new Color(.03f, .08f, .1f), w + 4); Trace(rest, 1, c, w); } }
+            void Blip(P2 p, Color c, float s, bool edge) { var d = new Vector2(p.X - me.X, me.Z - p.Z) * k; if (edge && Wide == 0) { float m = d.Length() / (mid.X - 20); if (m > 1) d /= m; } Pen.Circle(mid + d, s + 2.5f, new Color(.05f, .1f, .12f)); Pen.Circle(mid + d, s, c); }
             if (G.Law.State != LawState.Clear) foreach (var c in G.Police.Cars) if (IsInstanceValid(c.V)) Blip(c.V.Pos, new Color(.3f, .55f, 1), 7, false); var t = G.Runner.Target;
             if (t != null) Blip(t.Value, new Color(.2f, .95f, .82f), 10, true); else if (G.Runner.Active == null) { var main = G.NextMain(); foreach (var m in G.Missions) if (m.Kind != MissionKind.Main && G.Available(m)) Blip(m.Start, m.Kind == MissionKind.Side ? new Color(.56f, .85f, .35f) : new Color(1, .42f, .24f), 7, false); if (G.RandomEvent != null) Blip(G.RandomEvent.Start, Colors.White, 8, true); if (main != null) Blip(main.Start, Hud.Amber, 10, true); }
-            var here = Wide > 0 ? mid + new Vector2(G.Player.Pos.X - me.X, me.Z - G.Player.Pos.Z) * k : mid; if (Wide > 0) foreach (var (n, at) in places) { DrawStringOutline(Hud.Bold, To(at) - new Vector2(150, 0), n, HorizontalAlignment.Center, 300, 20, 7, new Color(.05f, .1f, .12f, .85f)); DrawString(Hud.Bold, To(at) - new Vector2(150, 0), n, HorizontalAlignment.Center, 300, 20, new Color(1, .95f, .8f)); } DrawSetTransform(here, Mathf.DegToRad(G.Player.Heading)); DrawColoredPolygon(new[] { new Vector2(0, -15), new Vector2(10, 11), new Vector2(0, 5), new Vector2(-10, 11) }, Colors.White); DrawSetTransform(Vector2.Zero); DrawRect(new Rect2(Vector2.Zero, Size), new Color(.06f, .12f, .15f), false, 6);
+            var here = Wide > 0 ? mid + new Vector2(G.Player.Pos.X - me.X, me.Z - G.Player.Pos.Z) * k : mid; var up = Vector2.FromAngle(Mathf.DegToRad(G.Player.Heading - 90)); var right = new Vector2(-up.Y, up.X); void Arrow(float z, Color c) => Pen.Poly(new[] { here + up * 17 * z, here + right * 12 * z - up * 13 * z, here - up * 6 * z, here - right * 12 * z - up * 13 * z }, c); Arrow(1.42f, new Color(.04f, .08f, .1f)); Arrow(1, Colors.White); Pen.End(); if (Wide == 0) return;
+            // Noms des quartiers : décalés vers le haut ou le bas quand deux se touchent, sinon omis.
+            var taken = new List<Rect2>(); foreach (var (n, at) in places) { float w = Ui.Wide(Ui.Bold, n, 22); foreach (float dy in new[] { 0, -24f, 24, -46, 46 }) { var o = To(at) + new Vector2(-w / 2, dy); var box = new Rect2(o.X - 4, o.Y - 21, w + 8, 27); if (taken.Exists(b => b.Intersects(box))) continue; taken.Add(box); DrawStringOutline(Ui.Bold, o, n, HorizontalAlignment.Left, -1, 22, 7, new Color(.05f, .1f, .12f, .85f)); DrawString(Ui.Bold, o, n, HorizontalAlignment.Left, -1, 22, new Color(1, .95f, .8f)); break; } }
         }
+    }
+
+    /// <summary>GPS : itinéraire en voiture vers l'objectif, refait seulement quand on s'en écarte ou quand la cible change.</summary>
+    public sealed class Guide
+    {
+        List<P2> way; P2 goal; ulong next;
+        public List<P2> To(Game g)
+        {
+            var t = g.Runner.Target; if (t == null && g.Runner.Active == null && g.NextMain() is { } m) t = m.Start; if (t == null) return way = null; var me = g.Player.Pos; if (P2.Distance(me, t.Value) < 25) return null; bool moved = way == null || P2.Distance(goal, t.Value) > 5; if (!moved && Time.GetTicksMsec() < next) return way; next = Time.GetTicksMsec() + (g.Player.Car != null ? 1000ul : 3000ul);
+            if (!moved) { float d = 1e9f; foreach (var p in way) d = Mathf.Min(d, P2.Distance(p, me)); if (d < 30) return way; } goal = t.Value; way = Routes.Drive(me, goal, g.Player.Car?.Dir, g.Player.Car != null ? g.Player.GlobalPosition.Y : float.NaN).Points; return way;
+        }
+    }
+
+    /// <summary>Anneau et nord de la mini-carte.</summary>
+    public sealed partial class MapRim : Control
+    {
+        public override void _Draw() { Pen.Begin(this); var c = Size / 2; float r = c.X; Pen.Arc(c, r + 1, 0, Mathf.Tau, new Color(.03f, .07f, .09f, .85f), 10); Pen.Arc(c, r - 1, 0, Mathf.Tau, new Color(1, 1, 1, .75f), 3); var n = c - new Vector2(0, r); Pen.Circle(n, 17, new Color(.05f, .1f, .13f)); Pen.Arc(n, 17, 0, Mathf.Tau, new Color(1, 1, 1, .75f), 2.5f); Ui.Write(Ui.Bold, n + new Vector2(-17, 8), "N", 23, Hud.Amber, HorizontalAlignment.Center, 34); Pen.End(); }
+    }
+
+    /// <summary>Pictogramme posé dans un menu, avec un fond rond si on lui donne une couleur.</summary>
+    public sealed partial class IconView : Control
+    {
+        public string Name3 = ""; public Color Tone = Hud.Ink, Disc = Colors.Transparent; public float R = 16;
+        public override void _Draw() { Pen.Begin(this); var c = Size / 2; if (Disc.A > 0) Pen.Circle(c, Mathf.Min(c.X, c.Y), Disc); Icon.Draw(Name3, c, R, Tone); Pen.End(); }
     }
 
     /// <summary>Interface construite par code : commandes, tableau de bord, carte, menus.</summary>
     public sealed partial class Hud : CanvasLayer
     {
-        public static readonly Color Panel = new(.06f, .12f, .15f, .6f), Amber = new(1, .75f, .3f), Ink = new(.95f, .95f, .9f); static Font bold; public static Font Bold => bold ??= new FontVariation { BaseFont = ThemeDB.FallbackFont, VariationEmbolden = .7f };
-        Game g; Control root, menu; public TouchPad Pad; MiniMap map; Label info, goal, toast, banner, say, speed; ColorRect health, heat, fade; string action = ""; float promptT, toastT, bannerT, sayT, fadeT; readonly Queue<string> toasts = new(); public bool MenuOpen => menu != null; public string Action => action;
+        public static readonly Color Panel = new(.06f, .12f, .15f, .6f), Amber = new(1, .75f, .3f), Ink = new(.95f, .95f, .9f); public static Font Bold => Ui.Bold;
+        Game g; Control root, menu; public TouchPad Pad; MiniMap map; ToastView toasts; TitleView titles; HudView[] views; TextureRect pain; ColorRect fade; string action = ""; float promptT, fadeT, ache, life = 100; public bool MenuOpen => menu != null; public string Action => action;
 
         public static Hud Create(Game g) { var h = new Hud { g = g, Name = "Hud", ProcessMode = ProcessModeEnum.Always }; g.AddChild(h); h.Build(); return h; }
-        Label Text(Control.LayoutPreset at, Vector2 pos, Vector2 size, int fs, HorizontalAlignment al, bool bold = false)
-        {
-            var l = new Label { HorizontalAlignment = al, AutowrapMode = TextServer.AutowrapMode.WordSmart, MouseFilter = Control.MouseFilterEnum.Ignore, CustomMinimumSize = size }; l.AddThemeFontSizeOverride("font_size", fs); l.AddThemeColorOverride("font_color", Ink); l.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, .75f)); l.AddThemeConstantOverride("outline_size", fs / 5); if (bold) l.AddThemeFontOverride("font", Bold); Put(l, at, pos, size); return l;
-        }
         void Put(Control c, Control.LayoutPreset at, Vector2 pos, Vector2 size) { root.AddChild(c); c.SetAnchorsPreset(at); float ax = c.AnchorLeft, ay = c.AnchorTop; c.OffsetLeft = pos.X - ax * size.X; c.OffsetTop = pos.Y - ay * size.Y; c.OffsetRight = c.OffsetLeft + size.X; c.OffsetBottom = c.OffsetTop + size.Y; }
-        ColorRect Bar(float y, float w, float h, Color c) { var r = new ColorRect { Color = c, MouseFilter = Control.MouseFilterEnum.Ignore }; Put(r, Control.LayoutPreset.TopLeft, new Vector2(40, y), new Vector2(w, h)); return r; }
         void Build()
         {
             root = new Control { MouseFilter = Control.MouseFilterEnum.Ignore }; AddChild(root); root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect); Fit(); GetViewport().SizeChanged += Fit;
             Pad = new TouchPad { H = this, MouseFilter = Control.MouseFilterEnum.Ignore }; root.AddChild(Pad); Pad.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect); Pad.Add("JUMP", 180, 180, 92, 1, () => g.Input.Jump()); Pad.Add("RUN", 390, 140, 76, 1); Pad.Add("GAS", 180, 190, 104, 2); Pad.Add("BRAKE", 400, 150, 82, 2); Pad.Add("DRIFT", 405, 335, 64, 2); Pad.Add("VIEW", 110, 560, 56, 2, () => g.Input.Cam()); Pad.Add("USE", 190, 405, 82, 0, () => g.Input.Use());
-            map = new MiniMap { G = g, MouseFilter = Control.MouseFilterEnum.Ignore }; map.Build(); Put(map, Control.LayoutPreset.TopLeft, new Vector2(36, 30), new Vector2(300, 300));
-            Bar(344, 296, 14, Panel); health = Bar(344, 296, 14, new Color(.45f, .8f, .45f)); heat = Bar(364, 0, 12, new Color(1, .42f, .2f)); info = Text(Control.LayoutPreset.TopRight, new Vector2(-180, 26), new Vector2(760, 100), 34, HorizontalAlignment.Right); goal = Text(Control.LayoutPreset.CenterTop, new Vector2(0, 30), new Vector2(760, 120), 34, HorizontalAlignment.Center);
-            toast = Text(Control.LayoutPreset.TopLeft, new Vector2(40, 390), new Vector2(520, 110), 28, HorizontalAlignment.Left); banner = Text(Control.LayoutPreset.Center, new Vector2(0, -190), new Vector2(1300, 160), 62, HorizontalAlignment.Center, true); banner.AddThemeColorOverride("font_color", Amber); say = Text(Control.LayoutPreset.CenterBottom, new Vector2(0, -130), new Vector2(860, 100), 34, HorizontalAlignment.Center); speed = Text(Control.LayoutPreset.CenterBottom, new Vector2(0, -26), new Vector2(400, 80), 56, HorizontalAlignment.Center, true);
-            var m = new Button { Text = "MENU", FocusMode = Control.FocusModeEnum.None }; Style(m, 24, 50); m.Pressed += PauseMenu; Put(m, Control.LayoutPreset.TopRight, new Vector2(-34, 28), new Vector2(124, 92)); fade = new ColorRect { Color = Colors.Transparent, MouseFilter = Control.MouseFilterEnum.Ignore }; AddChild(fade); fade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            pain = new TextureRect { Texture = new GradientTexture2D { Gradient = new Gradient { Offsets = new[] { .55f, 1f }, Colors = new[] { new Color(.75f, .05f, .03f, 0), new Color(.75f, .05f, .03f, .75f) } }, Fill = GradientTexture2D.FillEnum.Radial, FillFrom = new Vector2(.5f, .5f), FillTo = new Vector2(1.08f, .5f), Width = 128, Height = 128 }, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false }; AddChild(pain); MoveChild(pain, 0); pain.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            // Mini-carte ronde : le disque sert de pochoir à la carte.
+            var disc = new Panel { ClipChildren = CanvasItem.ClipChildrenMode.Only, MouseFilter = Control.MouseFilterEnum.Ignore }; disc.AddThemeStyleboxOverride("panel", Ui.Box(Colors.White, 150)); Put(disc, Control.LayoutPreset.TopLeft, new Vector2(38, 34), new Vector2(296, 296)); map = new MiniMap { G = g, MouseFilter = Control.MouseFilterEnum.Ignore }; map.Build(); disc.AddChild(map); map.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect); Put(new MapRim { MouseFilter = Control.MouseFilterEnum.Ignore }, Control.LayoutPreset.TopLeft, new Vector2(38, 34), new Vector2(296, 296));
+            T View<T>(T v, Control.LayoutPreset at, Vector2 pos, Vector2 size) where T : HudView { v.G = g; Put(v, at, pos, size); return v; } var mark = View(new TargetView(), Control.LayoutPreset.TopLeft, Vector2.Zero, Vector2.Zero); mark.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect); root.MoveChild(mark, 0); titles = View(new TitleView(), Control.LayoutPreset.TopLeft, Vector2.Zero, Vector2.Zero); titles.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            toasts = View(new ToastView(), Control.LayoutPreset.TopLeft, new Vector2(36, 420), new Vector2(480, 260)); views = new HudView[] { mark, titles, toasts, View(new StatusView(), Control.LayoutPreset.TopRight, new Vector2(-174, 28), new Vector2(376, 200)), View(new VitalsView(), Control.LayoutPreset.TopLeft, new Vector2(46, 346), new Vector2(280, 64)), View(new GoalView(), Control.LayoutPreset.CenterTop, new Vector2(0, 28), new Vector2(740, 220)), View(new SpeedView(), Control.LayoutPreset.CenterBottom, new Vector2(0, -14), new Vector2(300, 262)) };
+            var m = new Button { FocusMode = Control.FocusModeEnum.None }; foreach (var (state, c) in new[] { ("normal", Ui.Dark), ("hover", new Color(.12f, .22f, .27f, .8f)), ("pressed", Amber) }) m.AddThemeStyleboxOverride(state, Ui.Box(c, 20, Ui.Edge, 2, 6)); m.Pressed += PauseMenu; Put(m, Control.LayoutPreset.TopRight, new Vector2(-34, 28), new Vector2(124, 92)); var bars = new IconView { Name3 = "menu", R = 27, MouseFilter = Control.MouseFilterEnum.Ignore }; m.AddChild(bars); bars.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect); fade = new ColorRect { Color = Colors.Transparent, MouseFilter = Control.MouseFilterEnum.Ignore }; AddChild(fade); fade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         }
         /// <summary>Évite les encoches et coins arrondis de l'écran.</summary>
         void Fit()
         {
             if (!OS.HasFeature("mobile")) return; var win = (Vector2)DisplayServer.WindowGetSize(); var safe = DisplayServer.GetDisplaySafeArea(); if (win.X < 1 || safe.Size.X < 1) return; var k = GetViewport().GetVisibleRect().Size / win; root.OffsetLeft = safe.Position.X * k.X; root.OffsetTop = safe.Position.Y * k.Y; root.OffsetRight = -Mathf.Max(0, win.X - safe.End.X) * k.X; root.OffsetBottom = -Mathf.Max(0, win.Y - safe.End.Y) * k.Y;
         }
-        static void Style(Button b, int fs, int radius) { StyleBoxFlat S(Color c) { var s = new StyleBoxFlat { BgColor = c }; s.SetCornerRadiusAll(radius); s.SetContentMarginAll(10); return s; } b.AddThemeStyleboxOverride("normal", S(radius > 30 ? Panel : new Color(.14f, .27f, .31f))); b.AddThemeStyleboxOverride("hover", S(new Color(.18f, .34f, .39f))); b.AddThemeStyleboxOverride("pressed", S(new Color(.75f, .5f, .15f))); b.AddThemeFontSizeOverride("font_size", fs); b.AddThemeColorOverride("font_color", Ink); }
 
         public void ReadInput(TouchState s)
         {
@@ -107,30 +136,49 @@ namespace MarlowBay
         int frame;
         public override void _Process(double d)
         {
-            if (g.Player == null || goal == null) return; float dt = (float)d; if ((promptT -= dt) <= 0) { promptT = .12f; action = g.Prompt(); var u = Pad["USE"]; if (u.Label != action || u.Shown != (action != "")) { u.Label = action; u.Shown = action != ""; Pad.QueueRedraw(); } } int h = (int)g.Clock.Hour, m = (int)((g.Clock.Hour - h) * 60); info.Text = $"${g.Save.Money:N0}\nDay {g.Clock.Day}  {h:00}:{m:00}  {Where(g.Player.Pos)}";
-            health.Size = new Vector2(296 * g.Player.Health / 100, 14); heat.Size = new Vector2(58 * g.Law.Heat, 12); heat.Visible = g.Law.Heat > 0; heat.Color = g.Law.State == LawState.Searching && Time.GetTicksMsec() / 400 % 2 == 0 ? new Color(1, .8f, .6f) : new Color(1, .42f, .2f); var r = g.Runner;
-            goal.Text = r.Active == null ? "" : r.Step.Text + (r.Step.Kind == StepKind.Race ? $"  ({r.GateIndex + 1}/{r.Step.Gates.Length})" : "") + (r.Step.Needs != null && (g.Player.Car == null || g.Player.Car.Spec.Class != r.Step.Needs) ? $"\nYou need a {r.Step.Needs.ToString().ToLowerInvariant()}" : "") + (r.Step.TimeLimit > 0 ? $"\n{(int)r.TimeLeft / 60}:{(int)r.TimeLeft % 60:00}" : ""); speed.Text = g.Player.Car != null ? $"{g.Player.Speed * 3.6f:0} km/h" : "";
-            if (toastT > 0) toastT -= dt; else if (toasts.Count > 0) { toast.Text = toasts.Dequeue(); toastT = 2.8f; } else toast.Text = ""; if ((bannerT -= dt) < 0) banner.Text = ""; if ((sayT -= dt) < 0) say.Text = ""; if (fadeT > 0) { fadeT -= dt; fade.Color = new Color(0, 0, 0, Mathf.Clamp(fadeT, 0, 1)); } if (++frame % 2 == 0) map.QueueRedraw();
+            if (g.Player == null || views == null) return; float dt = (float)d; if ((promptT -= dt) <= 0) { promptT = .12f; action = g.Prompt(); var u = Pad["USE"]; if (u.Label != action || u.Shown != (action != "")) { u.Label = action; u.Shown = action != ""; Pad.QueueRedraw(); } }
+            if (menu == null) foreach (var v in views) v.Tick(dt); if (g.Player.Health < life - .5f) ache = Mathf.Min(1, ache + (life - g.Player.Health) * .05f + .25f); life = g.Player.Health; ache = Mathf.Max(0, ache - dt * 1.1f); float glow = Mathf.Max(ache, life < 30 ? .32f + .14f * Mathf.Sin(Time.GetTicksMsec() * .006f) : 0); pain.Visible = glow > .01f; pain.Modulate = new Color(1, 1, 1, glow);
+            if (fadeT > 0) { fadeT -= dt; fade.Color = new Color(0, 0, 0, Mathf.Clamp(fadeT, 0, 1)); } if (++frame % 2 == 0 && menu == null) map.QueueRedraw();
         }
-        static string Where(P2 p) => City.PlaceName(p);
-        public void Toast(string t) { if (toasts.Count < 5) toasts.Enqueue(t); } public void Banner(string t) { banner.Text = t; bannerT = 4; } public void Say(string t) { say.Text = t; sayT = 5; } public void Fade(string t) { fadeT = 2; Banner(t); }
+        public void Toast(string t) => toasts.Add(t); public void Banner(string t) => titles.Show(t); public void Say(string t) => titles.Say(t); public void Fade(string t) { fadeT = 2; Banner(t); }
 
         // ---- Menus --------------------------------------------------------------
-        public void Close() { menu?.QueueFree(); menu = null; GetTree().Paused = false; }
-        void Open(string title, string text, params (string label, Action act)[] items)
+        string badge = "";
+        public void Close() { menu?.QueueFree(); menu = null; root.Visible = true; GetTree().Paused = false; }
+        /// <summary>Fiche au centre de l'écran : pictogramme, titre, texte, puis les choix sur deux colonnes.</summary>
+        VBoxContainer Open(string title, string text, params (string label, Action act)[] items)
         {
-            menu?.QueueFree(); Pad.Reset(); GetTree().Paused = true; menu = new ColorRect { Color = new Color(.02f, .06f, .08f, .74f) }; AddChild(menu); menu.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect); var mid = new CenterContainer(); menu.AddChild(mid); mid.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect); var card = new PanelContainer { CustomMinimumSize = new Vector2(1240, 0) }; var st = new StyleBoxFlat { BgColor = new Color(.07f, .14f, .17f, .98f) }; st.SetCornerRadiusAll(26); st.SetContentMarginAll(44); card.AddThemeStyleboxOverride("panel", st); mid.AddChild(card); var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 22); card.AddChild(v);
-            Label L(string s, int fs, Color c) { var l = new Label { Text = s, AutowrapMode = TextServer.AutowrapMode.WordSmart }; l.AddThemeFontSizeOverride("font_size", fs); l.AddThemeColorOverride("font_color", c); v.AddChild(l); return l; } L(title, 50, Amber).AddThemeFontOverride("font", Bold); if (text != "") L(text, 31, Ink);
-            var grid = new GridContainer { Columns = 2 }; grid.AddThemeConstantOverride("h_separation", 18); grid.AddThemeConstantOverride("v_separation", 16); v.AddChild(grid); foreach (var (label, act) in items) { var b = new Button { Text = label, CustomMinimumSize = new Vector2(567, 84), FocusMode = Control.FocusModeEnum.None, ClipText = true }; Style(b, 29, 16); b.Pressed += act; grid.AddChild(b); }
+            bool fresh = menu == null; menu?.QueueFree(); Pad.Reset(); GetTree().Paused = true; root.Visible = false; menu = new ColorRect { Color = new Color(.02f, .05f, .07f, .62f) }; AddChild(menu); menu.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect); var mid = new CenterContainer(); menu.AddChild(mid); mid.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect); var card = new PanelContainer { CustomMinimumSize = new Vector2(1240, 0) }; var st = Ui.Box(new Color(.055f, .11f, .14f, .97f), 28, new Color(1, 1, 1, .12f), 2, 22); st.SetContentMarginAll(42); card.AddThemeStyleboxOverride("panel", st); mid.AddChild(card); var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 20); card.AddChild(v);
+            if (fresh) { menu.Modulate = new Color(1, 1, 1, 0); menu.CreateTween().TweenProperty(menu, "modulate:a", 1f, .12f); }
+            Label L(Node on, string s, Font f, int fs, Color c) { var l = new Label { Text = s, AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, VerticalAlignment = VerticalAlignment.Center }; l.AddThemeFontOverride("font", f); l.AddThemeFontSizeOverride("font_size", fs); l.AddThemeColorOverride("font_color", c); on.AddChild(l); return l; }
+            var top = new HBoxContainer(); top.AddThemeConstantOverride("separation", 22); v.AddChild(top); if (badge == "") badge = Icon.For(title); top.AddChild(new IconView { Name3 = badge == "" ? "diamond" : badge, R = 21, Tone = new Color(.09f, .12f, .14f), Disc = Amber, CustomMinimumSize = new Vector2(68, 68) }); badge = ""; L(top, title, Ui.Bold, 50, Ink); v.AddChild(new ColorRect { Color = Ui.Edge, CustomMinimumSize = new Vector2(0, 2) }); if (text != "") L(v, text, Ui.Regular, 30, Ui.Dim);
+            if (items.Length == 0) return v; var grid = new GridContainer { Columns = 2 }; grid.AddThemeConstantOverride("h_separation", 16); grid.AddThemeConstantOverride("v_separation", 14); v.AddChild(grid); foreach (var (label, act) in items) grid.AddChild(Row(label, act)); return v;
         }
-        public void MissionCard(Mission m, Action go) => Open(m.Title, $"{m.Brief}\nReward: ${m.Reward:N0}", ("Take the job", () => { Close(); go(); }), ("Not now", Close));
+        /// <summary>Un choix de menu. « Texte  valeur » (deux espaces) ou « Texte: valeur » : la valeur s'aligne à droite.</summary>
+        static Button Row(string label, Action act)
+        {
+            int cut = label.IndexOf("  ", StringComparison.Ordinal), skip = 2; if (cut < 0) { cut = label.IndexOf(": ", StringComparison.Ordinal); } string text = cut < 0 ? label : label[..cut], value = cut < 0 ? "" : label[(cut + skip)..].Trim(), icon = Icon.For(text); bool main = icon == "play", bad = icon == "restart" || text is "Abandon job" or "Be rude", soft = icon == "back" || text == "Not now"; var ink = main ? new Color(.09f, .12f, .14f) : bad ? new Color(1, .68f, .62f) : Ink;
+            var b = new Button { Text = text, CustomMinimumSize = new Vector2(570, 82), FocusMode = Control.FocusModeEnum.None, ClipText = true, Alignment = HorizontalAlignment.Left }; b.AddThemeFontOverride("font", Ui.Bold); b.AddThemeFontSizeOverride("font_size", 30); foreach (string k in new[] { "font_color", "font_hover_color", "font_hover_pressed_color" }) b.AddThemeColorOverride(k, ink); b.AddThemeColorOverride("font_pressed_color", new Color(.09f, .12f, .14f)); float right = value == "" ? 24 : Ui.Wide(Ui.Bold, value, 29) + 44;
+            var face = main ? Amber : bad ? new Color(.30f, .11f, .10f) : soft ? new Color(1, 1, 1, .03f) : new Color(.115f, .205f, .245f); foreach (var (state, c) in new[] { ("normal", face), ("hover", face.Lightened(.08f)), ("pressed", new Color(1, .82f, .48f)) }) { var s = Ui.Box(c, 16, new Color(1, 1, 1, soft ? .28f : .09f)); s.ContentMarginLeft = icon == "" ? 26 : 82; s.ContentMarginRight = right; b.AddThemeStyleboxOverride(state, s); }
+            if (icon != "") { var i = new IconView { Name3 = icon, R = 17, Tone = main || bad ? ink : Amber, MouseFilter = Control.MouseFilterEnum.Ignore }; b.AddChild(i); i.SetAnchorsPreset(Control.LayoutPreset.LeftWide); i.OffsetLeft = 18; i.OffsetRight = 70; }
+            if (value != "") { var r = new Label { Text = value, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore }; r.AddThemeFontOverride("font", Ui.Bold); r.AddThemeFontSizeOverride("font_size", 29); r.AddThemeColorOverride("font_color", Amber); b.AddChild(r); r.SetAnchorsPreset(Control.LayoutPreset.RightWide); r.OffsetLeft = -right; r.OffsetRight = -24; }
+            b.Pressed += act; return b;
+        }
+        /// <summary>Chiffre du tableau de progression, avec sa jauge quand il y a un total.</summary>
+        static Control Tile(string name, int n, int of)
+        {
+            var p = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; var s = Ui.Box(new Color(1, 1, 1, .045f), 16); s.SetContentMarginAll(16); p.AddThemeStyleboxOverride("panel", s); var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 2); p.AddChild(v); foreach (var (t, f, fs, c) in new[] { (of > 0 ? $"{n} / {of}" : $"{n}", Ui.Bold, 38, Ink), (name, Ui.Regular, 24, Ui.Dim) }) { var l = new Label { Text = t }; l.AddThemeFontOverride("font", f); l.AddThemeFontSizeOverride("font_size", fs); l.AddThemeColorOverride("font_color", c); v.AddChild(l); }
+            var bar = new ColorRect { Color = new Color(1, 1, 1, of > 0 ? .12f : 0), CustomMinimumSize = new Vector2(0, 6) }; v.AddChild(bar); if (of > 0) bar.AddChild(new ColorRect { Color = Amber, AnchorRight = Mathf.Clamp(n / (float)of, 0, 1), AnchorBottom = 1 }); return p;
+        }
+        public void MissionCard(Mission m, Action go) { badge = "start"; Open(m.Title, $"{m.Brief}\nReward: ${m.Reward:N0}", ("Take the job", () => { Close(); go(); }), ("Not now", Close)); }
         public void PauseMenu()
         {
-            if (menu != null) { Close(); return; } var l = new List<(string, Action)> { ("Resume", Close), ("Save", () => { g.SaveNow(true); Close(); }), ("Map", BigMap), ("Call a cab", Cab), ("People I know", Contacts), ("Town news", News), ("Settings", Settings) }; if (g.Runner.Active != null) l.Add(("Abandon job", () => { Close(); g.CancelMission(); })); l.Add(("New game", () => Open("New game", "This erases your progress on this phone.", ("Erase and restart", g.NewGame), ("Keep playing", Close)))); Open("Marlow Bay", $"Jobs done: {g.Save.MissionsDone.Count}/{g.Missions.Count}   Tide markers: {g.Save.Markers.Count}/{g.City.TideMarkers.Count}   Vehicles: {g.Save.Vehicles.Count}   Properties: {g.Save.Properties.Count}", l.ToArray());
+            if (menu != null) { Close(); return; } var l = new List<(string, Action)> { ("Resume", Close), ("Save", () => { g.SaveNow(true); Close(); }), ("Map", BigMap), ("Call a cab", Cab), ("People I know", Contacts), ("Town news", News), ("Settings", Settings) }; if (g.Runner.Active != null) l.Add(("Abandon job", () => { Close(); g.CancelMission(); })); l.Add(("New game", () => Open("New game", "This erases your progress on this phone.", ("Erase and restart", g.NewGame), ("Keep playing", Close)))); badge = "diamond"; var v = Open("Marlow Bay", "", l.ToArray()); var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 14); foreach (var t in new[] { Tile("Jobs done", g.Save.MissionsDone.Count, g.Missions.Count), Tile("Tide markers", g.Save.Markers.Count, g.City.TideMarkers.Count), Tile("Vehicles", g.Save.Vehicles.Count, 0), Tile("Properties", g.Save.Properties.Count, Catalog.Properties.Length) }) row.AddChild(t); v.AddChild(row); v.MoveChild(row, 2);
         }
         public void BigMap()
         {
-            Open("Marlow Bay", ""); var box = (VBoxContainer)menu.GetChild(0).GetChild(0).GetChild(0); var m = new MiniMap { G = g, Wide = 4800, CustomMinimumSize = new Vector2(1150, 760), MouseFilter = Control.MouseFilterEnum.Ignore }; m.Share(map); box.AddChild(m); var b = new Button { Text = "Back", CustomMinimumSize = new Vector2(0, 76), FocusMode = Control.FocusModeEnum.None }; Style(b, 29, 16); b.Pressed += Close; box.AddChild(b);
+            badge = "map"; var box = Open("Marlow Bay", ""); var m = new MiniMap { G = g, Wide = 5000, CustomMinimumSize = new Vector2(1150, 720), MouseFilter = Control.MouseFilterEnum.Ignore }; m.Share(map); box.AddChild(m); var foot = new HBoxContainer(); foot.AddThemeConstantOverride("separation", 10); box.AddChild(foot);
+            foreach (var (t, c) in new[] { ("Main job", Amber), ("Side job", new Color(.56f, .85f, .35f)), ("Driving job", new Color(1, .42f, .24f)), ("Someone in need", Colors.White) }) { foot.AddChild(new IconView { Name3 = "diamond", R = 11, Tone = c, CustomMinimumSize = new Vector2(28, 28) }); var k = new Label { Text = t, VerticalAlignment = VerticalAlignment.Center, CustomMinimumSize = new Vector2(0, 76) }; k.AddThemeFontSizeOverride("font_size", 25); k.AddThemeColorOverride("font_color", Ui.Dim); foot.AddChild(k); foot.AddChild(new Control { CustomMinimumSize = new Vector2(8, 0) }); } foot.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }); var b = Row("Back", Close); b.CustomMinimumSize = new Vector2(240, 76); foot.AddChild(b);
         }
         void Cab()
         {
@@ -142,9 +190,9 @@ namespace MarlowBay
         public void Life(Citizen c)
         {
             var p = g.Society.People; Citizen friend = null; foreach (var kv in c.Relations) if (kv.Key >= 0 && kv.Key != c.Partner && (friend == null || kv.Value > c.OpinionOf(friend.Id))) friend = p[kv.Key]; string need = c.Hunger > .7f ? "hungry" : c.Fatigue > .7f ? "tired" : c.Injury > .3f ? "hurt" : c.Loneliness > .7f ? "lonely" : c.Boredom > .7f ? "bored" : "doing fine";
-            var t = $"{c.GoalLine()}\nWork: {(c.Job == Job.Retired ? "retired" : c.Job.ToString().ToLowerInvariant() + " at " + c.Work.Name)}. Home: {c.Home.Name}.\nFeeling {need}. {(c.Partner >= 0 ? "In love with " + p[c.Partner].Name + ". " : "")}{(friend != null ? "Close to " + friend.Name + ". " : "")}{(c.Rival >= 0 ? "Can't stand " + p[c.Rival].Name + "." : "")}\n\nLately:\n"; for (int i = Mathf.Max(0, c.Diary.Count - 6); i < c.Diary.Count; i++) t += c.Diary[i] + "\n"; if (c.Diary.Count == 0) t += "Nothing much yet."; Open(c.Name, t.TrimEnd(), ("Back", () => Talk(c)), ("Leave", Close));
+            var t = $"{c.GoalLine()}\nWork: {(c.Job == Job.Retired ? "retired" : c.Job.ToString().ToLowerInvariant() + " at " + c.Work.Name)}. Home: {c.Home.Name}.\nFeeling {need}. {(c.Partner >= 0 ? "In love with " + p[c.Partner].Name + ". " : "")}{(friend != null ? "Close to " + friend.Name + ". " : "")}{(c.Rival >= 0 ? "Can't stand " + p[c.Rival].Name + "." : "")}\n\nLately:\n"; for (int i = Mathf.Max(0, c.Diary.Count - 6); i < c.Diary.Count; i++) t += c.Diary[i] + "\n"; if (c.Diary.Count == 0) t += "Nothing much yet."; badge = "heart"; Open(c.Name, t.TrimEnd(), ("Back", () => Talk(c)), ("Leave", Close));
         }
-        void Settings()
+        public void Settings()
         {
             var s = g.Save; void Set(Action a) { a(); g.ApplySettings(); Settings(); } static float Next(float v, float step, float min, float max) => v + step > max + .01f ? min : v + step;
             Open("Settings", $"{g.Quality.Fps:0} FPS, internal resolution {g.Quality.Scale * 100:0}%", ("Graphics: " + Quality.Names[s.Quality], () => Set(() => s.Quality = (s.Quality + 1) % 4)), ("Frame rate: " + (s.Fps60 ? "60" : "30"), () => Set(() => s.Fps60 = !s.Fps60)), ($"Camera sensitivity: {s.LookSensitivity:0.0}", () => Set(() => s.LookSensitivity = Next(s.LookSensitivity, .2f, .4f, 2.4f))), ($"Steering sensitivity: {s.SteerSensitivity:0.0}", () => Set(() => s.SteerSensitivity = Next(s.SteerSensitivity, .1f, .5f, 1.5f))), ($"Volume: {s.Volume * 100:0}%", () => Set(() => s.Volume = Next(s.Volume, .2f, 0, 1))), ("Back", () => { g.SaveNow(false); Close(); }));
@@ -154,7 +202,7 @@ namespace MarlowBay
         public void Talk(Citizen c)
         {
             float now = g.Clock.Total; string line = c.ReplyToPlayer(now); void End(MemoryKind k, string reply) { c.Remember(k, Citizen.PlayerId, now); Close(); Say(reply); }
-            Open($"{c.Name}, {c.Age}", $"{c.Job}. \"{line}\"", ("Say hello", () => End(MemoryKind.Greeted, c.Traits.Warmth > .4f ? "Nice to see a friendly face." : "Yeah. Hi.")), ("What are you up to?", () => End(MemoryKind.ChattedWith, g.Society.Clash(c) ? "None of your business." : c.Thought())), ("Heard anything?", () => { News n = null; foreach (var x in c.Heard) if (x.About != c.Id && (n == null || x.At > n.At)) n = x; End(MemoryKind.ChattedWith, g.Society.Clash(c) ? "Not from you." : n == null ? "Nothing worth repeating." : (n.About == Citizen.PlayerId ? "About you, actually. " : "") + n.Text); }), ("How's life?", () => { if (g.Society.Clash(c)) End(MemoryKind.ChattedWith, "I don't talk to you."); else Life(c); }), ("Give $20", () => { if (g.Economy.Spend(20, "Gift to " + c.Name)) End(MemoryKind.Helped, "Really? Thank you!"); else { Close(); Toast("You can't afford that."); } }), ("Be rude", () => { bool hit = c.Traits.Courage > .7f && c.Traits.Warmth < .45f; End(MemoryKind.Insulted, hit ? "Say that again? I dare you!" : c.Traits.Courage > .5f ? "Say that again?" : "Wow. Okay."); if (hit) { g.Player.Hurt(12); Toast(c.First + " shoves you hard."); Sfx.Crash(g.Player.GlobalPosition, .4f); } }), ("Leave", Close));
+            badge = "talk"; Open($"{c.Name}, {c.Age}", $"{c.Job}. \"{line}\"", ("Say hello", () => End(MemoryKind.Greeted, c.Traits.Warmth > .4f ? "Nice to see a friendly face." : "Yeah. Hi.")), ("What are you up to?", () => End(MemoryKind.ChattedWith, g.Society.Clash(c) ? "None of your business." : c.Thought())), ("Heard anything?", () => { News n = null; foreach (var x in c.Heard) if (x.About != c.Id && (n == null || x.At > n.At)) n = x; End(MemoryKind.ChattedWith, g.Society.Clash(c) ? "Not from you." : n == null ? "Nothing worth repeating." : (n.About == Citizen.PlayerId ? "About you, actually. " : "") + n.Text); }), ("How's life?", () => { if (g.Society.Clash(c)) End(MemoryKind.ChattedWith, "I don't talk to you."); else Life(c); }), ("Give $20", () => { if (g.Economy.Spend(20, "Gift to " + c.Name)) End(MemoryKind.Helped, "Really? Thank you!"); else { Close(); Toast("You can't afford that."); } }), ("Be rude", () => { bool hit = c.Traits.Courage > .7f && c.Traits.Warmth < .45f; End(MemoryKind.Insulted, hit ? "Say that again? I dare you!" : c.Traits.Courage > .5f ? "Say that again?" : "Wow. Okay."); if (hit) { g.Player.Hurt(12); Toast(c.First + " shoves you hard."); Sfx.Crash(g.Player.GlobalPosition, .4f); } }), ("Leave", Close));
         }
 
         public void Shop(Lot l)
@@ -186,7 +234,7 @@ namespace MarlowBay
                 if (g.Home(p.Id) != l) continue; var x = p; if (!g.Save.Properties.Contains(x.Id)) it.Add(($"Buy {x.Name}  ${x.Price:N0}" + (x.DailyIncome > 0 ? $" (+${x.DailyIncome:N0}/day)" : ""), () => Buy(() => e.BuyProperty(x.Id), "You own " + x.Name)));
                 else if (x.Kind == LotKind.House || x.Kind == LotKind.Villa) it.Add(("Sleep until morning", () => { int d = g.Clock.Advance((31 - g.Clock.Hour) % 24); if (d > 0) e.CollectIncome(d); g.Player.Health = 100; Close(); Fade("Good morning."); g.SaveNow(true); }));
             }
-            it.Add(("Leave", Close)); Open(l.Name, text, it.ToArray());
+            it.Add(("Leave", Close)); badge = "cart"; Open(l.Name, text, it.ToArray());
         }
     }
 }

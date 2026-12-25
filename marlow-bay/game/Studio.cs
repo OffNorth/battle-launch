@@ -26,6 +26,18 @@ namespace MarlowBay
             var q = s[1..].Split(':'); var kind = System.Enum.Parse<RoadClass>(q[0]); var all = Map.Roads.Where(r => (q.Length > 1 && r.Name == q[1] || r.Class == kind) && (q.Length < 2 || q[1] == "" || City.DistrictAt(r.At(r.Length * .5f)).ToString() == q[1] || r.Name == q[1])).OrderByDescending(r => r.Length).ToArray(); var o = all[(q.Length > 2 ? int.Parse(q[2]) : 0) % all.Length];
             float a = Mathf.Clamp(how.X, 0, 1) * o.Length, b = Mathf.Min(o.Length, a + 45); Vector3 P(float x, float d, float h) { var p = o.At(x, d); return U.V(p, U.GroundY(p, o.Y != null ? o.Level(x) + .3f : float.NaN) + h); } var from = P(a, -how.Z, how.Y); return (from, b - a < 5 ? from + U.V(o.Dir(a), 0) * 20 : P(b, 0, 1.6f));
         }
+        void Stage(string scene, P2 me)
+        {
+            var h = g.Hud; h.Close(); g.Player.Health = 100; if (scene is not ("pause" or "map")) g.CancelMission(); g.Law.ClearAll(); g.Player.Look.Visible = true; if (g.Player.Car != null) g.Player.Exit(); var road = Map.Nearest(me, out float s, out _); var lane = road.At(s, road.Lane(0)); float cap = Mathf.RadToDeg(Mathf.Atan2(road.Dir(s).X, road.Dir(s).Z)); g.Player.Teleport(U.V(me, U.GroundY(me) + .05f)); var job = g.Missions.First(m => m.Kind == MissionKind.Main);
+            Vehicle Ride(string id) { var v = g.Population.Spawn(id, 1, lane, cap); g.Population.Adopt(v); props.Add(v); g.Player.Teleport(U.V(lane, U.GroundY(lane) + .1f)); g.Player.Enter(v); v.LinearVelocity = U.V(road.Dir(s), 0) * 24; return v; }
+            switch (scene)
+            {
+                case "walk": h.Toast("Welcome to Marlow Bay. Walk to the amber light to start your first job."); h.Toast("Game saved."); break;
+                case "drive": Ride("kestrel"); break; case "job": Ride("minnow").Health = 54; g.Runner.Begin(g.Missions.First(m => m.Steps.Any(x => x.TimeLimit > 0))); h.Say("\"Two boxes for the harbor. Keep them upright and keep it quiet.\""); break;
+                case "wanted": Ride("vesper"); for (int i = 0; i < 3; i++) g.Law.Report(Crime.HitPedestrian, me, true, 2, -1); h.Toast("Constables are after you!"); h.Toast("-$120  Repair"); break; case "hurt": g.Player.Health = 22; h.Toast("You can't afford that."); g.Save.Money += 1250; break;
+                case "pause": h.PauseMenu(); break; case "settings": h.Settings(); break; case "map": h.BigMap(); break; case "shop": h.Shop(g.City.Lots.First(l => l.Kind == LotKind.Dealership)); break; case "clothes": h.Shop(g.City.Lots.First(l => l.Kind == LotKind.Clothes)); break; case "talk": h.Talk(g.Society.People[12]); break; case "card": h.MissionCard(job, () => { }); break; case "done": h.Banner("Job done: " + job.Title); break; case "news": h.News(); break;
+            }
+        }
         IEnumerator<double> Go(string text)
         {
             g.Hud.Visible = false; foreach (var line in text.Split('\n'))
@@ -49,8 +61,10 @@ namespace MarlowBay
                         var at = to + side * ((i % per) - (per - 1) * .5f) * gap - back * (i / per) * 1.6f; at.Y = U.GroundY(U.P(at)); h.GlobalPosition = at; h.GlobalBasis = new Basis(Vector3.Up, Mathf.Atan2(-back.X, -back.Z) + Mathf.DegToRad(turn)); h.ResetPhysicsInterpolation(); h.Settle(1.3f + i * .37f);
                     }
                 }
+                // Interface : « hud » ; scène (walk, drive, job, wanted, hurt, pause, settings, map, shop, clothes, talk, card, done, news). La vue est celle du joueur.
+                bool hud = extra == "hud"; if (hud) Stage(p[8], me);
                 cam.LookAtFromPosition(from, to); cam.Fov = p.Length > 6 && p[6] != "" ? F(p[6]) : 62; if (p.Length > 10 && p[10] == "eye" && props.OfType<Vehicle>().FirstOrDefault() is { } ride) { ride.SetInterior(true); cam.GlobalTransform = new Transform3D(ride.GlobalBasis.Orthonormalized() * U.Eul(2, p.Length > 11 ? F(p[11]) : 0), ride.GlobalTransform * ride.Eye.Position); cam.Fov = 72; cam.Near = .12f; } cam.MakeCurrent(); cam.Far = g.Cam.Far;
-                int frames = extra == "people" ? 100 : extra == "cast" ? 7 : 12; while (frames-- > 0) { GetViewport().Scaling3DScale = frames > 0 ? .25f : 1; if (OS.HasEnvironment("STUDIO_FLAT")) { GetViewport().DebugDraw = Viewport.DebugDrawEnum.Unshaded; g.Env.E.TonemapMode = Godot.Environment.ToneMapper.Linear; g.Env.E.TonemapExposure = 1; } g.Clock.Hour = F(p[3]); g.Hud.Visible = false; cam.MakeCurrent(); if (OS.HasEnvironment("STUDIO_TIME")) GD.Print("image ", frames, " à ", Time.GetTicksMsec(), " ms"); yield return 0; }
+                int frames = extra == "people" ? 100 : extra == "cast" ? 7 : hud ? 24 : 12; while (frames-- > 0) { GetViewport().Scaling3DScale = frames > 0 ? .25f : 1; if (OS.HasEnvironment("STUDIO_FLAT")) { GetViewport().DebugDraw = Viewport.DebugDrawEnum.Unshaded; g.Env.E.TonemapMode = Godot.Environment.ToneMapper.Linear; g.Env.E.TonemapExposure = 1; } g.Clock.Hour = F(p[3]); g.Hud.Visible = hud; if (hud) { g.Cam.MakeCurrent(); g.Cam.Yaw = g.Player.Heading; } else cam.MakeCurrent(); if (OS.HasEnvironment("STUDIO_TIME")) GD.Print("image ", frames, " à ", Time.GetTicksMsec(), " ms"); yield return 0; }
                 DirAccess.MakeDirRecursiveAbsolute("user://shots"); GetViewport().GetTexture().GetImage().SavePng("user://shots/" + p[0] + ".png");
                 if (OS.HasEnvironment("STUDIO_WEIGHT"))
                 {   // Triangles par famille de maillages, pour savoir quoi alléger.

@@ -1,0 +1,155 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+using MarlowBay.Core;
+
+namespace MarlowBay
+{
+    /// <summary>Couleurs, polices et cadres communs à toute l'interface.</summary>
+    public static class Ui
+    {
+        public static readonly Color Dark = new(.04f, .085f, .11f, .68f), Edge = new(1, 1, 1, .16f), Green = new(.45f, .86f, .52f), Red = new(1, .40f, .32f), Teal = new(.25f, .92f, .82f), Blue = new(.42f, .68f, 1), Dim = new(.78f, .84f, .86f, .85f);
+        static Font Face(int w) => new FontVariation { BaseFont = GD.Load<FontFile>($"res://assets/fonts/barlow-{w}.woff2"), Fallbacks = new Godot.Collections.Array<Font> { ThemeDB.FallbackFont } };
+        static Font regular, bold; public static Font Regular => regular ??= Face(500); public static Font Bold => bold ??= Face(700);
+        public static StyleBoxFlat Box(Color c, int radius, Color? edge = null, int width = 2, int shadow = 0) { var s = new StyleBoxFlat { BgColor = c, AntiAliasingSize = 1 }; s.SetCornerRadiusAll(radius); if (edge is { } e) { s.BorderColor = e; s.SetBorderWidthAll(width); } if (shadow > 0) { s.ShadowColor = new Color(0, 0, 0, .28f); s.ShadowSize = shadow; } return s; }
+        public static readonly StyleBoxFlat Card = Box(Dark, 20, Edge, 2, 6);
+        public static float Wide(Font f, string t, int size) => f.GetStringSize(t, HorizontalAlignment.Left, -1, size).X;
+        /// <summary>Texte posé sur sa ligne de base, avec une ombre légère pour rester lisible sur un fond clair.</summary>
+        public static void Write(Font f, Vector2 p, string t, int size, Color k, HorizontalAlignment a = HorizontalAlignment.Left, float width = -1) => Pen.Text(f, p, t, size, k, a, width);
+        public static void Bar(Rect2 r, float part, Color k)
+        {
+            float h = r.Size.Y / 2; void Pill(float x1, Color q) { var a = r.Position + new Vector2(h, h); var b = new Vector2(Mathf.Max(a.X, x1 - h), a.Y); Pen.Line(a, b, q, h * 2); Pen.Circle(a, h, q); Pen.Circle(b, h, q); }
+            Pill(r.End.X, new Color(.16f, .22f, .25f)); if (part > .01f) Pill(r.Position.X + r.Size.X * Mathf.Clamp(part, .06f, 1), k);
+        }
+    }
+
+    /// <summary>Élément redessiné seulement quand ce qu'il montre a changé.</summary>
+    public abstract partial class HudView : Control
+    {
+        public Game G; string shown; protected float Age;
+        protected HudView() { MouseFilter = MouseFilterEnum.Ignore; }
+        protected abstract string State(float dt);
+        protected abstract void Paint();
+        public sealed override void _Draw() { Pen.Begin(this); Paint(); Pen.End(); }
+        public void Tick(float dt) { Age += dt; string s = State(dt); if (s != shown) { shown = s; QueueRedraw(); } }
+    }
+
+    /// <summary>Argent, heure, temps qu'il fait, quartier, recherche par la police.</summary>
+    public sealed partial class StatusView : HudView
+    {
+        float money = -1, flash; int target, delta; string place = "", clock = "", sky = ""; float placeT;
+        protected override string State(float dt)
+        {
+            int m = G.Save.Money; if (money < 0) { money = target = m; } if (m != target) { delta = m - target; target = m; flash = 2.2f; } if (flash > 0) flash -= dt; money = Mathf.Abs(money - m) < 1 ? m : Mathf.Lerp(money, m, U.Exp(7, dt));
+            if ((placeT -= dt) <= 0) { placeT = .4f; place = City.PlaceName(G.Player.Pos); } int h = (int)G.Clock.Hour, min = (int)((G.Clock.Hour - h) * 60); clock = $"{h:00}:{min:00}"; bool night = G.Clock.Hour < 6.2f || G.Clock.Hour > 19.8f; sky = G.Weather.Current switch { Weather.Rain or Weather.Storm => "rain", Weather.Cloudy or Weather.Fog => "cloud", _ => night ? "moon" : "sun" };
+            bool blink = G.Law.State is LawState.Searching or LawState.Investigating && Time.GetTicksMsec() / 450 % 2 == 0; return $"{(int)money}|{clock}|{sky}|{place}|{G.Clock.Day}|{G.Law.State}|{G.Law.Heat}|{blink}|{(int)(Mathf.Max(0, flash) * 20)}|{Size.X}";
+        }
+        protected override void Paint()
+        {
+            float w = Size.X; DrawStyleBox(Ui.Card, new Rect2(0, 0, w, 122)); bool lit = flash > 0; var tone = lit ? delta > 0 ? Ui.Green : Ui.Red : Hud.Ink; string cash = $"${(int)Mathf.Round(money):N0}"; int fs = cash.Length > 9 ? 40 : 46;
+            Icon.Draw("coin", new Vector2(36, 36), 17, Hud.Amber); Ui.Write(Ui.Bold, new Vector2(66, 52), cash, fs, tone); Icon.Draw(sky, new Vector2(w - 118, 36), 17, sky == "sun" ? Hud.Amber : Ui.Dim); Ui.Write(Ui.Bold, new Vector2(w - 96, 47), clock, 32, Hud.Ink);
+            Pen.Line(new Vector2(20, 70), new Vector2(w - 20, 70), Ui.Edge, 2); Icon.Draw("pin", new Vector2(36, 96), 14, Ui.Teal); Ui.Write(Ui.Regular, new Vector2(60, 105), place.Length > 15 && lit ? place[..13] + "…" : place, 28, Hud.Ink); if (lit) Ui.Write(Ui.Bold, new Vector2(w - 190, 106), $"{(delta > 0 ? "+" : "-")}${Mathf.Abs(delta):N0}", 30, tone, HorizontalAlignment.Right, 170); else Ui.Write(Ui.Regular, new Vector2(w - 140, 105), "Day " + G.Clock.Day, 26, Ui.Dim, HorizontalAlignment.Right, 120);
+            var law = G.Law.State; if (law == LawState.Clear) return; bool on = Time.GetTicksMsec() / 450 % 2 == 0; float y = 136;
+            if (law == LawState.Investigating) { DrawStyleBox(Ui.Card, new Rect2(w - 236, y, 236, 50)); Icon.Draw("eye", new Vector2(w - 206, y + 25), 17, on ? Ui.Blue : Ui.Dim); Ui.Write(Ui.Regular, new Vector2(w - 178, y + 34), "Investigating", 27, Hud.Ink); return; }
+            bool seek = law == LawState.Searching; float bw = seek ? 316 : 236; DrawStyleBox(Ui.Box(seek ? Ui.Dark : new Color(.42f, .07f, .06f, .8f), 20, seek ? Ui.Edge : Ui.Red), new Rect2(w - bw, y, bw, 56)); for (int i = 0; i < 5; i++) Icon.Draw("star", new Vector2(w - bw + 34 + i * 42, y + 29), 17, i < G.Law.Heat ? seek && on ? new Color(Hud.Amber, .35f) : Hud.Amber : new Color(1, 1, 1, .2f)); if (seek) Ui.Write(Ui.Bold, new Vector2(w - 88, y + 38), "HIDE", 27, Hud.Ink);
+        }
+    }
+
+    /// <summary>Santé et souffle, sous la mini-carte.</summary>
+    public sealed partial class VitalsView : HudView
+    {
+        float life = 100;
+        protected override string State(float dt) { life = Mathf.Lerp(life, G.Player.Health, U.Exp(9, dt)); bool low = G.Player.Health < 30 && Time.GetTicksMsec() / 350 % 2 == 0; return $"{(int)(life * 2)}|{(int)(G.Player.Stamina * 60)}|{low}"; }
+        protected override void Paint()
+        {
+            DrawStyleBox(Ui.Card, new Rect2(Vector2.Zero, Size)); bool low = G.Player.Health < 30, on = Time.GetTicksMsec() / 350 % 2 == 0; var c = low ? on ? Ui.Red : new Color(1, .7f, .6f) : life < 60 ? Hud.Amber : Ui.Green; float w = Size.X;
+            Icon.Draw("heart", new Vector2(28, 22), 11, c); Ui.Bar(new Rect2(50, 15, w - 72, 14), life / 100, c); Icon.Draw("bolt", new Vector2(28, 48), 11, Ui.Blue); Ui.Bar(new Rect2(50, 43, w - 72, 9), G.Player.Stamina, Ui.Blue);
+        }
+    }
+
+    /// <summary>Compteur de vitesse en arc, nom et état du véhicule.</summary>
+    public sealed partial class SpeedView : HudView
+    {
+        protected override string State(float dt) { var v = G.Player.Car; Visible = v != null; return v == null ? "" : $"{(int)(G.Player.Speed * 3.6f)}|{(int)v.Health}|{v.Id}"; }
+        protected override void Paint()
+        {
+            var v = G.Player.Car; if (v == null) return; var c = new Vector2(Size.X / 2, 132); const float R = 112; float a0 = Mathf.DegToRad(160), a1 = Mathf.DegToRad(380), kmh = G.Player.Speed * 3.6f, top = v.Spec.TopSpeed * 3.6f, part = Mathf.Clamp(kmh / top, 0, 1);
+            Pen.Circle(c, R + 14, Ui.Dark); Pen.Arc(c, R + 14, 0, Mathf.Tau, Ui.Edge, 2); Pen.Arc(c, R, a0, a1, new Color(1, 1, 1, .16f), 12); if (part > .005f) Pen.Arc(c, R, a0, Mathf.Lerp(a0, a1, part), part > .85f ? Ui.Red : Hud.Amber, 12);
+            for (int i = 0; i <= 8; i++) { var d = Vector2.FromAngle(Mathf.Lerp(a0, a1, i / 8f)); Pen.Line(c + d * (R - 13), c + d * (R - (i % 2 == 0 ? 25 : 20)), new Color(1, 1, 1, .5f), 2.5f); }
+            Ui.Write(Ui.Bold, c + new Vector2(-R, 18), $"{(int)kmh}", 74, Hud.Ink, HorizontalAlignment.Center, R * 2); Ui.Write(Ui.Regular, c + new Vector2(-R, 48), "km/h", 25, Ui.Dim, HorizontalAlignment.Center, R * 2);
+            var k = v.Health < 30 ? Ui.Red : v.Health < 60 ? Hud.Amber : Ui.Green; Icon.Draw("garage", c + new Vector2(-48, 76), 10, k); Ui.Bar(new Rect2(c.X - 30, c.Y + 71, 82, 10), v.Health / 100, k);
+        }
+    }
+
+    /// <summary>Objectif en cours, distance et temps restant.</summary>
+    public sealed partial class GoalView : HudView
+    {
+        string text = "", head = "", time = ""; float left; readonly TextParagraph par = new();
+        protected override string State(float dt)
+        {
+            var r = G.Runner; Visible = r.Active != null; if (r.Active == null) { text = ""; return ""; } var s = r.Step; string t = s.Text; if (s.Needs != null && (G.Player.Car == null || G.Player.Car.Spec.Class != s.Needs)) t += $"\nYou need a {s.Needs.ToString().ToLowerInvariant()}.";
+            head = s.Kind == StepKind.Race ? $"GATE {r.GateIndex + 1} OF {s.Gates.Length}" : r.Active.Title.ToUpperInvariant(); if (r.Target is { } to) { float d = P2.Distance(to, G.Player.Pos); head += d < 1000 ? $"   {(int)(d / 10) * 10} m" : $"   {d / 1000:0.0} km"; } left = s.TimeLimit > 0 ? r.TimeLeft / s.TimeLimit : -1; time = s.TimeLimit > 0 ? $"{(int)r.TimeLeft / 60}:{(int)r.TimeLeft % 60:00}" : "";
+            if (t != text) { text = t; par.Clear(); par.Width = Size.X - 116; par.AddString(t, Ui.Bold, 32); } return head + text + time + (left is > 0 and < .2f && Time.GetTicksMsec() / 300 % 2 == 0);
+        }
+        protected override void Paint()
+        {
+            if (text == "") return; var q = par.GetSize(); float h = q.Y + 62, w = Size.X; DrawStyleBox(Ui.Card, new Rect2(0, 0, w, h)); DrawStyleBox(Ui.Box(Hud.Amber, 4), new Rect2(16, 18, 6, h - 36)); Icon.Draw("diamond", new Vector2(52, h / 2), 19, Ui.Teal); Ui.Write(Ui.Bold, new Vector2(88, 36), head, 23, Hud.Amber); par.Draw(GetCanvasItem(), new Vector2(88, 44), Hud.Ink); if (time == "") return;
+            bool hurry = left < .2f; var c = hurry ? Time.GetTicksMsec() / 300 % 2 == 0 ? Ui.Red : new Color(1, .75f, .7f) : Hud.Ink; var box = new Rect2(w / 2 - 92, h + 10, 184, 60); DrawStyleBox(Ui.Card, box); Icon.Draw("clock", box.Position + new Vector2(36, 26), 15, c); Ui.Write(Ui.Bold, box.Position + new Vector2(64, 38), time, 36, c); Ui.Bar(new Rect2(box.Position + new Vector2(20, 48), new Vector2(144, 5)), left, c);
+        }
+    }
+
+    /// <summary>Notifications empilées sous la mini-carte : elles glissent, restent un moment, puis s'effacent.</summary>
+    public sealed partial class ToastView : HudView
+    {
+        sealed class Note { public string Icon; public Color Tone; public float T, Life, H; public TextParagraph Text; } readonly List<Note> notes = new(); readonly Queue<string> wait = new(); const float Room = 270;
+        public void Add(string t) { if (wait.Count < 6 && !(notes.Count > 0 && last == t && notes[^1].T < 1.5f)) { wait.Enqueue(t); last = t; } } string last = "";
+        protected override string State(float dt)
+        {
+            float used = 0; foreach (var n in notes) { n.T += dt; used += n.H + 10; } notes.RemoveAll(n => n.T > n.Life); bool Has(string t, params string[] w) { foreach (var x in w) if (t.Contains(x)) return true; return false; }
+            if (wait.Count > 0) { string t = wait.Peek(); var p = new TextParagraph { Width = Size.X - 92 }; p.AddString(t, Ui.Regular, 27); float h = Mathf.Max(56, p.GetSize().Y + 26); if (used + h <= Room || notes.Count == 0) { wait.Dequeue(); var (icon, tone) = t.StartsWith("+$") ? ("coin", Ui.Green) : t.StartsWith("-$") ? ("coin", Ui.Red) : Has(t, "Constables", "Stay hidden") ? ("alert", Ui.Red) : Has(t, "The heat is off", "saved", "is yours", "You own") ? ("check", Ui.Green) : Has(t, "can't", "Could not", "Not possible", "first.", "No cab") ? ("cross", Hud.Amber) : ("info", Ui.Teal); notes.Add(new Note { Icon = icon, Tone = tone, Text = p, H = h, Life = 3.2f + t.Length * .035f }); } }
+            string s = ""; foreach (var n in notes) { bool still = n.T > .3f && n.T < n.Life - .4f; s += still ? n.GetHashCode() + ";" : n.T.ToString("0.000"); } return s;
+        }
+        protected override void Paint()
+        {
+            float y = 0; foreach (var n in notes)
+            {
+                float a = Mathf.Min(Mathf.Clamp(n.T / .25f, 0, 1), Mathf.Clamp((n.Life - n.T) / .35f, 0, 1)), x = -46 * (1 - a) * (1 - a), w = Mathf.Min(Size.X, n.Text.GetSize().X + 92); var b = Ui.Box(new Color(Ui.Dark, Ui.Dark.A * a), 16, new Color(Ui.Edge, Ui.Edge.A * a)); DrawStyleBox(b, new Rect2(x, y, w, n.H)); Icon.Draw(n.Icon, new Vector2(x + 34, y + n.H / 2), 15, new Color(n.Tone, a)); n.Text.Draw(GetCanvasItem(), new Vector2(x + 66, y + (n.H - n.Text.GetSize().Y) / 2), new Color(Hud.Ink, a)); y += n.H + 10;
+            }
+        }
+    }
+
+    /// <summary>Grand titre au milieu de l'écran et répliques en bas.</summary>
+    public sealed partial class TitleView : HudView
+    {
+        string title = "", say = ""; float t, sayT, sayLife; Color tone; string icon = ""; readonly TextParagraph line = new() { Alignment = HorizontalAlignment.Center };
+        public void Show(string s) { (icon, tone) = s.StartsWith("Job done") ? ("check", Ui.Green) : s.StartsWith("Job failed") ? ("cross", Ui.Red) : ("", Hud.Amber); title = s; t = 4; }
+        public void Say(string s) { say = s; sayT = 0; sayLife = 3.5f + s.Length * .04f; line.Clear(); line.Width = 860; line.AddString(s, Ui.Regular, 34); }
+        protected override string State(float dt) { if (t > 0) t -= dt; if (say != "" && (sayT += dt) > sayLife) say = ""; bool move = t > 3.6f || t is > 0 and < .5f || say != "" && (sayT < .3f || sayT > sayLife - .4f); return move ? Age.ToString("0.000") : $"{t > 0}{title}{say}{G.Player.Car != null}"; }
+        protected override void Paint()
+        {
+            if (t > 0)
+            {
+                float a = Mathf.Min(Mathf.Clamp((4 - t) / .35f, 0, 1), Mathf.Clamp(t / .5f, 0, 1)), w = Size.X, y = Size.Y * .5f - 250; var mid = new Color(.03f, .07f, .09f, .78f * a); var off = new Color(mid, 0); void Band(float x0, float x1, Color l, Color r) => Pen.Quad(new Vector2(x0, y), new Vector2(x1, y), new Vector2(x1, y + 118), new Vector2(x0, y + 118), l, r); Band(w * .12f, w * .38f, off, mid); Band(w * .38f, w * .62f, mid, mid); Band(w * .62f, w * .88f, mid, off);
+                float half = w * .2f * a; foreach (float e in new[] { 0, 118f }) Pen.Line(new Vector2(w / 2 - half, y + e), new Vector2(w / 2 + half, y + e), new Color(tone, .9f * a), 3); int fs = title.Length > 42 ? 44 : 62; float tw = Ui.Wide(Ui.Bold, title, fs), x = w / 2 - tw / 2 + (icon != "" ? 34 : 0); if (icon != "") Icon.Draw(icon, new Vector2(x - 48, y + 59), 25, new Color(tone, a)); Ui.Write(Ui.Bold, new Vector2(x, y + 59 + fs * .34f), title, fs, new Color(Hud.Ink, a));
+            }
+            if (say != "") { float a = Mathf.Min(Mathf.Clamp(sayT / .2f, 0, 1), Mathf.Clamp((sayLife - sayT) / .4f, 0, 1)); var q = line.GetSize(); float tw = 0; for (int i = 0; i < line.GetLineCount(); i++) tw = Mathf.Max(tw, line.GetLineWidth(i)); float h = q.Y + 30, y = Size.Y - (G.Player.Car != null ? 300 : 70) - h, x = Size.X / 2; DrawStyleBox(Ui.Box(new Color(Ui.Dark, .74f * a), 18, new Color(Ui.Edge, .16f * a)), new Rect2(x - tw / 2 - 34, y, tw + 68, h)); line.Draw(GetCanvasItem(), new Vector2(x - 430, y + 14), new Color(Hud.Ink, a)); }
+        }
+    }
+
+    /// <summary>Repère de l'objectif posé sur la vue : un losange et la distance, collé au bord quand la cible est hors champ.</summary>
+    public sealed partial class TargetView : HudView
+    {
+        Vector2 spot; bool edge, on; string far = ""; Color tone;
+        protected override string State(float dt)
+        {
+            var t = G.Runner.Target; tone = Ui.Teal; if (t == null && G.Runner.Active == null && G.Save.MissionsDone.Count == 0 && G.NextMain() is { } first) { t = first.Start; tone = Hud.Amber; } var cam = GetViewport().GetCamera3D(); on = t != null && cam != null && P2.Distance(t.Value, G.Player.Pos) > 14; if (!on) return "";
+            float d = P2.Distance(t.Value, G.Player.Pos); far = d < 1000 ? $"{(int)d} m" : $"{d / 1000:0.0} km"; var w = U.V(t.Value, U.GroundY(t.Value) + 2.6f); var local = cam.GlobalTransform.AffineInverse() * w; bool back = local.Z > -.5f; var mid = Size / 2; Vector2 p = back ? mid + new Vector2(local.X, 0).Normalized() * Size.X : cam.UnprojectPosition(w) - GlobalPosition;
+            var lo = new Vector2(400, 200); var hi = Size - new Vector2(460, 330); spot = p.Clamp(lo, hi); edge = spot != p; return $"{(int)spot.X}|{(int)spot.Y}|{far}|{edge}";
+        }
+        protected override void Paint()
+        {
+            if (!on) return; Pen.Circle(spot, 25, new Color(.03f, .07f, .09f, .6f)); Pen.Arc(spot, 25, 0, Mathf.Tau, new Color(tone, .8f), 2.5f); Icon.Draw("diamond", spot, 14, tone); if (edge) { var d = (spot - Size / 2).Normalized(); var s = new Vector2(-d.Y, d.X); Pen.Poly(new[] { spot + d * 44, spot + d * 31 + s * 9, spot + d * 31 - s * 9 }, tone); }
+            Ui.Write(Ui.Bold, spot + new Vector2(-80, 54), far, 25, Hud.Ink, HorizontalAlignment.Center, 160);
+        }
+    }
+}

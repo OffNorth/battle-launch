@@ -86,10 +86,12 @@ namespace MarlowBay.Core
             public bool Pop(out int i, out float k) { if (n == 0) { i = 0; k = 0; return false; } i = id[0]; k = key[0]; int l = id[--n]; float lk = key[n]; int p = 0; while (2 * p + 1 < n) { int c = 2 * p + 1; if (c + 1 < n && key[c + 1] < key[c]) c++; if (key[c] >= lk) break; id[p] = id[c]; key[p] = key[c]; p = c; } id[p] = l; key[p] = lk; return true; }
         }
 
+        /// <summary>Route de départ : celle à cette hauteur, sinon la plus proche (au sommet, en mer ou en plein saut, aucune n'est à la bonne hauteur).</summary>
+        static Road Near(P2 p, float y, out float s, out float d) => Map.Nearest(p, out s, out d, false, y) ?? Map.Nearest(p, out s, out d);
         public static RouteFollower Drive(Lot from, Lot to) => Drive(from.Road, from.S, from.Side, to.Road, to.S, to.Side, null, null);
         /// <summary>Depuis un point quelconque. `heading` : sens de marche actuel, pour ne pas faire demi-tour sur place ; `y` : hauteur, pour distinguer un viaduc de la rue du dessous.</summary>
-        public static RouteFollower Drive(P2 from, Lot to, P2? heading = null, float y = float.NaN) { var r = Map.Nearest(from, out float s, out float d, false, y); return Drive(r, s, d >= 0 ? 1 : -1, to.Road, to.S, to.Side, heading, heading != null ? from : (P2?)null); }
-        public static RouteFollower Drive(P2 from, P2 to, P2? heading = null, float y = float.NaN) { var r = Map.Nearest(from, out float s, out float d, false, y); var q = Map.Nearest(to, out float t, out float e); return Drive(r, s, d >= 0 ? 1 : -1, q, t, e >= 0 ? 1 : -1, heading, heading != null ? from : (P2?)null); }
+        public static RouteFollower Drive(P2 from, Lot to, P2? heading = null, float y = float.NaN) { var r = Near(from, y, out float s, out float d); return Drive(r, s, d >= 0 ? 1 : -1, to.Road, to.S, to.Side, heading, heading != null ? from : (P2?)null); }
+        public static RouteFollower Drive(P2 from, P2 to, P2? heading = null, float y = float.NaN) { var r = Near(from, y, out float s, out float d); var q = Map.Nearest(to, out float t, out float e); return Drive(r, s, d >= 0 ? 1 : -1, q, t, e >= 0 ? 1 : -1, heading, heading != null ? from : (P2?)null); }
 
         /// <summary>Change de destination en roulant : on garde sa file jusqu'à pouvoir tourner, sans saut ni demi-tour sur place.</summary>
         public static RouteFollower Redirect(RouteFollower f, Lot to)

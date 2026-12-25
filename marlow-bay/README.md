@@ -61,6 +61,7 @@ libres, préparées par `tools/assets/` et rangées dans `assets/` :
 | Matières (murs, sols, feuillages) | ambientCG | CC0 |
 | Corps, visages, cheveux, vêtements | MakeHuman (éléments système) et données MPFB | CC0 |
 | Animations | Quaternius, Universal Animation Library 1 et 2 | CC0 |
+| Police de l'interface | Barlow Semi Condensed (Fontsource) | OFL 1.1, texte dans `assets/fonts/OFL.txt` |
 | Gestes et démarches | Carnegie Mellon, base de capture de mouvement (mocap.cs.cmu.edu) | usage libre |
 
 ## Niveaux de graphismes
