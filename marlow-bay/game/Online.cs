@@ -89,6 +89,8 @@ namespace MarlowBay
         void Tell(byte[] d) { if (phase != Phase.In || pipe == null) return; Sent++; var m = new byte[d.Length + 1]; m[0] = Wire.All; d.CopyTo(m, 1); pipe.Send(m); }
         void TellOne(int to, byte[] d) { if (phase != Phase.In || pipe == null) return; Sent++; var m = new byte[d.Length + 2]; m[0] = Wire.One; m[1] = (byte)to; d.CopyTo(m, 2); pipe.Send(m); }
 
+        /// <summary>L'heure et la météo de l'hôte partent tout de suite.</summary>
+        public void Share() => world = -99;
         // ---- À chaque pas du jeu ------------------------------------------------------------
         public void Tick(float dt)
         {

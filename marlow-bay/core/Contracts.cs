@@ -11,21 +11,22 @@ namespace MarlowBay.Core
 
     public sealed class Goal
     {
-        public Do Kind; public string Text = "", Puzzle, Car; public P2 At; public float Y = float.NaN, Radius = 14, Need = 1; public int Role = -1, Laps = 1, Lot = -1; public bool Each, Cargo; public VehicleClass? Class; public P2[] Gates; public P2[] From;
+        public Do Kind; public string Text = "", Puzzle, Car; public P2 At; public float Y = float.NaN, Radius = 14, Need = 1; public int Role = -1, Laps = 1, Lot = -1; public bool Each, Cargo; public VehicleClass? Class; public P2[] Gates; public P2[] From; /// <summary>Route suivie par la course, pour la grille et pour écarter la circulation.</summary>
+        public Road Road;
         /// <summary>À l'intérieur d'un bâtiment (la pièce est montée au-dessus de l'immeuble).</summary>
         public bool Inside => !float.IsNaN(Y);
     }
     public sealed class Stage
     {
-        public readonly List<Goal> Goals = new List<Goal>(); public float Time; public string Line = ""; /// <summary>L'alarme sonne ; départ en grille ; la durée écoulée termine l'étape au lieu de la perdre ; classement au meilleur tour.</summary>
-        public bool Alarm, Grid, Lasts, ByLap; public bool Versus { get { foreach (var g in Goals) if (g.Kind == Do.Race || g.Kind == Do.Drift) return true; return false; } }
+        public readonly List<Goal> Goals = new List<Goal>(); public float Time; public string Line = ""; /// <summary>L'alarme sonne ; départ en grille ; la durée écoulée termine l'étape au lieu de la perdre ; classement au meilleur tour ; manche courue seulement en cas d'égalité.</summary>
+        public bool Alarm, Grid, Lasts, ByLap, Decider; public bool Versus { get { foreach (var g in Goals) if (g.Kind == Do.Race || g.Kind == Do.Drift) return true; return false; } }
     }
     public sealed class GigInfo { public Gig Id; public string Name, Brief, Fail; public int Min, Best, Max, Pay; public bool Crew; public string Group; }
 
     /// <summary>Un contrat précis : genre, graine, difficulté et approche donnent toujours les mêmes étapes, sur le serveur comme sur chaque téléphone.</summary>
     public sealed class Contract
     {
-        public GigInfo Info; public Gig Gig; public int Seed, Level, Way; public string Title = "", Brief = ""; public bool Teams; public P2 Meet; public Lot Lot; public readonly List<Stage> Stages = new List<Stage>(); public int Pay; public int Lives => new[] { 6, 4, 3, 2 }[Level];
+        public GigInfo Info; public Gig Gig; public int Seed, Level, Way; public string Title = "", Brief = ""; public bool Teams, Night; public P2 Meet; public Lot Lot; public readonly List<Stage> Stages = new List<Stage>(); public int Pay; public int Lives => new[] { 6, 4, 3, 2 }[Level];
         public static readonly string[] Levels = { "Easy", "Normal", "Hard", "Expert" }, Ways = { "Quiet", "Bluff", "Loud" }, WayNotes = { "Cut the alarm first. Slow, but nobody runs.", "Walk in as inspectors. The leader keeps them talking.", "No subtlety. The constables come at once." }, RoleNames = { "Team leader", "Driver", "Technical specialist", "Support", "Escape coordinator" }, RoleNotes = { "Handles the staff and calls the shots", "Brings the car and gets everyone out", "Opens what is locked", "Cameras, lookout and bags", "Prepares the way out" };
         public static readonly float[] Worth = { 1, 1.5f, 2.1f, 3 };
         static GigInfo I(Gig g, string group, bool crew, int min, int best, int pay, string name, string brief, string fail) => new GigInfo { Id = g, Group = group, Crew = crew, Min = min, Best = best, Max = 8, Pay = pay, Name = name, Brief = brief, Fail = fail };
@@ -41,7 +42,7 @@ namespace MarlowBay.Core
             I(Gig.Street, "Races", false, 2, 4, 3000, "Street Race", "City streets, open traffic, first one home.", "Time runs out."),
             I(Gig.Circuit, "Races", false, 2, 6, 3600, "Circuit Race", "Clean laps at Cape Speedway.", "Time runs out."),
             I(Gig.Drag, "Races", false, 2, 2, 1800, "Drag Race", "A straight line and a light. Nothing to hide behind.", "Time runs out."),
-            I(Gig.Touge, "Races", false, 2, 2, 3200, "Touge", "One mountain road from end to end.", "Time runs out."),
+            I(Gig.Touge, "Races", false, 2, 2, 3200, "Touge", "Raven Pass after dark. Race up, race down. One win each? One last run decides it.", "Time runs out."),
             I(Gig.Sprint, "Races", false, 2, 4, 3400, "Point to Point", "From one side of the bay to the other. Any road will do.", "Time runs out."),
             I(Gig.TeamRace, "Races", false, 4, 6, 3800, "Team Race", "Two teams, one track. Every place counts.", "Time runs out."),
             I(Gig.Endurance, "Races", false, 2, 6, 7000, "Endurance", "Eight laps. Look after your tyres and your temper.", "Time runs out."),
@@ -106,7 +107,7 @@ namespace MarlowBay.Core
                 case Gig.Circuit: case Gig.TeamRace: Loop(Map.Lap, 0, 2 + k.Level, "Checkered flag!"); k.Teams = gig == Gig.TeamRace; break;
                 case Gig.Endurance: Loop(Map.Lap, 0, 8, "Eight laps. Respect."); break;
                 case Gig.TimeAttack: Loop(Map.Minami, Map.MinamiLine, 3, "Clocks stopped.").ByLap = true; break;
-                case Gig.Touge: { var z = Map.DriftZones; var road = z[r.Range(0, z.Length)].R; bool back = r.Chance(.5f); var p = new List<P2>(); float a = road.TrimA + 8, b = road.Length - road.TrimB - 8; int n = Math.Max(3, (int)((b - a) / 90)); for (int i = 0; i <= n; i++) p.Add(road.At(a + (b - a) * (back ? n - i : i) / n)); k.Title += ": " + road.Name; Run(p.ToArray(), 1, "Top of the mountain."); break; }
+                case Gig.Touge: Hill(true, "Top of the pass. Turn around."); Hill(false, "Down in one piece."); Hill(true, "That settles it.").Decider = true; k.Title += ": Raven Pass"; k.Night = true; break;
                 case Gig.Sprint: { var a = Some(LotKind.Gas, LotKind.Garage, LotKind.Dealership); var b = Far(a.Curb, 1800, 6000, LotKind.Farm, LotKind.Factory, LotKind.Stadium, LotKind.Villa, LotKind.Hospital); k.Title += ": " + b.Name; Run(Trail(a.Stop, b.Stop), 1, "First ones home."); break; }
                 case Gig.Street: { var a = Some(LotKind.Nightclub, LotKind.Cinema, LotKind.Mall, LotKind.Gas); var pts = new List<P2>(); var at = a.Stop; for (int i = 0; i < 3 + k.Level; i++) { var q = Far(at, 350, 1100, LotKind.Gas, LotKind.Cafe, LotKind.Office, LotKind.Tower, LotKind.Restaurant, LotKind.Garage); var leg = Trail(at, q.Stop); if (pts.Count > 0) pts.RemoveAt(pts.Count - 1); pts.AddRange(leg); at = q.Stop; } Run(pts.ToArray(), 1, "Street's yours."); break; }
                 case Gig.Custom: { var p = custom != null && custom.Length >= 2 ? custom : Trail(City.Start, c.Nearest(LotKind.Gas, City.Start).Stop); Run(p, 1, "Route complete."); break; }
@@ -114,6 +115,8 @@ namespace MarlowBay.Core
             return k;
 
             Stage Run(P2[] p, int laps, string line) { float far = 0; for (int i = 1; i < p.Length; i++) far += P2.Distance(p[i - 1], p[i]); if (k.Stages.Count == 0) k.Meet = p[0]; var s = St(40 + far * laps / 9, line, false, new Goal { Kind = Do.Race, Gates = p, At = p[0], Laps = laps, Radius = 15, Text = laps > 1 ? $"{laps} laps" : "First to the finish" }); s.Grid = true; return s; }
+            // Portes serrées : impossible de couper d'un lacet à l'autre.
+            Stage Hill(bool climb, string line) { var road = climb ? Map.RavenUp : Map.RavenDown; float a = Map.RavenGrid, b = road.Length - Map.RavenRun; int n = (int)((b - a) / 45); var p = new P2[n + 1]; for (int i = 0; i <= n; i++) p[i] = road.At(a + (b - a) * i / n); var s = Run(p, 1, line); s.Goals[0].Road = road; s.Goals[0].Text = climb ? "First to the top" : "First to the bottom"; return s; }
             Stage Loop(Road road, float line, int laps, string say) { int n = Math.Max(5, (int)(road.Length / 95)); var p = new P2[n]; for (int i = 0; i < n; i++) p[i] = road.At(Map.Wrap(line + i * road.Length / n, road.Length)); return Run(p, laps, say); }
             void Strip(string line) { Road best = null; float at = 0, bend = 1e9f; foreach (var q in Map.Roads) { if (q.Class == RoadClass.Ramp || q.Half < 5) continue; for (float s = q.TrimA + 10; s + 430 < q.Length - q.TrimB - 60; s += 30) { var a = q.At(s); var m = q.At(s + 215); var b = q.At(s + 430); float e = P2.Distance(m, (a + b) * .5f); if (e < bend) { bend = e; best = q; at = s; } } } if (best == null) { best = Map.Motorway; at = 200; } var p = new P2[5]; float mid = best.Class == RoadClass.Highway ? (best.Lane(0) + best.Lane(1)) * .5f : 0; /* pas sur le muret central */ for (int i = 0; i < 5; i++) p[i] = best.At(at + i * 100.6f, mid); Run(p, 1, line); }
             void Skid(float time, string line) { k.Meet = k.Stages.Count == 0 ? Map.Minami.At(Map.MinamiLine) : k.Meet; k.Stages.Add(new Stage { Time = time, Lasts = true, Grid = true, Line = line, Goals = { new Goal { Kind = Do.Drift, At = Map.Minami.At(Map.MinamiLine), Radius = 230, Need = 0, Text = "Score as many drift points as you can" } } }); }

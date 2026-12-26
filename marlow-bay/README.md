@@ -142,6 +142,8 @@ F11 : plein écran ou fenêtre. À la manette, le stick gauche déplace le point
 - Big Gull Burgers : restauration rapide avec bornes de commande, dans un restaurant sur trois
 - Cape Speedway : trois niveaux, grille de huit, coupe en trois manches, réparation aux stands, contresens signalé
 - Voltige : looping manche tenu en arrière ; bouton EASY/STUNT (touche G, bouton Y de la manette) pour tonneaux, vol sur le dos et décrochage. Les hélicoptères restent stables
+- Loop Line : métro à huit stations, une par quartier (Marlow Campus, Orchard Rows, Old Quay, Ledger Hill, The Foundry, Gull Harbor, Lantern Strip, Market Mile). Billet à 3 $, rames toutes les quelques dizaines de secondes, choix de l'arrêt à bord
+- Tide Beach : baigneurs en maillot de jour et par beau temps ; les clubs se remplissent d'une foule en tenue de soirée
 - Raven Pass : route de touge en lacets de Rustwater à Ridge Road (1,8 km, de 6 à 95 m). Cinq rivaux à battre en descente ou en montée
   (on gagne en arrivant devant ou en prenant plus de 130 m d'avance), chrono avec fantôme, deux zones de drift.
 - Garages privés : six à vendre, de 2 à 8 places. On y entre en voiture ou à pied, les véhicules y sont vraiment garés ; on les sort, on les change de
@@ -219,6 +221,7 @@ libres, préparées par `tools/assets/` et rangées dans `assets/` :
 | Personnage invité « Violet runner » | [anime character](https://sketchfab.com/3d-models/anime-character-d5b84da2ed644e85afe59b19442e4bae), par Matrix Tent, modifié | CC BY 4.0 |
 | Personnage invité « City girl » | [Lowpoly casual girl - Game character](https://sketchfab.com/3d-models/lowpoly-casual-girl-game-character-dca00a109a6a40bf86219c39d48a3a52), par maryssoul24, modifié | CC BY 4.0 |
 | Quartier néon | [Cyberpunk City](https://sketchfab.com/3d-models/cyberpunk-city-3f24e5c5bf924f46b30d9a392afa9624), par mortalityrexotable, allégé ; publicités et enseignes remplacées par des inventées | CC BY 4.0 |
+| Station de métro et rame | [Metro](https://sketchfab.com/3d-models/metro-b2017b6b23844e79a72b473b516a577e), par Elbolillo, affiches, plan et automates redessinés | CC BY 4.0 |
 | Mobilier du restaurant Big Gull | [Vkusno i Tochka asset pack part 2](https://sketchfab.com/3d-models/vkusno-i-tochka-asset-pack-part-2-5fb7dca4f67f42bba94b148371c5326e), par PepeGames, marque retirée, écrans redessinés | CC BY 4.0 |
 | Peaux non humaines, oreilles de félin | Bobby_03, SpreadCore, ReiziBarrientos, Sonntag78, Naim Abbassi, TitleKnown (communauté MakeHuman), modifiées | CC0 |
 | Animations | Quaternius, Universal Animation Library 1 et 2 | CC0 |

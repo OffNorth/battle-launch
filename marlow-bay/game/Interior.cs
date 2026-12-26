@@ -21,8 +21,14 @@ namespace MarlowBay
         public bool Enter(Lot l, int floor = 0)
         {
             if (g.Law.State == LawState.Pursuit && g.Duty?.Lot != l && l.Kind != LotKind.Police) { g.Hud.Toast("Not with the constables behind you."); return false; } if (!l.Hall && !g.Society.IsOpen(l) && g.Duty?.Lot != l) { g.Hud.Toast($"{l.Name} is closed. Opens at {(int)g.Society.Venues[l.Id].Opens}:00."); return false; }
-            Drop(); if (!Active) door = l.Door; Now?.QueueFree(); Lot = l; Floor = floor; g.Guns.PutAway(); Now = Room.Create(g, this, l, floor); Me.Teleport(Now.GlobalTransform * Now.Gate); Face(-Now.GlobalBasis.Z); g.Cam.Snap(Me); g.Cam.Pitch = 10; Hide(true); g.Hud.Blink(); Now.Fill(); return true;
+            Drop(); if (!Active) door = l.Door; Now?.QueueFree(); Lot = l; Floor = floor; g.Guns.PutAway(); Now = Room.Create(g, this, l, floor); Me.Teleport(Now.GlobalTransform * Now.Gate); Face(Now.GlobalBasis * Now.Ahead); g.Cam.Snap(Me); g.Cam.Pitch = 10; Hide(true); g.Hud.Blink(); Now.Fill(); return true;
         }
+        /// <summary>La rame entre dans la station suivante : autre lieu, même place à bord.</summary>
+        public void Ride(Lot l)
+        {
+            var old = Now; var at = old.ToLocal(Me.GlobalPosition); var with = old.Company(); int seat = Seated == null ? -1 : IndexOf(old.TrainSeats, Seated); Lot = l; Floor = 0; door = l.Door; Now = Room.Create(g, this, l, 0); Me.Teleport(Now.GlobalTransform * at); g.Cam.Snap(Me); Hide(true); Now.Fill(); Now.Aboard(with); if (seat >= 0) { Seated = Now.TrainSeats[seat]; Seated.Taken = Patron.Player; } old.QueueFree();
+        }
+        static int IndexOf(IReadOnlyList<Room.Chair> l, Room.Chair c) { for (int i = 0; i < l.Count; i++) if (l[i] == c) return i; return -1; }
         public void Leave()
         {
             if (!Active) return; var l = Lot; Clear(); Me.Teleport(U.V(l.Door, U.GroundY(l.Door) + .05f)); Face(U.V(l.Front)); g.World.LoadAround(l.Door, 60); g.Cam.Snap(Me); g.Hud.Blink();
@@ -107,10 +113,10 @@ namespace MarlowBay
     {
         /// <summary>Qui occupe une place : le joueur, ou quelqu'un d'autre.</summary>
         public static readonly object Player = new(), Me = new();
-        public Human Look; public Citizen Who; public Room Room; public Room.Chair Chair; public Room.Post Job; public bool Leaving, Dead, Crew; readonly Queue<Vector3> path = new(); Vector3? face; float age, say, act, bite; string rest; Label3D bubble; MeshInstance3D dish; int seed; public bool Idle => path.Count == 0; public float Fear;
+        public Human Look; public Citizen Who; public Room Room; public Room.Chair Chair; public Room.Post Job; public bool Leaving, Dead, Crew; public int Seed => seed; readonly Queue<Vector3> path = new(); Vector3? face; float age, say, act, bite; string rest; Label3D bubble; MeshInstance3D dish; int seed; public bool Idle => path.Count == 0; public float Fear;
         public static Patron Create(Room r, Citizen who, int seed, Job? job)
         {
-            var p = new Patron { Room = r, Who = who, seed = seed, Name = "Patron" }; r.AddChild(p); p.Look = Human.Create(p); if (job is { } j) p.Look.WearJob(seed, j); else if (who != null) p.Look.Wear(who); else p.Look.WearRandom(seed); p.age = seed % 17; return p;
+            var p = new Patron { Room = r, Who = who, seed = seed, Name = "Patron" }; r.AddChild(p); p.Look = Human.Create(p); if (job is { } j) p.Look.WearJob(seed, j); else if (who != null) p.Look.Wear(who); else if (r.Party) p.Look.WearEvening(seed); else p.Look.WearRandom(seed); p.age = seed % 17; return p;
         }
         public void Go(params Vector3[] to) { path.Clear(); foreach (var v in to) path.Enqueue(v); if (Chair != null) { Chair.Taken = null; Position = Room.Free(Chair); Chair = null; } Look.Act = null; }
         public void Sit(Room.Chair c) { path.Clear(); Chair = c; c.Taken = Me; Position = c.At; Basis = Basis.LookingAt(c.Face, Vector3.Up); Look.Pose = Pose.Bench; ResetPhysicsInterpolation(); }

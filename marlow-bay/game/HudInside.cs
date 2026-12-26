@@ -27,6 +27,12 @@ namespace MarlowBay
         {
             badge = "bed"; Open("Elevator", "Which floor?", ("Club level", () => { Close(); g.Inn.Enter(l, 1); }), ("VIP lounge" + (Limits.Vip(g.Save) ? "" : "  (locked)"), () => { if (!Limits.Vip(g.Save)) { Toast($"Wager ${Limits.VipAt - g.Save.Staked:N0} more to be invited."); return; } Close(); g.Inn.Enter(l, 2); }), ("Hotel suite" + (g.Inn.Rented(l) ? "" : "  $180"), () => { if (!g.Inn.Rented(l) && !Rent(l, 180)) return; Close(); g.Inn.Enter(l, 3); }), ("Stay here", Close));
         }
+        /// <summary>Plan de la ligne : à bord, choisit l'arrêt où descendre ; en station, trace la route vers une autre station.</summary>
+        public void LineMap(MarlowBay.Room train)
+        {
+            badge = "map"; var it = new List<(string, Action)>(); var here = g.Inn.Lot; var next = g.City.NextStop(here); foreach (var s in g.City.Stops) { if (s == here) continue; var x = s; int n = g.City.StopsTo(here, s); it.Add(($"{MarlowBay.Room.Short(s)}   {n} stop{(n > 1 ? "s" : "")}" + (train != null && (train.Goal ?? next) == s ? "  (next)" : ""), () => { if (g.Inn.Now != null) g.Inn.Now.Goal = x; Close(); Toast(train != null ? "This train will stop at " + MarlowBay.Room.Short(x) + "." : "Your next train will take you to " + MarlowBay.Room.Short(x) + "."); })); }
+            it.Add(("Close", Close)); Open("Loop Line", train != null ? $"You are at {MarlowBay.Room.Short(here)}. Where to?" : $"You are at {MarlowBay.Room.Short(here)}. A ride costs ${MarlowBay.Room.Fare}, however far you go.", it.ToArray());
+        }
         bool Rent(Lot l, int price) { if (!g.Economy.Spend(price, "Hotel room")) { Toast("You can't afford that."); return false; } g.Save.RoomAt = l.Id; g.Save.RoomDay = g.Clock.Day + 1; return true; }
         public void HotelMenu(Lot l) { badge = "bed"; bool mine = g.Inn.Rented(l); Open(l.Name, mine ? "Your room is ready until tomorrow night." : "A room for the night, with a bed and a mirror.", (mine ? "Go up to your room" : "Rent a room  $80", () => { if (!mine && !Rent(l, 80)) return; Close(); g.Inn.Enter(l, 3); }), ("Leave", Close)); }
         /// <summary>Dormir jusqu'au matin : la forme revient, l'estomac se creuse.</summary>

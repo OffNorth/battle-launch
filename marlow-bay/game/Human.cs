@@ -35,6 +35,13 @@ namespace MarlowBay
         public static bool Sunning(Citizen c) => !c.Travelling && c.At?.Kind == LotKind.Beach && c.Doing?.Id == "beach";
         /// <summary>Quelqu'un au bord d'une piscine, en maillot.</summary>
         public void WearBather(int look) { var g = new Rng(look % 36 + 5); int skin = g.Pick(Skins), hair = g.Pick(Hairs), c = g.Pick(Beachwear), age = 22 + look % 36; Put(Design(look % 36, look % 2 == 0, age, 1, null, null, skin, hair, c, c, 0xE8E6DF, -1, g.Range(0, 3), Extra.Swim | (look % 3 == 0 ? Extra.Glasses : Extra.None)), look % 36, age, .97f + look % 7 * .01f); Scale = Vector3.One * (.97f + look % 7 * .01f); }
+        static readonly int[] Evening = { 0x9A1F2E, 0x1C1F24, 0xC8A24A, 0x3A2A6A, 0x0F5A5A, 0xD8D4CC, 0xB03A78, 0x1E3A7A };
+        /// <summary>Tenue de soirée pour les clubs : jupes, vestes et costumes, couleurs franches, sans sac ni chapeau.</summary>
+        public void WearEvening(int look)
+        {
+            int n = look % 48; var g = new Rng(n * 13 + 9); bool f = n % 2 == 0; int skin = g.Pick(Skins), hair = g.Pick(Hairs), age = 21 + n % 24, top = g.Pick(Evening), dark = g.Pick(new[] { 0x17181C, 0x22242C, 0x2A2230 }); var e = f ? n % 3 != 1 ? Extra.Skirt : Extra.Coat : n % 3 == 0 ? Extra.Tie : n % 3 == 1 ? Extra.Coat : Extra.None;
+            var l = Design(n, f, age, 1, null, null, skin, hair, top, f && n % 4 == 0 ? top : dark, 0x17181C, -1, 0, e); Put(l, n, age, f ? .95f : 1); Scale = Vector3.One * (f ? .95f : 1.01f);
+        }
         /// <summary>Habille selon l'âge, le métier en cours et les goûts ; la garde-robe change quand la personne achète des vêtements.</summary>
         public void Wear(Citizen c)
         {

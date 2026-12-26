@@ -21,7 +21,7 @@ Une seule livraison (APK, IPA, PC, serveur) à la fin de chaque lot.
 - À vérifier sur de vrais téléphones Android : impossible depuis l'atelier, les mesures de l'utilisateur sont nécessaires.
 
 ## Lot J : idées choisies par le joueur, à faire juste après la 0.13.0
-- [ ] Touge entre joueurs : duel à deux en ligne sur Raven Pass, montée puis descente, de nuit.
+- [x] Touge entre joueurs : duel à deux en ligne sur Raven Pass, montée puis descente, de nuit.
 - [ ] Garage décoré : sol, murs, néons, affiches ; visite par les amis en ligne.
 - [ ] Neige en montagne et saisons : routes glissantes, pneus hiver.
 - [ ] Invasion alien : nuit rare, soucoupe, missions, skins à gagner.

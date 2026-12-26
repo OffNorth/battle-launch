@@ -28,13 +28,17 @@ namespace MarlowBay
             bool inside = g.Inn.Active; if (wasIn && !inside && M.State == Run.Go && alarm && g.Ending == Game.Fate.None) Hue(); wasIn = inside; if (Local && g.Ending != Game.Fate.None) { M.Abort(g.Ending == Game.Fate.Busted ? "You were arrested." : "You were taken out of action."); return; }
             if (M.State == Run.Count) { int left = Mathf.CeilToInt(M.Left); if (left != (int)bell) { bell = left; if (left is > 0 and < 4 && M.Now.Grid) { g.Hud.Banner(left.ToString()); Sfx.Chime(); } } return; }
             if (Working) { var goal = job < M.Now.Goals.Count ? M.Now.Goals[job] : null; if (goal == null || M.Got[job] >= goal.Need || !At(goal) || g.Input.Move.Length() > .35f) Stop(); }
-            if (M.Now.Goals[0].Kind == Do.Drift) { if (M.Left < .6f) g.Drift.Score.Bank(); float now = g.Drift.Score.Banked; if (((claim += dt) > .5f || M.Left < .4f) && now > 0) { claim = 0; if (Local) M.Score(Me, now); else SendScore?.Invoke(now); } } if ((aimT -= dt) <= 0) { aimT = .3f; aim = Where(); }
+            if (M.Now.Goals[0].Kind == Do.Drift) { if (M.Left < .6f) g.Drift.Score.Bank(); float now = g.Drift.Score.Banked; if (((claim += dt) > .5f || M.Left < .4f) && now > 0) { claim = 0; if (Local) M.Score(Me, now); else SendScore?.Invoke(now); } } if ((aimT -= dt) <= 0) { aimT = .3f; aim = Where(); Close(M.Now.Goals[0].Road, 70); }
         }
         void Turned()
         {
-            var was = state; bool first = state > Run.Lost, next = M.Turn != turn; int before = turn; state = M.State; turn = M.Turn; if (first && state == Run.Count) { g.Hud.Banner(Job.Title); if (M.Now.Grid) Line(); return; }
-            if (state >= Run.Won) { Finish(); return; } if (state != Run.Go) return; if (!first && before >= 0 && next && M.Stage > 0) { string say = Job.Stages[M.Stage - 1].Line; if (say != "") g.Hud.Say(say); Sfx.Chime(); } Stop(); solved = -1; Puzzle.Now?.Leave(false); if (M.Now.Grid) { if (M.Stage > 0 && before >= 0) Line(); g.Drift.Score.Reset(); g.Hud.Banner("GO!"); Sfx.Chime(); } else if (M.Stage == 0) g.Hud.Toast(Tell(0)); if (M.Stage > 0 && Job.Stages[M.Stage - 1].Goals[0].Kind == Do.Take) { Hit?.Invoke(); alarm = false; } if (M.Now.Alarm && !alarm) { alarm = true; Hue(); } if (!M.Now.Alarm) Quiet(); Gear(); aimT = 0;
+            var was = state; bool first = state > Run.Lost, next = M.Turn != turn; int before = turn; state = M.State; turn = M.Turn; if (first && state == Run.Count) { g.Hud.Banner(Job.Title); if (Job.Night && (Local || g.Online.HostId == g.Online.Me)) Dusk(); if (M.Now.Grid) Line(); return; }
+            // Entre deux manches : on annonce qui a gagné la précédente et l'on se replace sur la grille.
+            if (state == Run.Count) { var won = M.People.Find(m => m.Rank == 1); var old = Job.Stages[M.Stage - 1]; g.Hud.Say((old.Line + (won != null && old.Goals[0].Kind == M.Now.Goals[0].Kind ? $" {NameOf(won)} {(won.Id == Me ? "take" : "takes")} round {M.Stage}." : "")).Trim()); Sfx.Chime(); Stop(); bell = 0; aim = null; Line(); return; }
+            if (state >= Run.Won) { Finish(); return; } if (state != Run.Go) return; if (!first && before >= 0 && next && M.Stage > 0) { string say = Job.Stages[M.Stage - 1].Line; if (say != "") g.Hud.Say(say); Sfx.Chime(); } Stop(); solved = -1; Puzzle.Now?.Leave(false); if (M.Now.Grid) { if (M.Stage > 0 && before >= 0 && was != Run.Count) Line(); g.Drift.Score.Reset(); g.Hud.Banner("GO!"); Sfx.Chime(); } else if (M.Stage == 0) g.Hud.Toast(Tell(0)); if (M.Stage > 0 && Job.Stages[M.Stage - 1].Goals[0].Kind == Do.Take) { Hit?.Invoke(); alarm = false; } if (M.Now.Alarm && !alarm) { alarm = true; Hue(); } if (!M.Now.Alarm) Quiet(); Gear(); aimT = 0;
         }
+        /// <summary>Une course de nuit : l'horloge du monde avance jusqu'au soir (l'hôte la partage avec tous).</summary>
+        void Dusk() { float h = g.Clock.Hour; if (h > 21 || h < 4) return; float ahead = (22 - h + 24) % 24; g.Clock.Advance(ahead); g.Society.Tick(g.Clock.Total, g.Society.People.Count); g.Online.Share(); }
         /// <summary>L'alerte est donnée : la police arrive, les clients se couchent.</summary>
         void Hue()
         {
@@ -50,9 +54,12 @@ namespace MarlowBay
         /// <summary>Met la voiture sur la grille ; prête une voiture à qui n'en a pas.</summary>
         void Line()
         {
-            var goal = M.Now.Goals[0]; if (goal.Kind == Do.Drift && P2.Distance(g.Player.Pos, goal.At) < goal.Radius && g.Player.Car is { CanSlide: true }) return; P2 a = goal.At, dir; if (goal.Gates != null) dir = goal.Gates[1] - a; else { Map.Minami.Project(a, out float s, out _); dir = Map.Minami.Dir(s); } dir *= 1 / Mathf.Max(.1f, dir.Length); int n = Place; var side = new P2(dir.Z, -dir.X); var at = a - dir * (6 + n / 2 * 7.5f) + side * (n % 2 == 0 ? -2.1f : 2.1f); float yaw = U.Yaw(dir); g.Boarding.Clear(); if (g.Inn.Active) g.Inn.Leave(); g.World.LoadAround(at, 170); var v = g.Player.Car;
+            var goal = M.Now.Goals[0]; if (goal.Kind == Do.Drift && P2.Distance(g.Player.Pos, goal.At) < goal.Radius && g.Player.Car is { CanSlide: true }) return; P2 a = goal.At, dir; if (goal.Gates != null) dir = goal.Gates[1] - a; else { Map.Minami.Project(a, out float s, out _); dir = Map.Minami.Dir(s); } dir *= 1 / Mathf.Max(.1f, dir.Length); int n = Place; var side = new P2(dir.Z, -dir.X); var at = a - dir * (6 + n / 2 * 7.5f) + side * (n % 2 == 0 ? -2.1f : 2.1f); if (goal.Road is { } hill) { float back = Map.RavenGrid - 6 - n / 2 * 7.5f; at = hill.At(back, n % 2 == 0 ? -1.9f : 1.9f); dir = hill.Dir(back); Close(hill, 0); } float yaw = U.Yaw(dir); g.Boarding.Clear(); if (g.Inn.Active) g.Inn.Leave(); g.World.LoadAround(at, 170); var v = g.Player.Car;
             if (v == null || !v.CanSlide) { if (v != null) g.Player.Exit(); v = g.Population.Spawn("kestrel", n, at, yaw); v.Job = true; g.Population.Adopt(v); g.Player.Enter(v); g.Hud.Toast("You were lent a car for this one."); } v.GlobalBasis = U.Lay(at, yaw, v.Spec.Length * .31f, v.Spec.Width * .4f); v.GlobalPosition = U.V(at, U.GroundY(at) + .08f); v.LinearVelocity = v.AngularVelocity = Vector3.Zero; v.ResetPhysicsInterpolation(); g.Cam.Interior = false; g.Cam.Snap(g.Player); g.Cam.Yaw = yaw;
         }
+
+        /// <summary>Route fermée à la circulation, au-delà d'une distance (rien ne disparaît sous les yeux).</summary>
+        void Close(Road r, float near) { if (r != null) g.Population.Sweep(r, g.Player.Pos, near, Array.Empty<Vehicle>()); }
 
         // ---- Objectifs --------------------------------------------------------------------------------
         public bool Done(int i) { var o = M.Now.Goals[i]; return M.Got[i] >= (o.Kind is Do.Reach or Do.Bring or Do.Race ? .999f : o.Need); } bool At(Goal o) => P2.Distance(g.Player.Pos, o.At) < o.Radius && g.Player.Car == null && o.Inside == g.Inn.Active && (!o.Inside || Mathf.Abs(g.Player.GlobalPosition.Y - o.Y) < 2.5f);

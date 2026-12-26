@@ -125,7 +125,7 @@ namespace MarlowBay.Core
         }
         static Venue VenueFor(Lot l, Rng r)
         {
-            var v = new Venue { Stock = r.Range(8f, 50f) }; (v.Opens, v.Closes) = l.Kind switch { LotKind.Nightclub => (18, 4), LotKind.Shop or LotKind.Mall or LotKind.Clothes or LotKind.Market => (7, 22), LotKind.Dealership => (8, 20), LotKind.School or LotKind.Library or LotKind.Museum => (7, 22), LotKind.Cinema => (11, 2), LotKind.Gym => (6, 23), LotKind.Restaurant or LotKind.Cafe => (6, 1), LotKind.Bank => (8, 18), LotKind.Barber => (8, 21), _ => (0, 24) };
+            var v = new Venue { Stock = r.Range(8f, 50f) }; (v.Opens, v.Closes) = l.Kind switch { LotKind.Nightclub => (18, 4), LotKind.Shop or LotKind.Mall or LotKind.Clothes or LotKind.Market => (7, 22), LotKind.Dealership => (8, 20), LotKind.School or LotKind.Library or LotKind.Museum => (7, 22), LotKind.Cinema => (11, 2), LotKind.Gym => (6, 23), LotKind.Metro => (0, 24), LotKind.Restaurant or LotKind.Cafe => (6, 1), LotKind.Bank => (8, 18), LotKind.Barber => (8, 21), _ => (0, 24) };
             v.Sells = l.Kind is LotKind.Shop or LotKind.Mall or LotKind.Market or LotKind.Restaurant or LotKind.Cafe or LotKind.Clothes; return v;
         }
         public bool IsOpen(Lot l) { var v = Venues[l.Id]; float h = Hour; return v.Opens < v.Closes ? h >= v.Opens && h < v.Closes : h >= v.Opens || h < v.Closes; }

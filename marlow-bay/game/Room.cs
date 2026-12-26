@@ -21,11 +21,11 @@ namespace MarlowBay
 
         public static Room Create(Game g, Interior inn, Lot l, int floor)
         {
-            var r = new Room { g = g, inn = inn, Lot = l, Floor = floor, Kind = l.Kind, seed = l.Style + floor * 31, Name = "Room" }; g.AddChild(r); r.GlobalTransform = new Transform3D(Basis.LookingAt(-U.V(l.Front), Vector3.Up), U.V(l.Center, l.Y + Interior.Up + floor * 12)); r.Raise(); return r;
+            var r = new Room { g = g, inn = inn, Lot = l, Floor = floor, Kind = l.Kind, seed = l.Style + floor * 31, Name = "Room" }; g.AddChild(r); r.GlobalTransform = new Transform3D(l.Kind == LotKind.Metro ? Basis.Identity : Basis.LookingAt(-U.V(l.Front), Vector3.Up), U.V(l.Center, l.Y + Interior.Up + floor * 12)); r.Raise(); return r;
         }
         void Raise()
         {
-            k = new MeshKit { Inner = true }; walls = new StaticBody3D { CollisionLayer = U.World, CollisionMask = 0 }; AddChild(walls); props = new StaticBody3D { CollisionLayer = U.Props, CollisionMask = 0 }; AddChild(props); Plan(); Gate = new Vector3(gateX, .05f, D * .5f - 1.3f); if (!Spots.Exists(s => s.Label == "LEAVE")) Do(new Vector3(gateX, 0, D * .5f - .3f), "LEAVE", inn.Leave, 1.25f); k.Spawn("Furniture", this, false); k = null;
+            k = new MeshKit { Inner = true }; walls = new StaticBody3D { CollisionLayer = U.World, CollisionMask = 0 }; AddChild(walls); props = new StaticBody3D { CollisionLayer = U.Props, CollisionMask = 0 }; AddChild(props); Plan(); Gate = Start ?? new Vector3(gateX, .05f, D * .5f - 1.3f); if (!Spots.Exists(s => s.Label == "LEAVE")) Do(new Vector3(gateX, 0, D * .5f - .3f), "LEAVE", inn.Leave, 1.25f); if (!metroOn) k.Spawn("Furniture", this, false); k = null;
         }
         StaticBody3D props; float gateX;
         // ---- Outils de plan ------------------------------------------------------------------------------
@@ -59,16 +59,16 @@ namespace MarlowBay
 
         // ---- Vie de la pièce ------------------------------------------------------------------------------
         bool Inside(Citizen c) => c.At == Lot && !c.Travelling && !c.Outside && c.Now != Activity.Jailed && c.JailUntil <= g.Clock.Total && c.Hold == 0;
-        int Room4 => new[] { 7, 11, 16, 22 }[Mathf.Clamp(g.Quality.Level, 0, 3)];
+        int Room4 => new[] { 7, 11, 16, 22 }[Mathf.Clamp(g.Quality.Level, 0, 3)] * (club ? 3 : 2) / 2; public bool Party => club;
         /// <summary>Le personnel à son poste, puis les habitants présents ; quelques inconnus pour qu'une salle ouverte ne soit jamais vide.</summary>
         public void Fill()
         {
             var r = new Rng(seed + (int)(g.Clock.Total * .5f)); var staff = new List<Citizen>(); var guests = new List<Citizen>(); foreach (var c in g.Society.People) if (Floor == 0 && Inside(c)) (c.Work == Lot && c.WorksAt(g.Clock.Hour) ? staff : guests).Add(c); int s = 0; foreach (var p in posts) { var who = s < staff.Count ? staff[s++] : null; var a = Patron.Create(this, who, who?.Look ?? r.Range(1, 9000), p.Job); a.Job = p; a.Position = p.A; a.Basis = Basis.LookingAt(p.Face, Vector3.Up); a.ResetPhysicsInterpolation(); People.Add(a); if (p.Waits) Waiter = a; }
-            foreach (var c in guests) if (!Welcome(c, r)) break; int want = Mathf.Min(Room4, (Chairs.Count + stands.Count) / (Kind is LotKind.House or LotKind.Villa || Floor >= 3 ? 99 : 2)); for (int i = 0; People.Count < posts.Count + want && i < 30; i++) Welcome(null, r); foreach (var p in People) p.Look.Settle(.5f + r.Value() * 2);
+            foreach (var c in guests) if (!Welcome(c, r)) break; int want = Mathf.Min(Room4, (Chairs.Count + stands.Count * (club ? 2 : 1)) / (Kind is LotKind.House or LotKind.Villa || Floor >= 3 ? 99 : 2)); for (int i = 0; People.Count < posts.Count + want && i < 40; i++) Welcome(null, r); foreach (var p in People) p.Look.Settle(.5f + r.Value() * 2);
         }
         bool Welcome(Citizen c, Rng r)
         {
-            if (People.Count >= Room4 + posts.Count) return false; var free = Chairs.FindAll(x => x.Taken == null && x.Side != 9); bool sit = free.Count > 2 && (stands.Count == 0 || r.Chance(.6f)); if (!sit && stands.Count == 0) return false; var a = Patron.Create(this, c, c?.Look ?? r.Range(1, 9000), null);
+            if (People.Count >= Room4 + posts.Count) return false; var free = Chairs.FindAll(x => x.Taken == null && x.Side != 9); bool sit = free.Count > 2 && (stands.Count == 0 || r.Chance(club ? .22f : .6f)); if (!sit && stands.Count == 0) return false; var a = Patron.Create(this, c, c?.Look ?? r.Range(1, 9000), null);
             if (sit) { var s = r.Pick(free); a.Sit(s); if (s.Table is { } t && Menus.For(Kind, Lot.Style) is { Length: > 0 } menu && !s.Served) { s.Served = true; var d = r.Pick(menu); var m = new MeshKit { Bevel = 0 }; m.Meal(d, r.Range(.4f, 1f)); m.Spawn("Plate", this, false).Position = t; } } else { int i = r.Range(0, stands.Count); var p = stands[i]; stands.RemoveAt(i); a.Stand(p.at, p.dir, p.act); } People.Add(a); return true;
         }
         /// <summary>Ceux qui s'en vont se lèvent et sortent ; ceux qui arrivent entrent par la porte.</summary>
