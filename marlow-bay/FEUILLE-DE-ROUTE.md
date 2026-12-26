@@ -1,6 +1,6 @@
 # Feuille de route de Marlow Bay
 
-Programme demandé en décembre 2026 (parties 15 à 32), après la version 0.12.0.
+Programme demandé en décembre 2026 (parties 15 à 32), après la version 0.12.0. Livré avec 0.13.0 : lot A, costumes et espèces, touge de Raven Pass, garages privés.
 Règles : chaque bloc fonctionne vraiment, seul et en ligne, et passe ses essais avant le suivant ; aucun bouton décoratif ; l'existant continue de marcher ; les activités criminelles restent des mécaniques de jeu fictives ; monnaie fictive seulement ; hors ligne et en ligne gardent des sauvegardes séparées.
 Une seule livraison (APK, IPA, PC, serveur) à la fin de chaque lot.
 
