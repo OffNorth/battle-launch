@@ -145,8 +145,10 @@ namespace MarlowBay
             TakeHit(c.at, c.normal, c.hit); if (c.hit >= 3) Crashed?.Invoke(this, c.other, c.hit); Aftermath(c.other, c.at, c.normal, c.hit);
         }
         void TakeHit(Vector3 at, Vector3 n, float hit) { if (hit < 3) return; if (Remote == null && IsAir && hit > 12) Smash(hit); if (Remote == null) Damage((IsAir ? (hit - 3) * 4.5f : Mathf.Max(0, hit - 5)) * /* une voiture encaisse : 23 % à 100 km/h dans un mur */ (Spec.Class is VehicleClass.Truck or VehicleClass.Bus ? .5f : 1)); Dent(at, n, Mathf.Min(.24f, hit * .011f)); Sfx.Crash(at, hit / 18); }
+        partial void Spare(ref float d);
         public void Damage(float d)
         {
+            Spare(ref d);
             Health = Mathf.Max(0, Health - d); if (Health <= 0) Wrecked = true; if (Health > 45) return;
             if (smoke == null) { smoke = new CpuParticles3D { Amount = 22, Lifetime = 1.6, LocalCoords = false, Direction = Vector3.Up, Spread = 16, InitialVelocityMin = 1, InitialVelocityMax = 1.8f, Gravity = Vector3.Up * .6f, ScaleAmountMin = .5f, ScaleAmountMax = 1.2f, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Position = new Vector3(0, Spec.Height * .6f, -Spec.Length * .38f), Mesh = Fx.Flake(), ColorRamp = new Gradient { Offsets = new[] { 0f, .3f, 1f }, Colors = new[] { new Color(.16f, .16f, .17f, 0), new Color(.2f, .2f, .21f, .42f), new Color(.36f, .36f, .37f, 0) } } }; visual.CallDeferred(Node.MethodName.AddChild, smoke); } smoke.Emitting = true;
         }

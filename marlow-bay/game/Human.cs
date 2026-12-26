@@ -80,7 +80,7 @@ namespace MarlowBay
         public void Teleport(Vector3 at) { Steady(); Look.Firm(); GlobalPosition = at; flat = Velocity = Vector3.Zero; fall = 0; aloft = 0; Look.Air = false; airPeak = at.Y; Fold(); shape.Disabled = Aboard != null; ResetPhysicsInterpolation(); }
         /// <summary>Le joueur est mené par une scène (monter, descendre) : plus de commandes ni de collisions.</summary>
         public void Script(bool on) { Scripted = on; shape.Disabled = on || Aboard != null; Look.Air = false; aloft = 0; flat = Velocity = Vector3.Zero; fall = 0; airPeak = GlobalPosition.Y; }
-        public void Hurt(float d) => Health = Mathf.Max(0, Health - d);
+        partial void Spare(ref float d); public void Hurt(float d) { Spare(ref d); Health = Mathf.Max(0, Health - d); }
         public void Tick(TouchState input, float camYaw, float dt)
         {
             if (Reel(dt)) { input.TakeJump(); return; } if (Out && Car == null) { Lie(dt); return; } if (Car != null) { GlobalTransform = Car.Seat.GlobalTransform.Orthonormalized(); Look.Speed = 0; Look.Pose = Pose.Sit; Look.Grip = Car.Hands; flat = Vector3.Zero; return; } if (Riding()) { input.TakeJump(); return; }

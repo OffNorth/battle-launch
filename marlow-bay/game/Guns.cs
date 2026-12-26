@@ -6,7 +6,7 @@ using MarlowBay.Core;
 namespace MarlowBay
 {
     /// <summary>Armes du joueur (choix, visée, tir, rechargement) et tirs des autres. Les gens touchés tombent, les véhicules s'abîment.</summary>
-    public sealed class Guns
+    public sealed partial class Guns
     {
         readonly Game g; readonly Rng rng = new(71); float wait, reload, hold, alarm, bloom; bool was, zoom; public float Hot, HitMark; public int Hits;
         public Guns(Game g) { this.g = g; }
@@ -49,9 +49,11 @@ namespace MarlowBay
         readonly List<Mark> marks = new();
         List<Mark> Marks() { marks.Clear(); g.Population.Marks(marks); g.Police.Marks(marks); g.Online.Marks(marks); return marks; }
         /// <summary>Aide à la visée : à l'écran tactile, un tir presque juste devient juste.</summary>
+        partial void Lock(Vector3 eye, float range, ref Vector3 dir, ref bool done);
+        bool Silent(Vector3 eye, WeaponSpec s, ref Vector3 dir) { bool done = false; Lock(eye, s.Range, ref dir, ref done); return done; }
         Vector3 Assist(Vector3 eye, Vector3 dir, WeaponSpec s)
         {
-            float best = 1; var pick = dir; foreach (var m in Marks()) { var c = m.Foot + Vector3.Up * m.Tall * .68f; var to = c - eye; float d = to.Length(); if (d > s.Range || d < .5f) continue; float off = Mathf.RadToDeg(dir.AngleTo(to)) / ((m.Foe ? 7.5f : 3) + 40 / Mathf.Max(5, d)); if (off < best && !U.Ray(g, eye, c, U.World, out _)) { best = off; pick = to / d; } } return pick;
+            if (Silent(eye, s, ref dir)) return dir; float best = 1; var pick = dir; foreach (var m in Marks()) { var c = m.Foot + Vector3.Up * m.Tall * .68f; var to = c - eye; float d = to.Length(); if (d > s.Range || d < .5f) continue; float off = Mathf.RadToDeg(dir.AngleTo(to)) / ((m.Foe ? 7.5f : 3) + 40 / Mathf.Max(5, d)); if (off < best && !U.Ray(g, eye, c, U.World, out _)) { best = off; pick = to / d; } } return pick;
         }
         /// <summary>Suit une balle du joueur. Vrai si elle touche quelqu'un ou un véhicule.</summary>
         bool Trace(Vector3 eye, Vector3 dir, float range, float damage, out Vector3 end, ref bool person)
