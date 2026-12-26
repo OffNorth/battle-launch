@@ -32,11 +32,11 @@ namespace MarlowBay.Core
         public static readonly VehicleSpec[] Vehicles =
         {
             V("minnow",   "Dorsey Minnow",     VehicleClass.Compact,    4500,  1050, 40, 5.0f, 9,  1.00f, 34, 3.9f, 1.70f, 1.45f, 0.31f),
-            V("kestrel",  "Dorsey Kestrel",    VehicleClass.Sports,     28000, 1350, 58, 8.5f, 12, 1.25f, 33, 4.4f, 1.85f, 1.28f, 0.33f),
-            V("vesper",   "Orlan Vesper",      VehicleClass.Super,      120000,1280, 78, 13f,  15, 1.50f, 31, 4.5f, 1.98f, 1.12f, 0.34f),
+            V("kestrel",  "Dorsey Kestrel",    VehicleClass.Sports,     28000, 1350, 58, 8.5f, 12, 1.25f, 33, 4.54f, 1.76f, 1.31f, 0.315f),
+            V("vesper",   "Orlan Vesper",      VehicleClass.Super,      120000,1280, 78, 13f,  15, 1.50f, 31, 4.51f, 1.99f, 1.31f, 0.346f),
             V("wasp",     "Tanaro Wasp 600",   VehicleClass.Motorcycle, 9000,  230,  62, 11f,  11, 1.15f, 30, 2.1f, 0.75f, 1.15f, 0.32f),
             V("ridgeback","Holt Ridgeback",    VehicleClass.Suv,        34000, 2100, 48, 6.0f, 10, 1.05f, 34, 4.8f, 2.00f, 1.85f, 0.40f),
-            V("mule",     "Holt Longhaul",     VehicleClass.Truck,      42000, 6200, 33, 3.2f, 7,  0.95f, 36, 7.6f, 2.40f, 3.10f, 0.50f),
+            V("mule",     "Holt Longhaul",     VehicleClass.Truck,      42000, 6200, 33, 3.2f, 7,  0.95f, 36, 6.68f, 2.41f, 3.24f, 0.406f),
             V("skimmer",  "Pell Skimmer",      VehicleClass.Boat,       26000, 1400, 26, 6.0f, 3,  0.60f, 40, 6.2f, 2.20f, 1.40f, 0f),
             V("moth",     "Tanaro Moth",       VehicleClass.Motorcycle, 2200,  130,  27, 5.5f, 9,  1.05f, 34, 1.8f, 0.70f, 1.10f, 0.26f),
             V("regent",   "Dorsey Regent '61", VehicleClass.Classic,    46000, 1700, 45, 5.5f, 8,  0.95f, 32, 5.2f, 1.95f, 1.42f, 0.36f),
@@ -44,10 +44,10 @@ namespace MarlowBay.Core
             V("flea",     "Sand Flea",         VehicleClass.Buggy,      16000, 780,  41, 9.5f, 10, 1.30f, 36, 3.3f, 1.90f, 1.60f, 0.42f),
             V("porter",   "Holt Porter",       VehicleClass.Van,        24000, 2300, 41, 4.8f, 9,  1.00f, 35, 5.4f, 2.05f, 2.35f, 0.37f),
             V("dart",     "Pell Dart",         VehicleClass.Boat,       68000, 1100, 38, 10f,  3,  0.60f, 44, 5.4f, 1.90f, 1.20f, 0f),
-            V("cab",      "Bay Cab",           VehicleClass.Compact,    0,     1450, 44, 5.5f, 10, 1.05f, 35, 4.6f, 1.82f, 1.50f, 0.33f),
-            V("mercy",    "Holt Mercy",        VehicleClass.Van,        0,     2500, 48, 6.5f, 11, 1.10f, 35, 5.6f, 2.10f, 2.45f, 0.38f),
+            V("cab",      "Bay Cab",           VehicleClass.Compact,    0,     1450, 44, 5.5f, 10, 1.05f, 35, 5.06f, 1.81f, 1.38f, 0.310f),
+            V("mercy",    "Holt Mercy",        VehicleClass.Van,        0,     2500, 48, 6.5f, 11, 1.10f, 35, 5.32f, 2.06f, 2.37f, 0.371f),
             V("liner",    "Bay Liner",         VehicleClass.Bus,        0,     9500, 28, 2.4f, 7,  0.95f, 40, 10.5f,2.50f, 3.10f, 0.50f),
-            V("warden",   "Holt Warden",       VehicleClass.Police,     0,     1600, 60, 9.0f, 13, 1.30f, 34, 4.8f, 1.90f, 1.45f, 0.34f),
+            V("warden",   "Holt Warden",       VehicleClass.Police,     0,     1600, 60, 9.0f, 13, 1.30f, 34, 5.06f, 1.81f, 1.38f, 0.312f),
             Paint(V("sentry", "Holt Sentry",      VehicleClass.Suv,        0,     2700, 44, 6.0f, 10, 1.10f, 34, 4.8f, 2.05f, 1.90f, 0.44f)),
             Paint(V("quarter","Holt Quartermaster",VehicleClass.Truck,     0,     7200, 31, 3.0f, 7,  0.98f, 36, 7.6f, 2.45f, 3.10f, 0.54f)),
             // Appareils : longueur, largeur et hauteur du fuselage ; « roue » sans usage.
@@ -57,12 +57,19 @@ namespace MarlowBay.Core
             Paint(Air(V("vandal", "Orlan Vandal", VehicleClass.Plane,      0,     8200, 92, 17f,  9,  1, 0, 13.6f,1.90f, 2.6f, 0), 42, 0, .72f, 1.5f, 4.7f, true), 0x7C868B),
             // Ajouts : toujours à la fin, le jeu en ligne désigne un modèle par son rang.
             Dirt(V("burr", "Tanaro Burr 450",  VehicleClass.Motorcycle, 7400,  125,  39, 9.5f, 10, 1.12f, 36, 2.12f, 0.80f, 1.25f, 0.35f)),
-            V("sable", "Dorsey Sable",         VehicleClass.Sports,     9500,  1190, 51, 6.9f, 10, 1.12f, 38, 4.42f, 1.73f, 1.29f, 0.315f),
+            V("sable", "Dorsey Sable",         VehicleClass.Sports,     9500,  1190, 51, 6.9f, 10, 1.12f, 38, 4.29f, 1.59f, 1.25f, 0.284f),
             V("pip",    "Dorsey Pip",          VehicleClass.Compact,    3200,  880,  37, 4.6f, 9,  1.00f, 36, 3.5f, 1.62f, 1.40f, 0.27f),
-            V("consul", "Dorsey Consul",       VehicleClass.Compact,    14500, 1430, 50, 6.4f, 10, 1.08f, 34, 4.55f, 1.80f, 1.42f, 0.32f),
+            V("consul", "Dorsey Consul",       VehicleClass.Compact,    14500, 1430, 50, 6.4f, 10, 1.08f, 34, 4.52f, 1.70f, 1.34f, 0.309f),
             V("meadow", "Dorsey Meadow",       VehicleClass.Compact,    15500, 1520, 47, 5.9f, 10, 1.06f, 34, 4.6f, 1.80f, 1.47f, 0.32f),
             V("haven",  "Holt Haven",          VehicleClass.Suv,        19000, 1780, 44, 5.2f, 9,  1.00f, 35, 4.7f, 1.85f, 1.80f, 0.33f),
             V("badger", "Holt Badger",         VehicleClass.Suv,        21000, 1820, 41, 6.2f, 10, 1.12f, 37, 4.1f, 1.90f, 1.66f, 0.375f),
+            // Collection de Daniel Zhabotinsky et Goblin d'ollitei (modèles 3D, voir README).
+            V("stinger","Orlan Stinger",       VehicleClass.Sports,     36000, 1260, 60, 8.8f, 13, 1.30f, 33, 4.17f, 1.83f, 1.23f, 0.314f),
+            V("bolt",   "Tanaro Thunderbolt",  VehicleClass.Sports,     31000, 1340, 57, 9.2f, 13, 1.32f, 34, 4.36f, 1.70f, 1.37f, 0.303f),
+            V("kiri",   "Tanaro Kiri RM",      VehicleClass.Sports,     42000, 1180, 61, 9.6f, 14, 1.36f, 35, 4.58f, 1.89f, 1.38f, 0.314f),
+            V("tozzo",  "Dorsey Tozzo",        VehicleClass.Sports,     17500, 1380, 53, 7.2f, 11, 1.16f, 36, 4.41f, 1.70f, 1.36f, 0.303f),
+            V("caracal","Orlan Caracal '84",   VehicleClass.Super,      98000, 1420, 74, 11.5f,14, 1.42f, 31, 4.56f, 1.94f, 1.18f, 0.320f),
+            V("goblin", "Orlan Goblin V12",    VehicleClass.Super,      165000,1350, 82, 13.8f,16, 1.55f, 31, 4.70f, 2.23f, 1.19f, 0.365f),
         };
         public static readonly PropertySpec[] Properties =
         {

@@ -45,7 +45,7 @@ namespace MarlowBay
         readonly People.Hold[] rests = new People.Hold[8]; internal Mesh Skin3 => body?.Mesh;
         /// <summary>Tenue d'un passager : assis à l'arrière (`back`), les pieds restent derrière le siège avant.</summary>
         public People.Hold Legs(int k) { if (IsBike) return Mates.Waist; var rest = rests[k & 7] ??= new(); var (y, z) = Legroom; bool back = k > 0 || Spec.Class == VehicleClass.Bus; rest.Deck = y; rest.Front = back ? .62f : z; rest.Stretch = LowSeat && !back ? .55f : 0; return y > -9 || LowSeat ? rest : null; }
-        readonly People.Hold hands = new(); bool LowSeat => Spec.Class is VehicleClass.Buggy or VehicleClass.Boat or VehicleClass.Classic or VehicleClass.Super;
+        readonly People.Hold hands = new(); bool LowSeat => Spec.Class is VehicleClass.Buggy or VehicleClass.Boat or VehicleClass.Classic or VehicleClass.Super || Mold.Of(Spec.Id) != null && Legroom.y is > -5 and var y && Hips - y < .34f;
         /// <summary>Où sont les mains du conducteur, dans le repère du siège ; suit le volant ou le guidon.</summary>
         public People.Hold Hands
         {

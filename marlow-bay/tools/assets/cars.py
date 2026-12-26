@@ -1,6 +1,6 @@
 """
 Voitures : le « Generic passenger car pack » de Comrade1280 (dix voitures sans marque) remis aux cotes du jeu.
-Usage : python3 -I cars.py <pack.glb> <dossier assets du jeu>
+Appelé par rides.py, qui y ajoute la collection de Daniel Zhabotinsky et écrit cars.bin et cars.jpg.
 Chaque voiture est tournée, mise à l'échelle de sa fiche (longueur, largeur, hauteur, rayon et place des roues), débarrassée du couvercle
 noir qui ferme l'habitacle, puis rangée dans cars.bin avec une version lointaine et un moulage de sa tôle (pour y poser plaques, bandes et
 pièces de préparation). cars.jpg : une couche par voiture ; rouge = nuance, vert = part peinte à la couleur du véhicule, bleu = métal ;
@@ -14,10 +14,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from guests import Glb, mo
 SRC, OUT = sys.argv[1:3]; SIDE = 1024
 # véhicule du jeu, voiture du pack, longueur, largeur, hauteur, rayon des roues (mêmes valeurs que core/Economy.cs)
-CARS = [('minnow', 'Hatchback', 3.9, 1.70, 1.45, .31), ('vesper', 'Sport', 4.5, 1.98, 1.12, .34), ('ridgeback', 'SUV', 4.8, 2.0, 1.85, .40), ('drover', 'Pickup', 5.2, 1.98, 1.80, .41), ('cab', 'Sedan', 4.6, 1.82, 1.50, .33), ('warden', 'Sedan', 4.8, 1.90, 1.45, .34), ('sentry', 'Offroad', 4.8, 2.05, 1.90, .44), ('sable', 'Coupe', 4.42, 1.73, 1.29, .315),
-        ('pip', 'Compact', 3.5, 1.62, 1.40, .27), ('consul', 'Sedan', 4.55, 1.80, 1.42, .32), ('meadow', 'Wagon', 4.6, 1.80, 1.47, .32), ('haven', 'minivan', 4.7, 1.85, 1.80, .33), ('badger', 'Offroad', 4.1, 1.90, 1.66, .375)]
+CARS = [('minnow', 'Hatchback', 3.9, 1.70, 1.45, .31), ('ridgeback', 'SUV', 4.8, 2.0, 1.85, .40), ('drover', 'Pickup', 5.2, 1.98, 1.80, .41), ('sentry', 'Offroad', 4.8, 2.05, 1.90, .44),
+        ('pip', 'Compact', 3.5, 1.62, 1.40, .27), ('meadow', 'Wagon', 4.6, 1.80, 1.47, .32), ('haven', 'minivan', 4.7, 1.85, 1.80, .33), ('badger', 'Offroad', 4.1, 1.90, 1.66, .375)]
 FLIP = {'Offroad', 'SUV'}  # feux blancs arrière plus nombreux que les phares : l'avant se devine mal
-ORDER = ['Compact', 'Coupe', 'Hatchback', 'minivan', 'Offroad', 'Pickup', 'Sedan', 'Sport', 'SUV', 'Wagon']
+ORDER = ['Compact', 'Hatchback', 'minivan', 'Offroad', 'Pickup', 'SUV', 'Wagon']
 g = Glb(SRC); J = g.j; lin = lambda c: np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
 unit = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 
@@ -46,6 +46,37 @@ def ray(T, o, d, first=False):
 
 
 def knots(x, a, b): return np.interp(x, a, b) + np.where(x < a[0], x - a[0], 0) + np.where(x > a[-1], x - a[-1], 0)
+
+
+def mould(name, L, W, R, P, F, Zb1, Zt1, Zt0, Zb0, Ab, At, Yb, Yt, CfB, CfT, back):
+    # Moulage de la tôle : flancs (u, h), puis dessus (u, t).
+    n0 = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]); TR = P[F]; Cn = .52 if L > 4.2 else .45; Z1, Z0 = L / 2 - Cn, -L / 2 + Cn; NU, NH, NT = 97, 21, 13; US = np.linspace(0, 3, NU); half = W / 2; skin = np.zeros((NU, NH, 3)); lidg = np.zeros((NU, NT, 3)); belt = Yb - .015
+    def spot(u):  # point du plan et direction, comme Hull.Skin
+        if u < 1: a = (1 - u) * np.pi / 2; return np.array([0, 0, Z1]), np.array([half * np.cos(a) ** .77, 0, Cn * np.sin(a) ** .77])
+        if u <= 2: return np.array([0, 0, Z1 + (Z0 - Z1) * (u - 1)]), np.array([half, 0, 0])
+        a = (u - 2) * np.pi / 2; return np.array([0, 0, Z0]), np.array([half * np.cos(a) ** .7, 0, -Cn * np.sin(a) ** .7])
+    for i, u in enumerate(US):
+        o, d = spot(u); d = d + 1e-7; ln = np.linalg.norm(d); dn = d / ln; edge = o + d * .86; cabin = Zb0 + .05 < edge[2] < Zb1 - .05 and 1 <= u <= 2; top = None
+        t = ray(TR, np.array([edge[0], 3., edge[2]]), np.array([1e-6, -1, 1e-6]), True); top = belt if cabin or t is None else min(3 - t, belt + .12); sill = .19 * R / .32 + .02; ys = np.linspace(0, 1, NH) * (top - sill) + sill; row = [None] * NH
+        for j, y in enumerate(ys):
+            t = ray(TR, o + (0, y if j < NH - 1 else y - .03, 0), dn); row[j] = None if t is None or t < ln * .55 else o + dn * min(t, ln * 1.05) + (0, y, 0)
+        good = [j for j in range(NH) if row[j] is not None]
+        for j in range(NH):
+            if row[j] is None: n = min(good, key=lambda x: abs(x - j)) if good else None; row[j] = (row[n] * (1, 0, 1) if n is not None else o + d * .97) + (0, ys[j], 0)
+        skin[i] = row
+        for j in range(NT): x = row[-1][0] * (1 - j / (NT - 1)); t = ray(TR, np.array([x + 1e-6, 3., row[-1][2] * (1 - .04 * j / (NT - 1))]), np.array([1e-6, -1, 1e-6]), True); lidg[i, j] = (x, top if t is None or cabin else 3 - t, row[-1][2])
+    sk = skin.copy(); skin[1:-1, :, 0] = np.where(np.abs(sk[1:-1, :, 0] - (sk[2:, :, 0] + sk[:-2, :, 0]) / 2) > .05, (sk[2:, :, 0] + sk[:-2, :, 0]) / 2, sk[1:-1, :, 0])
+    b = name.encode(); return b''.join([struct.pack('<B', len(b)) + b, np.array([Zb1, Zt1, Zt0, Zb0, Ab, At, Yb, Yt, CfB, CfT, back, Cn], '<f4').tobytes(), struct.pack('<iii', NU, NH, NT), skin.astype('<f4').tobytes(), lidg.astype('<f4').tobytes()])
+
+
+def mesh(P, N, U, K, *idx):
+    assert len(P) < 65536; o = struct.pack('<i', len(P)) + P.astype('<f4').tobytes() + (N * 127).round().astype('i1').tobytes() + U.astype('<f4').tobytes() + K.astype('u1').tobytes() + struct.pack('<i', len(idx))
+    for f in idx: o += struct.pack('<i', f.size) + f.astype('<u2').tobytes()
+    return o
+
+
+def slim(P, N, U, F, n, w=(.3, .3, .3, .5, .5), opt=0, err=1.):
+    a = np.ascontiguousarray(np.concatenate([N * .35, U * 1.2], 1), np.float32); ix = np.ascontiguousarray(F.ravel(), np.uint32); d = np.zeros(len(ix), np.uint32); e = np.zeros(1, np.float32); q = mo.simplify_with_attributes(d, ix, np.ascontiguousarray(P, np.float32), a, np.array(w, np.float32), vertex_lock=np.zeros(len(P), np.uint8), target_index_count=n * 3, target_error=err, options=mo.SIMPLIFY_ERROR_ABSOLUTE | opt, result_error=e); return d[:q].reshape(-1, 3), float(e[0])
 
 
 def build(name, key, L, W, H, R):
@@ -97,39 +128,14 @@ def build(name, key, L, W, H, R):
         if len(f) == 0: continue
         us, inv = np.unique(f, return_inverse=True); VP.append(OP[us]); VN.append(ON[us]); VU.append(np.clip(opt[3][us] % 1, .001, .999)); VK.append(np.full(len(us), t)); VF.append(inv.reshape(-1, 3) + base); base += len(us)
     VP, VN, VU, VK, VF = (np.concatenate(x) for x in (VP, VN, VU, VK, VF)); us, inv = np.unique(VF, return_inverse=True); VP, VN, VU, VK, VF = VP[us], VN[us], VU[us], VK[us], inv.reshape(-1, 3)
-    def slim(P, N, U, F, n):
-        a = np.ascontiguousarray(np.concatenate([N * .35, U * 1.2], 1), np.float32); ix = np.ascontiguousarray(F.ravel(), np.uint32); d = np.zeros(len(ix), np.uint32); e = np.zeros(1, np.float32); q = mo.simplify_with_attributes(d, ix, np.ascontiguousarray(P, np.float32), a, np.array([.3, .3, .3, .5, .5], np.float32), vertex_lock=np.zeros(len(P), np.uint8), target_index_count=n * 3, target_error=1., options=mo.SIMPLIFY_ERROR_ABSOLUTE, result_error=e); return d[:q].reshape(-1, 3), float(e[0])
     far, e1 = slim(VP, VN, VU, VF, 900); gfar, e2 = slim(GP, GN, np.zeros((len(GP), 2)), GF, 130); print('  loin', len(far), round(e1, 3), len(gfar), round(e2, 3))
     # Une matière par facette de la version lointaine, pour la qualité la plus basse : 0 peinture, 1 noir, 2 chrome, 5 à 7 feux.
     img = SHEET[key]; uv = VU[far].mean(1); tx = img[(uv[:, 1] % 1 * (SIDE - 1)).astype(int), (uv[:, 0] % 1 * (SIDE - 1)).astype(int)]; fk = VK[far[:, 0]]; mat = np.where(fk == 17, np.where(tx[:, 1] > .5, 0, np.where(tx[:, 2] > .5, 2, 1)), np.where(fk == 2, 2, fk)).astype('u1')
-    # Moulage de la tôle : flancs (u, h), puis dessus (u, t).
-    n0 = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]); TR = P[F]; Cn = .52 if L > 4.2 else .45; Z1, Z0 = L / 2 - Cn, -L / 2 + Cn; NU, NH, NT = 97, 21, 13; US = np.linspace(0, 3, NU); half = W / 2; skin = np.zeros((NU, NH, 3)); lidg = np.zeros((NU, NT, 3)); belt = Yb - .015
-    def spot(u):  # point du plan et direction, comme Hull.Skin
-        if u < 1: a = (1 - u) * np.pi / 2; return np.array([0, 0, Z1]), np.array([half * np.cos(a) ** .77, 0, Cn * np.sin(a) ** .77])
-        if u <= 2: return np.array([0, 0, Z1 + (Z0 - Z1) * (u - 1)]), np.array([half, 0, 0])
-        a = (u - 2) * np.pi / 2; return np.array([0, 0, Z0]), np.array([half * np.cos(a) ** .7, 0, -Cn * np.sin(a) ** .7])
-    for i, u in enumerate(US):
-        o, d = spot(u); d = d + 1e-7; ln = np.linalg.norm(d); dn = d / ln; edge = o + d * .86; cabin = Zb0 + .05 < edge[2] < Zb1 - .05 and 1 <= u <= 2; top = None
-        t = ray(TR, np.array([edge[0], 3., edge[2]]), np.array([1e-6, -1, 1e-6]), True); top = belt if cabin or t is None else min(3 - t, belt + .12); sill = .19 * R / .32 + .02; ys = np.linspace(0, 1, NH) * (top - sill) + sill; row = [None] * NH
-        for j, y in enumerate(ys):
-            t = ray(TR, o + (0, y if j < NH - 1 else y - .03, 0), dn); row[j] = None if t is None or t < ln * .55 else o + dn * min(t, ln * 1.05) + (0, y, 0)
-        good = [j for j in range(NH) if row[j] is not None]
-        for j in range(NH):
-            if row[j] is None: n = min(good, key=lambda x: abs(x - j)) if good else None; row[j] = (row[n] * (1, 0, 1) if n is not None else o + d * .97) + (0, ys[j], 0)
-        skin[i] = row
-        for j in range(NT): x = row[-1][0] * (1 - j / (NT - 1)); t = ray(TR, np.array([x + 1e-6, 3., row[-1][2] * (1 - .04 * j / (NT - 1))]), np.array([1e-6, -1, 1e-6]), True); lidg[i, j] = (x, top if t is None or cabin else 3 - t, row[-1][2])
-    sk = skin.copy(); skin[1:-1, :, 0] = np.where(np.abs(sk[1:-1, :, 0] - (sk[2:, :, 0] + sk[:-2, :, 0]) / 2) > .05, (sk[2:, :, 0] + sk[:-2, :, 0]) / 2, sk[1:-1, :, 0])
-    b = name.encode(); r_ = [struct.pack('<B', len(b)) + b, np.array([Zb1, Zt1, Zt0, Zb0, Ab, At, Yb, Yt, CfB, CfT, back, Cn], '<f4').tobytes(), struct.pack('<iii', NU, NH, NT), skin.astype('<f4').tobytes(), lidg.astype('<f4').tobytes()]
-    def mesh(P, N, U, K, *idx):
-        assert len(P) < 65536; o = struct.pack('<i', len(P)) + P.astype('<f4').tobytes() + (N * 127).round().astype('i1').tobytes() + U.astype('<f4').tobytes() + K.astype('u1').tobytes() + struct.pack('<i', len(idx))
-        for f in idx: o += struct.pack('<i', f.size) + f.astype('<u2').tobytes()
-        return o
-    r_ += [mesh(VP, VN, VU, VK, VF, far), mesh(GP, GN, np.zeros((len(GP), 2)), np.zeros(len(GP)), GF, gfar), struct.pack('<i', len(mat)) + mat.tobytes()]; print('  taille', VP.min(0).round(2), VP.max(0).round(2)); return b''.join(r_)
+    r_ = [mould(name, L, W, R, P, F, Zb1, Zt1, Zt0, Zb0, Ab, At, Yb, Yt, CfB, CfT, back)]
+    r_ += [mesh(VP, VN, VU, VK, VF, far), mesh(GP, GN, np.zeros((len(GP), 2)), np.zeros(len(GP)), GF, gfar), struct.pack('<i', len(mat)) + mat.tobytes(), struct.pack('<i', 0)]; print('  taille', VP.min(0).round(2), VP.max(0).round(2)); return b''.join(r_)
 
 
-if __name__ == '__main__':
+def pack():
+    """Les voitures du pack : leurs fiches et leurs couches (0 : optiques)."""
     for k in ORDER: print(k); SHEET[k] = layer(next(x for x in ALL if x[0].startswith(k) and 'ody_Body' in x[0])[5])
-    recs = [build(*c) for c in CARS]; open(OUT + '/cars.bin', 'wb').write(struct.pack('<i', len(recs)) + b''.join(recs)); sheet = np.zeros((SIDE * 3, SIDE * 4, 3))
-    opt = next(x for x in ALL if 'Optics' in x[0]); o = lin(np.asarray(g.image(source(opt[5], 'baseColorTexture')).resize((SIDE, SIDE), Image.LANCZOS)).astype(float) / 255).max(2); sheet[:SIDE, :SIDE, 0] = np.clip(o * 1.4, 0, 1) ** (1 / 2.2)
-    for i, k in enumerate(ORDER): y, x = divmod(i + 1, 4); sheet[y * SIDE:(y + 1) * SIDE, x * SIDE:(x + 1) * SIDE] = SHEET[k]
-    Image.fromarray((sheet * 255 + .5).astype('u1')).save(OUT + '/cars.jpg', quality=90, subsampling=0)
+    recs = [build(*c) for c in CARS]; opt = next(x for x in ALL if 'Optics' in x[0]); o = lin(np.asarray(g.image(source(opt[5], 'baseColorTexture')).resize((SIDE, SIDE), Image.LANCZOS)).astype(float) / 255).max(2); z = np.zeros((SIDE, SIDE, 3)); z[..., 0] = np.clip(o * 1.4, 0, 1) ** (1 / 2.2); return recs, [z] + [SHEET[k] for k in ORDER]

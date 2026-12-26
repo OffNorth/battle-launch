@@ -111,6 +111,7 @@ F11 : plein écran ou fenêtre. À la manette, le stick gauche déplace le point
   plage et campagne ; boulevards, ronds-points, grands carrefours à feux, autoroute avec bretelles et viaducs, pont sur la
   baie, rivière, trois lacs, collines et route de crête.
 - 3 200 habitants autonomes (voir plus bas) ; les plus proches sont affichés, les autres continuent leur vie.
+- 22 voitures et utilitaires d'après de vrais modèles 3D (habitacle, volant, jantes, feux), dont six nouveautés : Stinger, Thunderbolt, Kiri RM, Tozzo, Caracal '84 et Goblin V12.
 - Voitures, motos, moto-cross, camion, bus, taxi, ambulance, pick-up, buggy, bateau ; dégâts, circulation avec feux.
 - Deux avions et deux hélicoptères pilotables. L'aérodrome de Gannet (sud-est) vend l'avion léger et l'hélicoptère civil ; un avion
   et un hélicoptère tournent au-dessus de la ville.
@@ -214,7 +215,7 @@ Au niveau Low, les personnages gardent une animation calculée plus simple.
 - `tools/depot.sh` : récupère les modèles lourds déposés dans la publication GitHub « depot ».
 - `tools/` : tests des règles, test automatique, fabrication de l'APK, icône.
 
-Le décor, les véhicules et les sons sont fabriqués par le code. Les matières, les corps et les gestes viennent de sources
+L'essentiel du décor et une partie des véhicules sont fabriqués par le code. Les matières, les corps, les gestes et 22 véhicules viennent de sources
 libres, préparées par `tools/assets/` et rangées dans `assets/` :
 
 | Quoi | Source | Licence |
@@ -231,6 +232,9 @@ libres, préparées par `tools/assets/` et rangées dans `assets/` :
 | Quartier néon | [Cyberpunk City](https://sketchfab.com/3d-models/cyberpunk-city-3f24e5c5bf924f46b30d9a392afa9624), par mortalityrexotable, allégé ; publicités et enseignes remplacées par des inventées | CC BY 4.0 |
 | Station de métro et rame | [Metro](https://sketchfab.com/3d-models/metro-b2017b6b23844e79a72b473b516a577e), par Elbolillo, affiches, plan et automates redessinés | CC BY 4.0 |
 | Quartier Little Verona et pizzeria | [Pizzeria](https://sketchfab.com/3d-models/pizzeria-82bd5312fe3c45f1ae4a6e93fe9dc89c), par Elbolillo, enseignes et affiches redessinées, géométrie regroupée et allégée | CC BY 4.0 |
+| Treize véhicules | [Tiara GT '83 Tuned](https://sketchfab.com/3d-models/tiara-gt-83-tuned-low-poly-model-59a0eaaa2af144b2956957e7032d0221) (Dorsey Sable) ; [JDM Sport '99](https://sketchfab.com/3d-models/jdm-sport-99-low-poly-model-6dd4ae19c454414d9eed2bc524515d78) (Dorsey Kestrel) ; [Saba V12 '95](https://sketchfab.com/3d-models/saba-v12-95-low-poly-model-3ab977050c334c13b6abb5de078b4957) (Orlan Vesper) ; [Illinois '90 Taxi](https://sketchfab.com/3d-models/illinois-90-taxi-1-low-poly-model-72d91f4bce814818b3cd1f2de60f8ef2) (taxi) ; [Illinois '90 Police Cruiser](https://sketchfab.com/3d-models/illinois-90-police-cruiser-low-poly-model-dc81625478a744649b210c7f248b0b6a) (voiture de police) ; [Shvan '92 Ambulance](https://sketchfab.com/3d-models/shvan-92-ambulance-low-poly-model-2856dd3c61f940909dced9a5c0379484) (ambulance) ; [LCT 3000 '07](https://sketchfab.com/3d-models/lct-3000-07-low-poly-model-3be03b6a43aa41898c9ca806b8787052) (camion Mule) ; [Trinity '03](https://sketchfab.com/3d-models/trinity-03-low-poly-model-32ac065960334899afc8ff6fbb2d79ee) (Consul) ; [Stinger '96](https://sketchfab.com/3d-models/stinger-96-low-poly-model-a9832fee5393460baf1675fade6f2f25) (Orlan Stinger) ; [Thunderbolt '96](https://sketchfab.com/3d-models/thunderbolt-96-low-poly-model-25a4ff2002834ec1b4441c57ecd7ca9f) (Tanaro Thunderbolt) ; [Kiri '94 Racemod](https://sketchfab.com/3d-models/kiri-94-racemod-low-poly-model-64d5d6f074a84717ac6d764f35c95285) (Tanaro Kiri RM) ; [Tozzo '98 Tuned](https://sketchfab.com/3d-models/tozzo-98-tuned-low-poly-model-766fd3dd48a949a4817a918bed05604d) (Dorsey Tozzo) ; [Cheetah '84](https://sketchfab.com/3d-models/cheetah-84-low-poly-model-c967ab4abbc54ae4b7933fd81a86c99c) (Orlan Caracal '84), par [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky), mis à l'échelle et allégés, écussons et plaques d'auteur retirés | CC BY 4.0 |
+| Orlan Goblin V12 | [Fictional supercar - V12 Goblin](https://sketchfab.com/3d-models/fictional-supercar-v12-goblin-0a20e49ad5774d778567cb5c3f345786), par [ollitei](https://sketchfab.com/ollitei), allégée, volant et assises ajoutés | CC BY 4.0 |
+| Huit autres voitures (Minnow, Ridgeback, Drover, Sentry, Pip, Meadow, Haven, Badger) | [Generic passenger car pack](https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5), par Comrade1280, allégées, habitacle ajouté | CC BY 4.0 |
 | Mobilier du restaurant Big Gull | [Vkusno i Tochka asset pack part 2](https://sketchfab.com/3d-models/vkusno-i-tochka-asset-pack-part-2-5fb7dca4f67f42bba94b148371c5326e), par PepeGames, marque retirée, écrans redessinés | CC BY 4.0 |
 | Peaux non humaines, oreilles de félin | Bobby_03, SpreadCore, ReiziBarrientos, Sonntag78, Naim Abbassi, TitleKnown (communauté MakeHuman), modifiées | CC0 |
 | Animations | Quaternius, Universal Animation Library 1 et 2 | CC0 |

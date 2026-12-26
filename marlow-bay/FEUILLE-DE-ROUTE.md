@@ -28,7 +28,7 @@ Une seule livraison (APK, IPA, PC, serveur) à la fin de chaque lot.
 - [x] Missions de l'armée au fort : recruteur à l'entrée, stand de tir chronométré, camion de ravitaillement attaqué par des pillards, patrouille en hélicoptère ; six grades (laissez-passer, tenues, véhicules du fort). Hors ligne seulement.
 - [x] Pêche, plongée et trésors dans la baie : comptoir d'appâts à la marina, canne, 12 espèces, carnet de prises, réserve d'air, 10 coffres engloutis et cartes marines. Hors ligne seulement. (Le joueur a écrit « 20 », compris comme 10 : à confirmer.)
 - [x] Stade de football jouable et grande statue de la plage.
-- [ ] Remplacer les voitures par des modèles 3D libres (CC BY ou CC0, sans marque) : pack « Generic passenger car pack » de Comrade1280 reçu ; collection de Daniel Zhabotinsky proposée au joueur, à recevoir.
+- [x] Voitures remplacées par des modèles 3D libres (CC BY 4.0, sans marque) : 13 de Daniel Zhabotinsky, la Goblin d'ollitei, 8 du pack de Comrade1280 ; auteurs crédités dans le jeu et le README.
 
 ## Lot B : combat à mains nues et animations (22 et 30)
 - [ ] Coups de poing et de pied, garde, esquive, endurance, recul, chute, relevé, plusieurs styles.
