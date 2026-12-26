@@ -14,6 +14,8 @@ namespace MarlowBay
         sealed class Model { public ArrayMesh Body, Cabin, Wheel, Far; }
         /// <summary>Volant de chaque modèle : maillage, place, inclinaison (repère du moteur).</summary>
         static readonly Dictionary<string, (ArrayMesh Mesh, Vector3 At, float Tilt)> helms = new();
+        /// <summary>Dossiers qui sortent de la cabine (doit rester vide).</summary>
+        public static readonly List<string> Pokes = new();
         // Familles de matière de vehicle.gdshader.
         static Ink Tone(int rgb, int family, float rough = .5f, float metal = 0) => new(rgb, (Surf)family, rough, metal);
         static readonly Ink Coat = Tone(0xFFFFFF, 1, .09f), Matte = Tone(0x1B1D1F, 0, .8f), Gloss = Tone(0x0E0F10, 2, .1f), Bright = Tone(0xE8ECEE, 3, .07f, 1), Alloy = Tone(0xC3C8CB, 3, .28f, 1), Gun = Tone(0x4A4E52, 3, .3f, 1), Raw = Tone(0x8A8F93, 3, .42f, 1), Pit = Tone(0x08090A, 0, .95f), Tint4 = Tone(0x101416, 4, .06f),
@@ -63,8 +65,11 @@ namespace MarlowBay
             /// <summary>Siège : assise, dossier, appuie-tête. (x, z) : centre de l'assise ; y : dessus de l'assise.</summary>
             public void Chair(MeshKit k, float x, float y, float z, float w, Ink cloth, bool head = true, float back = .58f)
             {
+                Fits3(x, y + back, z - .47f); if (head) Fits3(x, y + back + .14f, z - .51f);
                 float v = k.Bevel; k.Bevel = .045f; k.Box(new Vector3(x, y - .08f, z), new Vector3(w, .16f, .50f), cloth); k.Loft(new Vector3(x, y - .06f, z - .27f), new Vector2(w, .15f), new Vector2(w * .86f, .10f), back, new Vector2(0, -.15f), cloth); if (head) { k.Loft(new Vector3(x, y + back - .03f, z - .44f), new Vector2(w * .46f, .1f), new Vector2(w * .42f, .08f), .17f, new Vector2(0, -.02f), cloth); } k.Bevel = v;
             }
+            /// <summary>Le haut d'un dossier doit rester dans la cabine : relève ceux qui en sortent, pour les essais.</summary>
+            void Fits3(float x, float y, float z) { if (Cab == null || y <= Cab.Yb) return; float v = Mathf.Clamp((y - Cab.Yb) / (Cab.Yt - Cab.Yb), 0, 1), wall = Mathf.Lerp(Cab.Zb0, Cab.Zt0, v); if (z < wall + .005f || y > Cab.Yt) Pokes.Add($"{S.Id} : {wall - z:0.00} m"); }
             /// <summary>Volant incliné.</summary>
             public void Helm(MeshKit k, Vector3 c, float r = .175f, float tilt = .42f) 
             {
@@ -77,7 +82,7 @@ namespace MarlowBay
                 float z1 = Cab.Zb1 - .16f, z0 = Cab.Zb0 + .14f, x = Cab.Ab - .10f; B.Quad(new Vector3(-x, floor, z0), new Vector3(-x, floor, z1), new Vector3(x, floor, z1), new Vector3(x, floor, z0), Dash10); foreach (int q in Both) { Vector3 a = new(q * x, floor, z0), b = new(q * x, belt + .01f, z0), c = new(q * x, belt + .01f, z1), d = new(q * x, floor, z1); if (q > 0) B.Quad(d, c, b, a, Dash10); else B.Quad(a, b, c, d, Dash10); }
                 B.Quad(new Vector3(-x, belt, z0), new Vector3(-x, floor, z0), new Vector3(x, floor, z0), new Vector3(x, belt, z0), Dash10); Cab.Shelf(C, Dash10, 1.0f, 2.0f, .10f, belt + .012f); Cab.Shelf(C, Dash10, 0, 1.06f, .52f, belt + .016f); Cab.Shelf(C, Dash10, 1.95f, 3, .34f, belt + .014f);
                 float dz = Cab.Zb1 - .50f, v = C.Bevel; C.Bevel = .05f; C.Loft(new Vector3(0, belt - .30f, dz - .02f), new Vector2(x * 1.96f, .22f), new Vector2(x * 1.96f, .34f), .33f, new Vector2(0, .04f), Dash10); C.Loft(new Vector3(-W * .21f, belt + .0f, dz - .06f), new Vector2(.40f, .20f), new Vector2(.34f, .16f), .085f, Vector2.Zero, Dash10); C.Bevel = v; C.Box(new Vector3(0, belt - .10f, dz - .165f), new Vector3(.24f, .15f, .02f), Gloss); C.Box(new Vector3(0, floor + .16f, seatZ + .1f), new Vector3(.2f, .3f, .9f), Dash10);
-                Helm(C, new Vector3(-W * .21f, belt + .0f, dz - .26f)); foreach (int q in Both) Chair(C, q * W * .21f, seatY, seatZ, W * .27f, cloth); if (rearSeat) { float w = x * 1.86f; C.Bevel = .05f; C.Box(new Vector3(0, seatY - .06f, rearZ), new Vector3(w, .18f, .5f), cloth); C.Loft(new Vector3(0, seatY - .04f, rearZ - .27f), new Vector2(w, .15f), new Vector2(w * .9f, .1f), .56f, new Vector2(0, -.13f), cloth); C.Bevel = v; }
+                Helm(C, new Vector3(-W * .21f, belt + .0f, dz - .26f)); foreach (int q in Both) Chair(C, q * W * .21f, seatY, seatZ, W * .27f, cloth); if (rearSeat) { float w = x * 1.86f; Fits3(0, seatY + .5f, rearZ - .45f); C.Bevel = .05f; C.Box(new Vector3(0, seatY - .06f, rearZ), new Vector3(w, .18f, .5f), cloth); C.Loft(new Vector3(0, seatY - .04f, rearZ - .27f), new Vector2(w, .15f), new Vector2(w * .9f, .1f), .56f, new Vector2(0, -.13f), cloth); C.Bevel = v; }
             }
             public void Wipers(float y = .035f) { foreach (var (a, b) in new[] { (-.55f, -.02f), (.10f, .62f) }) { Vector3 P(float s, float v) { var p = Cab.Wall(Mathf.Abs(s), v); return new Vector3(p.X * Mathf.Sign(s), p.Y + .008f, p.Z + .012f); } var q = new Vector3[5]; for (int i = 0; i < 5; i++) q[i] = P(Mathf.Lerp(a, b, i / 4f), y + .015f * i / 4); C.Pipe(q, .007f, Matte, 4, 2); } }
             /// <summary>Joints de portes d'une berline (deux par côté) ou d'un coupé (une).</summary>

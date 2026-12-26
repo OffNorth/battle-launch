@@ -84,10 +84,10 @@ namespace MarlowBay
         }
         void Animate(float dt, float dist)
         {
-            Feel(dt); var want = Fly(dt, out float rate, out float fade, out float start); bool wasMoving = moving; float leave = fade; if (want == null) { want = Pick(out rate, out fade); moving = want == gaits[0] && Force == null && Pose == Pose.Move; if (leave == .34f) fade = leave; } else moving = false;
+            if (Slump()) return; Feel(dt); var want = Fly(dt, out float rate, out float fade, out float start); bool wasMoving = moving; float leave = fade; if (want == null) { want = Pick(out rate, out fade); moving = want == gaits[0] && Force == null && Pose == Pose.Move; if (leave == .34f) fade = leave; } else moving = false;
             bool first = clip == null, change = !first && (want != clip || moving != wasMoving || again || start >= 0); again = false; if (first) { clip = want; ct = moving ? seed % 100 * .01f : seed % 100 * .01f * want.Length; if (!want.Loop) ct = 0; }
-            else if (change) { clip = want; ct = start >= 0 ? start : moving ? lead : want.Loop ? seed % 10 * .1f * want.Length : 0; }
-            rest -= dt; if (moving) Gait(pace / bodyScale, dt, Backward && Aiming ? -1 : 1, b, out hip);
+            else if (change) { clip = want; ct = laidDown && Pose == Pose.Down ? want.Length : start >= 0 ? start : moving ? lead : want.Loop ? seed % 10 * .1f * want.Length : 0; }
+            if (change) laidDown = false; rest -= dt; if (moving) Gait(pace / bodyScale, dt, Backward && Aiming ? -1 : 1, b, out hip);
             else { ct += dt * rate; if (ct < 0) ct += clip.Length; if (clip.Loop && ct >= clip.Length) { ct %= clip.Length; if (clip.Speed == 0 && (clip.Length > 5 || turn++ % 3 == 2)) turn += 7; } clip.Sample(ct, b, out hip); }
             // Pivoter sur place : de petits pas, au lieu de glisser comme sur un plateau.
             stepW = Mathf.MoveToward(stepW, !moving && Force == null && landing == null && !Air && Pose is Pose.Move or Pose.Talk or Pose.Phone && Mathf.Abs(turnRate) > .7f ? Mathf.Min(.6f, Mathf.Abs(turnRate) * .28f) : 0, dt * 3); if (stepW > .01f) { phase2 = Mathf.PosMod(phase2 + dt * 1.05f, 1); gaits[0].Sample(phase2 * gaits[0].Length, tmp, out var h2, 13, 21); for (int i = 13; i < 21; i++) b[i] = b[i].Slerp(tmp[i], stepW).Normalized(); hip.Y = Mathf.Lerp(hip.Y, h2.Y, stepW); }

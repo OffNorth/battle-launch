@@ -62,7 +62,7 @@ namespace MarlowBay
                 float dist = (top.Y - gy) / up.Y; if (dist > rest + Spec.WheelRadius || dist < -.6f) { compress[i] = 0; continue; } grounded++; if (paved) solid++; compress[i] = Mathf.Min(rest, rest + Spec.WheelRadius - dist); contact[i] = new Vector3(foot.X, gy, foot.Z); hard[i] = paved;
                 var n = new Vector3((gy - U.GroundY(gp + new P2(.5f, 0), top.Y)) * 2, 1, (U.GroundY(gp + new P2(0, .5f), top.Y) - gy) * 2); if ((Mathf.Abs(n.X) > .2f || Mathf.Abs(n.Z) > .2f) && (paved || spot.Edge < 1)) n = up; /* bord de trottoir */ n = n.Normalized();
                 var v = vel + s.AngularVelocity.Cross(top - com); float load = Mathf.Clamp(k * compress[i] - damp * v.Dot(up), 0, Mass * 9.81f); var dir = front ? fwd3.Rotated(up.Normalized(), -Mathf.DegToRad(steerNow)) : fwd3; dir = (dir - n * dir.Dot(n)).Normalized(); var side = dir.Cross(n); float along = v.Dot(dir), cross = v.Dot(side);
-                float most = load * 1.25f * Spec.Grip * wet * (paved ? 1 : Rugged ? .95f : .74f) * (Handbrake && !front ? Bike ? .85f : .56f : !front && Kick > 0 ? .62f : 1) * (front ? 1 : 1 - .1f * loose) * (Punctured ? .66f : 1);
+                float most = load * 1.25f * Spec.Grip * wet * (paved ? 1 : Rugged ? .95f : .74f) * (Handbrake && !front ? Bike ? .85f : .56f : !front && Kick > 0 ? .62f : 1) * (front ? 1 : 1 - .1f * loose) * (Punctured ? .66f : 1) * (dazed > 0 ? .45f : 1);
                 // Le pneu travaille de plus en plus jusqu'à quelques degrés de dérive, puis lâche doucement.
                 float angle = Mathf.RadToDeg(Mathf.Atan2(Mathf.Abs(cross), Mathf.Abs(along) + 1.2f)), peak = (Bike ? 5 : front ? 7 : 5.6f) * (paved ? 1 : 1.5f), x = angle / peak, bite = x < 1 ? x * (2 - x) : Mathf.Max(.8f, 1 - .055f * (x - 1)); bite = Mathf.Lerp(1, bite, Mathf.Clamp((speed - 3) / 5, 0, 1)); float lat = -Mathf.Sign(cross) * Mathf.Min(Mathf.Abs(cross) * Mass / 4 / dt * .55f, most * bite);
                 float spare = Mathf.Sqrt(Mathf.Max(0, most * most - lat * lat * (PlayerDriven && !Handbrake ? 1 : .72f))), lon = Mathf.Clamp(push * Mass * .5f * (front ? 1 - rear : rear), -spare, spare); bool spin2 = push * Mass * .5f * (front ? 1 - rear : rear) > spare * .98f;
@@ -84,6 +84,7 @@ namespace MarlowBay
                 var flat = vel - up * vel.Dot(up); if (flat.Length() > 4) s.ApplyCentralForce(flat.Normalized().Cross(up) * Steer * Mass * 3.2f * loose * Mathf.Clamp(speed / 9, 0, 1) * wet);
             }
             if (loose > .5f) { }
+            else if (dazed > 0 && !Bike) { } /* secoué : le lacet donné par le choc s'exprime */
             else if (grounded > 1 && (!Handbrake || Bike) && speed > 5)
             {
                 // Stabilité : le lacet se rapproche de ce que demande le volant, dans la limite de l'adhérence.
@@ -91,7 +92,7 @@ namespace MarlowBay
             }
             else if (Handbrake && PlayerDriven && speed > 6 && grounded > 1) Twist(s, -up * (Steer * 1.1f * Mathf.Clamp(speed / 14, 0, 1) + s.AngularVelocity.Dot(up) * .9f));
             // Au-delà d'une trentaine de degrés, une main invisible retient l'arrière : on glisse, on ne part pas en toupie.
-            float free = Bike ? 9 : 24; if (loose < .5f && (PlayerDriven || Bike) && grounded > 1 && fwd > 4 && Mathf.Abs(drift) > free) Twist(s, -up * Mathf.Sign(drift) * Mathf.Min(1, (Mathf.Abs(drift) - free) / 18) * (Bike ? 22 : 7)); if (loose < .5f && PlayerDriven && !Bike && grounded > 1 && fwd > 1 && Mathf.Abs(drift) > 20) { float yaw = -s.AngularVelocity.Dot(up), away = -Mathf.Sign(drift); if (yaw * away > 0) Twist(s, up * yaw * Mathf.Min(1, (Mathf.Abs(drift) - 20) / 14) * 7); } /* et le lacet qui creuse encore la glissade s'éteint */
+            float free = Bike ? 9 : 24; if (loose < .5f && (PlayerDriven || Bike) && grounded > 1 && fwd > 4 && Mathf.Abs(drift) > free) Twist(s, -up * Mathf.Sign(drift) * Mathf.Min(1, (Mathf.Abs(drift) - free) / 18) * (Bike ? 22 : 7)); if (loose < .5f && dazed <= 0 && PlayerDriven && !Bike && grounded > 1 && fwd > 1 && Mathf.Abs(drift) > 20) { float yaw = -s.AngularVelocity.Dot(up), away = -Mathf.Sign(drift); if (yaw * away > 0) Twist(s, up * yaw * Mathf.Min(1, (Mathf.Abs(drift) - 20) / 14) * 7); } /* et le lacet qui creuse encore la glissade s'éteint */
             if (Bike || grounded == 0) { var fix = up.Cross(Vector3.Up) * (Bike ? 38 : 2); if (Bike) fix -= fwd3 * s.AngularVelocity.Dot(fwd3) * 9; if (Bike && grounded == 0) fix -= right3 * s.AngularVelocity.Dot(right3) * 3; Twist(s, fix); }
             if (PlayerDriven && up.Y < .3f && vel.Length() < 2) { s.Transform = new Transform3D(new Basis(Vector3.Up, -Mathf.DegToRad(U.Yaw(t.Basis))), t.Origin + Vector3.Up * .8f); s.AngularVelocity = Vector3.Zero; }
             if (t.Origin.Y < Map.WaterLevel(U.P(t.Origin)) - .8f) { Damage(dt * 25); s.ApplyCentralForce(-vel * 1.5f * Mass); }

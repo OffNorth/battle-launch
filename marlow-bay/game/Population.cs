@@ -48,6 +48,8 @@ namespace MarlowBay
         /// <summary>Nombre de témoins possibles autour d'un point.</summary>
         public int Crowd(Vector3 at, float r) { int n = 0; foreach (var b in Bodies) if (b.GlobalPosition.DistanceTo(at) < r) n++; foreach (var a in Actors) if (a.GlobalPosition.DistanceTo(at) < r) n++; foreach (var v in near) if (v.Manned && v.GlobalPosition.DistanceTo(at) < r * .7f) n++; return n; }
 
+        /// <summary>Véhicules du voisinage, relevés à ce pas.</summary>
+        public IReadOnlyList<Vehicle> Close => near;
         public void Tick(float dt)
         {
             for (int i = Actors.Count - 1; i >= 0; i--) { var a = Actors[i]; a.Tick(dt); if (a.Finished) { if (a.Who != null) a.Who.Embodied = false; Actors.RemoveAt(i); a.QueueFree(); } }
@@ -65,7 +67,7 @@ namespace MarlowBay
                     }
                     else if (!v.PlayerDriven && v.Owned == null && !v.Job && P2.Distance(v.Pos, me) > 170) { v.QueueFree(); Loose.RemoveAt(i); } }
             }
-            Meter.End(Meter.Of.Scan, mt); mt = Meter.Go(); fast.Clear(); foreach (var v in near) if (v.Rail == null && v.Brisk > 3) fast.Add(v); foreach (var b in Bodies) { b.Tick(dt, g); b.Note(); if (b.IsDown) continue; foreach (var v in fast) if (Touches(v, b.Pos, .35f)) { if (v.PlayerDriven) g.PedestrianHit(b, v); else b.KnockDown(); Body kind = null; float bd = 20; foreach (var o in Bodies) { float d = P2.Distance(o.Pos, b.Pos); if (d < bd && !o.Busy && o != b && o.Who.Traits.Warmth + o.Who.Traits.Courage > .9f) { bd = d; kind = o; } } kind?.Help(b); break; } }
+            Meter.End(Meter.Of.Scan, mt); mt = Meter.Go(); Vehicle.Brace(near, dt); fast.Clear(); foreach (var v in near) if (v.Rail == null && v.Brisk > 3) fast.Add(v); foreach (var b in Bodies) { b.Tick(dt, g); b.Note(); if (b.IsDown) continue; foreach (var v in fast) if (Touches(v, b.Pos, .35f)) { if (v.PlayerDriven) g.PedestrianHit(b, v); else { b.KnockDown(); b.Strike(v); } Body kind = null; float bd = 20; foreach (var o in Bodies) { float d = P2.Distance(o.Pos, b.Pos); if (d < bd && !o.Busy && o != b && o.Who.Traits.Warmth + o.Who.Traits.Courage > .9f) { bd = d; kind = o; } } kind?.Help(b); break; } }
             Meter.End(Meter.Of.Bodies, mt); mt = Meter.Go(); if ((spawn -= dt) <= 0) { spawn = .35f; if (Traffic.Count < g.Quality.MaxCars && !(high && Traffic.Count > g.Quality.MaxCars / 2)) { long m1 = Meter.Go(); SpawnCar(me); Meter.End(Meter.Of.Spawn, m1); } }
             for (int i = Traffic.Count - 1; i >= 0; i--)
             {

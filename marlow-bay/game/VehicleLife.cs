@@ -95,7 +95,7 @@ namespace MarlowBay
         void Sway(float dt)
         {
             if (dt <= 0) return; float acc = Mathf.Clamp((railSpeed - before2) / dt, -8, 5); before2 = railSpeed; bool free = Rail == null && Remote == null && !Freeze && !IsBoat && !IsAir; dive = Mathf.Lerp(dive, Rail != null ? acc : free ? alongG * .8f : 0, U.Exp(5, dt)); roll3 = Mathf.Lerp(roll3, free ? acrossG : 0, U.Exp(6, dt)); float roll = Rail != null ? steerNow * Mathf.Clamp(railSpeed / 12, 0, 1) : 0;
-            if (Bike) { lean = Mathf.Lerp(lean, free ? -Mathf.Clamp(Mathf.RadToDeg(Mathf.Atan(acrossG / 9.81f)), -50, 50) : -steerNow * Mathf.Clamp(Mathf.Abs(Forward) / 14, 0, 1) * 1.5f, dt * 6); visual.Rotation = new Vector3(Mathf.DegToRad(dive * .3f), 0, Mathf.DegToRad(lean)); return; }
+            if (Bike) { lean = Mathf.Lerp(lean, Fallen ? 0 : free ? -Mathf.Clamp(Mathf.RadToDeg(Mathf.Atan(acrossG / 9.81f)), -50, 50) : -steerNow * Mathf.Clamp(Mathf.Abs(Forward) / 14, 0, 1) * 1.5f, dt * 6); visual.Rotation = new Vector3(Mathf.DegToRad(dive * .3f), 0, Mathf.DegToRad(lean)); return; }
             if (painted.Count > 0) visual.Rotation = new Vector3(Mathf.DegToRad(dive * .22f), 0, Mathf.DegToRad(Rail != null ? roll * .09f : roll3 * .26f));
         }
     }

@@ -106,7 +106,7 @@ namespace MarlowBay
             float a0 = L * .31f - h.Arch - .09f, b0 = -L * .082f; h.Seam(k.B, Pit, .008f, (a0, belt - .03f), (a0, .50f), (a0 - .05f, .44f), (b0 + .05f, .44f), (b0, .50f), (b0, belt - .03f)); h.Seam(k.B, Pit, .014f, (-L * .104f, belt - .02f), (-L * .104f, .42f)); k.Handle(b0 + .16f, belt - .13f, Bright); k.LidSeam(L * .25f, L * .475f, .11f); k.Wipers();
             k.Head(.48f, .97f, .52f, .54f, .80f, .82f, .16f, 2, .055f); h.Patch(k.B, 0, .43f, .48f, .48f, .86f, .85f, Mesh8, .004f, 7, 3); h.Patch(k.B, 0, .44f, .64f, .64f, .70f, .70f, Bright, .018f, 7, 1); h.Patch(k.F, 0, .43f, .48f, .48f, .86f, .85f, Pit, .004f, 2, 1); h.Patch(k.B, 0, .985f, .16f, .16f, .37f, .37f, Raw, .016f, 12, 2); h.Patch(k.B, 0, .4f, .04f, .04f, .14f, .14f, Pit, .003f, 5, 1); k.Plate(1, .27f, -1, .03f);
             k.Tail(2.05f, 2.55f, .50f, .50f, .93f, .93f, .1f); k.Plate(-1, .30f); foreach (int q in Kit.Both) k.B.Box(new Vector3(q * .22f, belt - .12f, -L * .5f + .02f), new Vector3(.012f, .3f, .012f), Pit); k.B.Box(new Vector3(0, belt - .13f, -L * .5f + .022f), new Vector3(.2f, .05f, .03f), Matte); k.B.Box(new Vector3(0, .50f, -L * .5f + .01f), new Vector3(W * .9f, .13f, .09f), Raw); k.Pipes(W * .36f, .40f, .036f); k.Mirrors(L * .17f, belt + .10f, Matte, 1.3f); k.Stripe(Matte, 1.0f, 1.96f, .35f, .42f, .006f);
-            k.Inside(belt, .44f, Tone(0x4A4540, 10, .8f), false, H - 1.07f, -.13f); k.Rolling(L * .31f, -L * .31f); return k.Done(Tyre(s, Rim.Six));
+            k.Inside(belt, .44f, Tone(0x4A4540, 10, .8f), false, H - 1.07f, .19f); k.Rolling(L * .31f, -L * .31f); return k.Done(Tyre(s, Rim.Six));
         }
 
         // ---- Fourgon et ambulance ----------------------------------------------

@@ -17,7 +17,7 @@ namespace MarlowBay
             if (purr == null) { purr = new AudioStreamPlayer3D { Stream = Sfx.EngineLoop, MaxDistance = 90, UnitSize = 7, VolumeDb = -80 }; AddChild(purr); purr.Play(); } float gear = Mathf.PosMod(pace.Length() / Spec.TopSpeed * 4.6f, 1); purr.PitchScale = Mathf.Max(.1f, Mathf.Lerp(purr.PitchScale, .8f + gear * 1.1f + purrGas * .3f, .12f)); purr.VolumeDb = Health <= 0 ? -80 : Mathf.LinearToDb(.25f + purrGas * .2f);
         }
         /// <summary>L'autre joueur est descendu : le véhicule redevient un objet de cette ville, prenable par n'importe qui.</summary>
-        public void Quit(int who, int id) { Remote = null; TagWho = who; TagId = id; slowing = false; if (purr != null) { purr.QueueFree(); purr = null; } steerNow = 0; BrakeInput = 1; Loose(true); LinearVelocity = before = pace; pace = Vector3.Zero; }
+        public void Quit(int who, int id) { Remote = null; TagWho = who; TagId = id; slowing = false; if (purr != null) { purr.QueueFree(); purr = null; } steerNow = 0; BrakeInput = 1; var go = pace; pace = Vector3.Zero; Loose(true); LinearVelocity = before = go; if (Bike && go.Length() > 7) { Remember3(); Tip(GlobalBasis.X, 5); LinearVelocity = go; } /* on ne descend pas d'une moto lancée : son pilote est tombé */ }
         /// <summary>Épave noircie, sans rejouer l'explosion.</summary>
         public void Char() { if (Charred) return; Charred = Wrecked = true; Health = 0; if (coat != null) { coat.SetShaderParameter("paint", new Vector3(.012f, .011f, .01f)); Signal(0, 0, 0, 0); } Damage(0); }
 

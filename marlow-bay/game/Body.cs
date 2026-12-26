@@ -26,7 +26,7 @@ namespace MarlowBay
         }
         public static void Forget() => dogs = brollies = null;
         public void Redress() { if (Who == null) return; look.Wear(Who); if (shade) { shade = false; Shelter(true); } if (dog != null && dog.Visible) { dogs ??= new[] { Dog(0x8A5A34), Dog(0x2A2522), Dog(0xD8C7A0) }; dog.Mesh = dogs[Who.Id / 8 % 3]; } }
-        public void Unbind() { if (Who != null) Who.Embodied = false; Who = null; Visible = false; if (dog != null) dog.Visible = false; }
+        public void Unbind() { look.Firm(); if (Who != null) Who.Embodied = false; Who = null; Visible = false; if (dog != null) dog.Visible = false; }
         static ArrayMesh Dog(int c)
         {
             var k = new MeshKit(); k.Loft(new Vector3(0, .26f, -.02f), new Vector2(.17f, .56f), new Vector2(.15f, .5f), .2f, Vector2.Zero, c); k.Box(new Vector3(0, .54f, .33f), new Vector3(.16f, .17f, .2f), c); k.Box(new Vector3(0, .5f, .47f), new Vector3(.09f, .09f, .13f), c); k.Box(new Vector3(0, .53f, .54f), new Vector3(.05f, .04f, .02f), 0x111111);
@@ -86,7 +86,7 @@ namespace MarlowBay
         {
             if (sayT > 0 && (sayT -= dt) <= 0) bubble.Visible = false; if (heard != Who.SayId) { heard = Who.SayId; if (sayT <= 0 && down <= 0) Say(Who.Say); }
             if ((murmur -= dt) <= 0) { bool pair = look.Pose == Pose.Talk; murmur = pair ? 5.5f + Who.Id % 4 : 16 + Who.Id % 13; reply = !reply; if (!Busy && sayT <= 0 && Who.Hold == 0 && GlobalPosition.DistanceTo(g.Player.GlobalPosition) < 14) Say(g.Society.Line(Who, pair && reply)); }
-            Vector3 pos = GlobalPosition, dir = Vector3.Zero, me = g.Player.GlobalPosition; float speed = 0; if (down > 0) { down -= dt; look.Pose = Pose.Down; look.Speed = 0; if (down <= 0) { Say("I need a doctor..."); Who.Doing = null; if (!Who.Travelling) g.Society.Think(Who); } return; }
+            Vector3 pos = GlobalPosition, dir = Vector3.Zero, me = g.Player.GlobalPosition; float speed = 0; if (look.Limp) { look.Tumble(this, dt); down = Mathf.Max(down, 3); return; } if (down > 0) { down -= dt; look.Pose = Pose.Down; look.Speed = 0; if (down <= 0) { Say("I need a doctor..."); Who.Doing = null; if (!Who.Travelling) g.Society.Think(Who); } return; }
             if (React(dt, g, pos, me)) return;
             if (call > 0) { call -= dt; look.Pose = Pose.Phone; look.Speed = 0; Face(danger - pos, Mathf.Min(1, dt * 6)); return; }
             var pose = Pose.Move; P2? face = null;

@@ -58,14 +58,14 @@ namespace MarlowBay
         public void Scare(Vector3 at, float time) { if (mode is Mode.Protest or Mode.Call or Mode.Stay) { Look.Act = null; Look.Watch = null; age = 0; mode = Mode.Flee; t = 0; danger = at; Say(Pick(Afraid)); } }
         public void Tick(float dt)
         {
-            if (Finished) return; age += dt; t += dt; if (sayT > 0 && (sayT -= dt) <= 0) bubble.Visible = false; Look.Speaking = sayT > .4f; Look.Speed = 0;
+            if (Finished) return; if (Look.Limp) { Look.Tumble(this, dt); t = age = 0; if (P2.Distance(Pos, g.Player.Pos) > 160) Finished = true; return; } age += dt; t += dt; if (sayT > 0 && (sayT -= dt) <= 0) bubble.Visible = false; Look.Speaking = sayT > .4f; Look.Speed = 0;
             switch (mode)
             {
                 case Mode.Wait: Place(dt); if (t < clear) break; mode = Mode.Out; t = 0; Look.Pose = Pose.Move; if (thrown) Look.Play("standup", 1.5f, .16f); else Look.Play("standup", 1.25f, .18f); break;
                 case Mode.Out: Place(dt); break;
                 case Mode.Lying: if (t > 1.1f + seed % 5 * .2f) { mode = Mode.Rising; t = 0; Look.Pose = Pose.Move; Look.Play("getup", 1, .3f); } break;
-                case Mode.Rising: if (Look.Force == null) Look.Play("getup", 1, .3f); if (t > 1.5f) { Look.Force = null; danger = g.Player.GlobalPosition; if (Who != null) { Drop(); return; } if (soldier) { mode = Mode.Guard; Life = 90; Look.Arm("rifle"); return; } mode = Brave ? Mode.Protest : Mode.Flee; t = 0; Say(Pick(Brave ? Angry : Afraid)); } break;
-                case Mode.Protest: Look.Act = "no"; Look.Watch = g.Player.GlobalPosition + Vector3.Up; Face(g.Player.GlobalPosition - GlobalPosition, dt); if (t > 3.5f) { Look.Act = null; mode = Mode.Call; t = 0; Say("Constables? Someone just stole a car!"); } break;
+                case Mode.Rising: if (Look.Force == null) Look.Play("getup", 1, .3f); if (t > 1.5f) { Look.Force = null; danger = g.Player.GlobalPosition; if (Who != null) { Drop(); return; } if (soldier) { mode = Mode.Guard; Life = 90; Look.Arm("rifle"); return; } mode = Brave ? Mode.Protest : Mode.Flee; t = 0; Say(Pick(crashed ? Dazed3 : Brave ? Angry : Afraid)); } break;
+                case Mode.Protest: Look.Act = "no"; Look.Watch = g.Player.GlobalPosition + Vector3.Up; Face(g.Player.GlobalPosition - GlobalPosition, dt); if (t > 3.5f) { Look.Act = null; mode = Mode.Call; t = 0; Say(crashed ? "Hello? There's been a crash, send somebody!" : "Constables? Someone just stole a car!"); } break;
                 case Mode.Call: Look.Pose = Pose.Phone; if (t > 5) { mode = Mode.Flee; t = 3; Look.Pose = Pose.Move; } break;
                 case Mode.Flee: Run(dt); break;
                 case Mode.Guard: Watch(dt); break; case Mode.Stay: Stay(dt); break;

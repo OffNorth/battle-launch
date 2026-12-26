@@ -51,7 +51,7 @@ namespace MarlowBay
         // ---- Monter ------------------------------------------------------------------------
         IEnumerator<bool> Getting(Citizen driver)
         {
-            car.BrakeInput = 1; car.Throttle = 0; Stage = "approach"; for (float t = 0; t < 1.4f && car.Speed > .4f; t += dt) yield return true; car.Hush();
+            car.BrakeInput = 1; car.Throttle = 0; Stage = "approach"; for (float t = 0; t < 1.4f && (car.Speed > .4f || car.Righting); t += dt) yield return true; car.Hush();
             int side = Side(); bool full = car.Manned || driver != null; if (side == 0) { if (full) Evict(driver, 1, false); Me.Script(false); Me.Enter(car); yield break; }
             var stand = car.Beside(side, .5f); if (car.HasDoors) stand.Z = car.Latch(side).Z + .3f; foreach (var _ in Go(stand)) yield return true;
             float front() => U.Yaw(car.GlobalBasis); float inward = side < 0 ? 90 : -90;
