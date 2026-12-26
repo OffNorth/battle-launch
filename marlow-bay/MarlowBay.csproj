@@ -1,8 +1,6 @@
 <Project Sdk="Godot.NET.Sdk/4.5.0">
   <PropertyGroup><TargetFramework>net8.0</TargetFramework><TargetFramework Condition=" '$(GodotTargetPlatform)' == 'android' ">net9.0</TargetFramework><EnableDynamicLoading>true</EnableDynamicLoading><RootNamespace>MarlowBay</RootNamespace><InvariantGlobalization>true</InvariantGlobalization><JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault></PropertyGroup>
   <ItemGroup><Compile Remove="tools/**;server/**;launcher/**" /></ItemGroup>
-  <!-- Menu de mod (mod/) : compilé seulement avec ModMenu=true, jamais dans les versions publiées. -->
-  <ItemGroup><Compile Remove="mod/**" Condition=" '$(ModMenu)' != 'true' " /></ItemGroup>
   <!-- Bibliothèques statiques inutiles à l'exécution : elles alourdissent l'APK. -->
   <Target Name="SansStatiques" AfterTargets="ComputeResolvedFilesToPublishList" Condition=" '$(GodotTargetPlatform)' == 'android' "><ItemGroup><ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition=" '%(Extension)' == '.a' " /></ItemGroup></Target>
 </Project>
