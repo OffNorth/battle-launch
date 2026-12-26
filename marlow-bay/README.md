@@ -65,7 +65,7 @@ Ce qui n'existe pas : discussion vocale, comptes et sauvegarde en ligne, paris e
 
 | Partagé entre les joueurs | Propre à chaque appareil |
 |---|---|
-| Joueurs, allure, véhicules préparés, avions, tirs, explosions, police qui poursuit | Passants, circulation, missions de l'histoire |
+| Joueurs, allure, véhicules préparés, avions, tirs, explosions, police qui poursuit | Passants, circulation, missions de l'histoire, ballon et score de foot |
 | Heure, météo, feux de circulation (ceux de l'hôte), travaux en commun | Argent, achats, sauvegarde |
 
 `core/Relay.cs` met les joueurs en relation, `core/Snap.cs` décrit et lisse les mouvements, `game/Online.cs` fait le lien avec la ville. Les messages
@@ -140,6 +140,9 @@ F11 : plein écran ou fenêtre. À la manette, le stick gauche déplace le point
   Les pièces changent la conduite, l'allure et le bruit ; banc de puissance.
 - Raven Pass : route de touge en lacets de Rustwater à Ridge Road (1,8 km, de 6 à 95 m). Cinq rivaux à battre en descente ou en montée
   (on gagne en arrivant devant ou en prenant plus de 130 m d'avance), chrono avec fantôme, deux zones de drift.
+- Football : les deux stades, Marlow Arena et Orchard Field, sont ouverts. On entre par le tunnel ; marcher dans le ballon le conduit au pied, **KICK**
+  le frappe (en courant, plus fort et plus haut). TEAL attaque la cage côté AMBER, et inversement ; le score s'affiche à l'écran et sur le tableau du stade.
+  Pas encore d'adversaires. En ligne, chacun a son propre ballon et son propre score.
 - Garages privés : six à vendre, de 2 à 8 places. On y entre en voiture ou à pied, les véhicules y sont vraiment garés ; on les sort, on les change de
   garage. Une voiture trouvée dans la rue se garde contre des papiers payants. Le téléphone dit où est chaque véhicule.
 - Intérieurs : cafés, restaurants, épiceries, banque, vêtements, coiffeur, commissariat, salle de sport, garage, concession, armurerie, boîte de nuit,

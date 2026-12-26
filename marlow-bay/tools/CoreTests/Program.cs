@@ -71,6 +71,11 @@ static class Program
             Is(Go(40, 18, 3) > Go(20, 18, 3) && Go(40, 18, 3) > Go(40, 9, 3) && Go(40, 18, 6) > 2.2f * Go(40, 18, 3), "note"); Is(Go(8, 18, 3) == 0 && Go(40, 3, 3) == 0, "points sans glisser");
             var c = new DriftScore(); for (int i = 0; i < 100; i++) c.Step(.02f, 18, 35, 99, true); float one = c.Combo; for (int i = 0; i < 50; i++) c.Step(.02f, 18, -35, 99, true); Is(c.Turns == 1 && c.Combo > one, "transition"); c.Clip(); Is(c.Clips == 1, "corde"); c.Lose("X"); Is(c.Run == 0 && c.Banked == 0 && c.Combo == 1, "perte"); for (int i = 0; i < 5000; i++) c.Step(.02f, 18, i / 60 % 2 == 0 ? 35 : -35, 1, true); Is(c.Combo <= DriftScore.MaxCombo, "plafond");
         });
+        Test("football : cages, terrain et score", () =>
+        {
+            var fields = city.Lots.FindAll(l => l.Kind == LotKind.Stadium); Is(fields.Count == 2, fields.Count + " stades"); foreach (var l in fields) { var p = new Pitch(l); Is(p.EdgeX < l.W * .5f - 5 && p.EdgeZ < l.D * .5f - 5 && Pitch.Goal < p.Wide - 2, l.Name + " trop petit"); foreach (int e in new[] { -1, 1 }) { float line = e * p.Long, back = e * (p.Long + 1); Is(p.Scored(back, .2f, 0) == e, "but refusé"); Is(p.Scored(line, .2f, 0) == 0 && p.Scored(line + e * .1f, .2f, 0) == 0, "ballon sur la ligne"); Is(p.Scored(back, .2f, 3) == 0 && p.Scored(back, 3, 0) == 0, "but à côté ou au-dessus"); } }
+            var s = new FootballScore(); Is(s.Goal(1) == 0 && s.Goal(1) == 0 && s.Goal(-1) == 1 && s[0] == 2 && s[1] == 1 && s.ToString() == "TEAL 2 - 1 AMBER", s.ToString()); s.Reset(); Is(s.Total == 0, "remise à zéro");
+        });
         Test("Ebisu Minami : boucle fermée d'un kilomètre, vrai relief, mur au bord", () =>
         {
             var r = Map.Minami; Is(r.Length > 900 && r.Length < 1100 && P2.Distance(r.At(0), r.At(r.Length)) < 1, $"{r.Length:0} m"); float lo = 999, hi = -999, steep = 0; for (float x = 0; x < r.Length; x += 4) { float a = Map.Terrain(r.At(x)), b = Map.Terrain(r.At(Map.Wrap(x + 8, r.Length))); lo = Math.Min(lo, a); hi = Math.Max(hi, a); steep = Math.Max(steep, Math.Abs(b - a) / 8); Is(Map.Hard(r.At(x)), "hors goudron à " + x); }

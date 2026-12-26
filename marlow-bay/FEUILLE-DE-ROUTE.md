@@ -35,7 +35,8 @@ Une seule livraison (APK, IPA, PC, serveur) à la fin de chaque lot.
 - [ ] Portes, poignée de main, comptoirs, escaliers, expressions du visage, volant et levier de vitesse ; détail réduit au loin.
 
 ## Lot C : football (18)
-- [ ] Terrain, ballon physique, passe, tir, dribble, tacle, gardien, chronomètre, tableau d'affichage, contre l'ordinateur.
+- [x] Terrain dans les deux stades, ballon physique, conduite, tir, cages, score et tableau d'affichage.
+- [ ] Passe, tacle, gardien, chronomètre, contre l'ordinateur.
 - [ ] En ligne : 1 contre 1 à 5 contre 5, puis 11 contre 11 si le serveur tient ; statistiques, classement, tournois.
 
 ## Lot D : entreprises et immobilier (16, 24, 28)
