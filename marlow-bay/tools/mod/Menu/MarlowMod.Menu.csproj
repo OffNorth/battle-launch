@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- GameDir : dossier qui contient MarlowBay.dll et GodotSharp.dll de la version du jeu visée. Test=true ajoute la vérification automatique. -->
+  <PropertyGroup><TargetFramework>net8.0</TargetFramework><DefineConstants Condition=" '$(Test)' == 'true' ">$(DefineConstants);MODTEST</DefineConstants></PropertyGroup>
+  <ItemGroup>
+    <Reference Include="MarlowBay"><HintPath>$(GameDir)/MarlowBay.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="GodotSharp"><HintPath>$(GameDir)/GodotSharp.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+</Project>
