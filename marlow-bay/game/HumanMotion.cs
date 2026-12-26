@@ -64,6 +64,15 @@ namespace MarlowBay
         }
 
         // ---- Mouvement --------------------------------------------------------------------
+        const float SwingTime = .42f; float swing = 9;
+        /// <summary>Frappe un ballon du pied droit, sans arrêter la marche ni la course.</summary>
+        public void Kick() => swing = 0;
+        /// <summary>La jambe s'arme en arrière, passe devant, puis revient dans l'allure en cours.</summary>
+        void Swing()
+        {
+            if (swing >= SwingTime) return; float t = swing / SwingTime, w = Mathf.SmoothStep(0, .15f, t) * (1 - Mathf.SmoothStep(.75f, 1, t)), through = Mathf.SmoothStep(.12f, .5f, t); Quaternion Turn(float deg) => new(Vector3.Right, Mathf.DegToRad(deg));
+            q[17] = q[17].Slerp(Turn(Mathf.Lerp(-34, 62, through)), w).Normalized(); q[18] = q[18].Slerp(Turn(Mathf.Lerp(-80, -8, Mathf.SmoothStep(.2f, .5f, t))), w).Normalized();
+        }
         static float Noise(float t) => Mathf.Sin(t) * .5f + Mathf.Sin(t * 2.17f + 1.3f) * .3f + Mathf.Sin(t * 4.31f + .7f) * .2f;
         People.Clip Pick(out float rate, out float fade)
         {
@@ -100,8 +109,8 @@ namespace MarlowBay
             holdW = Mathf.MoveToward(holdW, Holding == Item.Phone && Pose == Pose.Move ? 1 : 0, dt * 3); if (holdW > 0) { People.Move("phone").Sample(time * .7f, tmp, out _, 9, 13); for (int i = 9; i < 13; i++) tmp[i] = b[i].Slerp(tmp[i], holdW).Normalized(); } if (Pose == Pose.Wave) { tmp[9] = b[9]; tmp[10] = U.Eul(-28, 0, 118).GetRotationQuaternion(); tmp[11] = U.Eul(-18, 0, 34 + Mathf.Sin(time * 7) * 20).GetRotationQuaternion(); tmp[12] = b[12]; }
             bool arm = holdW > 0 || Pose == Pose.Wave; for (int i = 0; i < 21; i++) q[i] = arm && i is >= 9 and < 13 ? tmp[i] : b[i];
             // Les pieds visent l'endroit prévu par la capture, même quand le corps se penche ou s'accroupit.
-            bool feet = dist < 24 && Force == null && Pose is Pose.Move or Pose.Talk or Pose.Phone or Pose.Wave; Vector3 aL = default, aR = default; Quaternion rL = default, rR = default; if (feet) { var f = Frame; Ankle(f, 13, out aL, out rL); Ankle(f, 17, out aR, out rR); } else { footW = 0; grade = 0; }
-            LeanIn(); if (dist < 40) Alive(dt); if (Grip != null && Pose == Pose.Sit) People.Grasp(q, Frame, hip, Grip); 
+            swing += dt; bool feet = dist < 24 && Force == null && swing > SwingTime && Pose is Pose.Move or Pose.Talk or Pose.Phone or Pose.Wave; Vector3 aL = default, aR = default; Quaternion rL = default, rR = default; if (feet) { var f = Frame; Ankle(f, 13, out aL, out rL); Ankle(f, 17, out aR, out rR); } else { footW = 0; grade = 0; }
+            LeanIn(); Swing(); if (dist < 40) Alive(dt); if (Grip != null && Pose == Pose.Sit) People.Grasp(q, Frame, hip, Grip); 
             if (armed != null || gunW > 0) HoldGun(dt);
             // Mains tendues vers une poignée ou vers quelqu'un.
             if (Hands != null) held = Hands; handW = Mathf.MoveToward(handW, Hands != null ? 1 : 0, dt * 6); if (handW > 0 && held != null) { Array.Copy(q, tmp, 21); People.Grasp(tmp, Frame, hip, held, false); float w = handW * handW * (3 - 2 * handW); for (int i = 1; i < 13; i++) q[i] = q[i].Slerp(tmp[i], w).Normalized(); }

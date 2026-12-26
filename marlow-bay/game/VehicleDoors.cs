@@ -41,7 +41,7 @@ namespace MarlowBay
         {
             bool any = false; for (int i = 0; i < 2; i++)
             {
-                if (swing[i] == 0 && ajar[i] == 0) continue; swing[i] = Mathf.MoveToward(swing[i], ajar[i], dt * (ajar[i] > swing[i] ? 3.2f : 4.2f)); if (swing[i] == 0 && ajar[i] == 0) Sfx.Thud(GlobalPosition, .5f); else any = true;
+                if (swing[i] == 0 && ajar[i] == 0) continue; if (swing[i] == 0) Sfx.TakeNear("dooropen", GlobalPosition, .45f, 30); swing[i] = Mathf.MoveToward(swing[i], ajar[i], dt * (ajar[i] > swing[i] ? 3.2f : 4.2f)); if (swing[i] == 0 && ajar[i] == 0) Sfx.TakeNear("doorshut", GlobalPosition, .65f, 35); else any = true;
                 if (gates[i] == null) Open(i); if (gates[i] != null) { float s = swing[i], e = s * s * (3 - 2 * s); gates[i].Rotation = new Vector3(0, (i == 0 ? -1 : 1) * Mathf.DegToRad(66) * e, 0); }
             }
             if (!any && (gates[0] ?? gates[1]) != null) Shut();

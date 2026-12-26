@@ -29,6 +29,7 @@ Version 0.13.0 · Godot 4.5 .NET (C#) · seul hors ligne ou jusqu'à 8 joueurs, 
 - **Quatre armes à feu**, vendues en armurerie. La police enquête, poursuit et riposte.
 - **Une police graduée** : contrôle routier et contravention pour une faute de conduite, sommations, reddition et menottes, puis barrages, herses et hélicoptère.
 - **Un circuit et un terrain de motocross** : courses contre cinq pilotes ou contre la montre, avec sortie d'autoroute dédiée. Un port à conteneurs, une marina et une fête foraine.
+- **Deux stades ouverts** : on entre sur la pelouse, on conduit le ballon, on tire, et le score s'affiche sur le tableau.
 - **Une conduite pensée pour le doigt** : une aide, que l'on peut couper, suit la route et ralentit avant les virages trop serrés.
 - **Des passants qui réagissent** : ils sautent de côté, lèvent les mains, s'attroupent, sortent leur parapluie.
 - **De vrais bruits de véhicules**, enregistrés sur de vraies machines, six radios de musique originale et un réglage pour chaque famille de sons.

@@ -57,7 +57,7 @@ namespace MarlowBay
         public void Sounds()
         {
             var s = g.Save; badge = "music"; var box = Open("Sound", "Drag a bar, or touch it where you want it."); page = "sound"; void Line(string n, float v, System.Action<float> set, string id) => Slide(box, n, v, x => { set(x); Sfx.Mix(s); }, id);
-            Line("Everything", s.Volume, x => s.Volume = x, "FadeAll"); Line("Music and radio", s.VolMusic, x => s.VolMusic = x, "FadeMusic"); Line("Engines", s.VolEngine, x => s.VolEngine = x, "FadeEngine"); Line("Rain, wind and sea", s.VolRain, x => s.VolRain = x, "FadeRain"); Line("Voices and effects", s.VolFx, x => s.VolFx = x, "FadeFx");
+            Line("Everything", s.Volume, x => s.Volume = x, "FadeAll"); Line("Music and radio", s.VolMusic, x => s.VolMusic = x, "FadeMusic"); Line("Engines", s.VolEngine, x => s.VolEngine = x, "FadeEngine"); Line("City, nature and weather", s.VolRain, x => s.VolRain = x, "FadeRain"); Line("Voices and effects", s.VolFx, x => s.VolFx = x, "FadeFx");
             box.AddChild(Row("Back", () => { g.SaveNow(false); Settings(); }));
         }
         /// <summary>Densité des rues : moins de monde, c'est aussi moins de travail pour l'appareil.</summary>
