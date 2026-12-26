@@ -2,13 +2,13 @@
 
 Un petit relais pour jouer **par Internet**. Sur le même Wi-Fi (ou le partage de connexion d'un téléphone), il est inutile : le téléphone de l'hôte fait le même travail.
 
-Il met en relation les joueurs qui ont le même code, huit au plus par partie. Il n'enregistre rien : ni compte, ni nom libre, ni adresse, ni partie. Quand le dernier joueur sort, la partie n'existe plus.
+Il met en relation les joueurs qui ont le même code, huit au plus par partie. Il arbitre aussi les travaux, les courses et les récompenses, propose les salons publics et tient les classements. Il ne garde ni compte, ni nom libre, ni adresse. Quand le dernier joueur sort, la partie n'existe plus. Les classements (surnom tiré du jeu et score) ne survivent à un redémarrage que si `DATA_DIR` désigne un dossier durable.
 
 ## Le mettre en ligne chez Render
 
 1. Créer un compte sur render.com, puis **New → Blueprint** et choisir ce dépôt. Le fichier `render.yaml` à la racine décrit tout.
 2. Quand le service est en marche, ouvrir son adresse : la page répond « Marlow Bay relay: running. »
-3. Dans le jeu, sur **chaque** téléphone : **Play online → Server**, taper cette adresse, puis **Save**. « Host over the Internet » apparaît.
+3. Dans le jeu, sur **chaque** appareil : **Play online → Server**, taper cette adresse, puis **Save**. « Host over the Internet » apparaît.
 
 Pour que les joueurs n'aient rien à taper, inscrire l'adresse dans `project.godot` (`[marlow] online/server`) avant de fabriquer l'APK et l'IPA.
 
@@ -32,6 +32,7 @@ Une adresse sans préfixe est jointe en connexion chiffrée (`wss://`). Pour un 
 | `PORT` | 8080 | Port d'écoute |
 | `MAX_ROOMS` | 100 | Parties en même temps |
 | `MAX_PER_ADDRESS` | 24 | Joueurs reliés depuis une même adresse |
+| `DATA_DIR` | aucun | Dossier où garder les classements |
 | `MAX_TRIES` | 30 | Entrées par minute depuis une même adresse |
 
 ## Vérifier

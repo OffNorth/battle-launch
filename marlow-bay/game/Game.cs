@@ -28,7 +28,8 @@ namespace MarlowBay
     public static class SaveFile
     {
         public static string Path = "user://save.json"; static string Backup => Path + ".bak";
-        public static SaveData Load() => Read(Path) ?? Read(Backup) ?? new SaveData();
+        public static SaveData Load() => Read(Path) ?? Read(Backup) ?? Fresh(); /// <summary>Partie neuve, complète : les listes attendues ont déjà leur taille.</summary>
+        public static SaveData Fresh() { var s = new SaveData(); s.Sanitize(); return s; }
         static SaveData Read(string p) { try { if (!FileAccess.FileExists(p)) return null; var d = JsonSerializer.Deserialize(FileAccess.GetFileAsString(p), SaveJson.Default.SaveData); return d != null && d.Sanitize() ? d : null; } catch (Exception e) { GD.PushWarning("Sauvegarde illisible : " + e.Message); return null; } }
         // La vie des habitants est volumineuse : fichier à part, écrit en arrière-plan pour ne pas figer l'image.
         static string LivesPath => Path + ".lives4"; static System.Threading.Tasks.Task writing;
@@ -135,11 +136,11 @@ namespace MarlowBay
         async void Remodel(int level)
         {
             async Task Frame() => await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); bool Gone() => !IsInstanceValid(this) || !IsInsideTree(); async Task<bool> Away(Task t) { while (!t.IsCompleted) { await Frame(); if (Gone()) return false; } if (t.IsFaulted) GD.PushError(t.Exception.InnerException?.ToString()); return !Gone(); }
-            Boarding.Finish(); SaveNow(false); ready = false; Hud.Close(); Input.Clear(); Hud.Visible = false; Hud.ProcessMode = ProcessModeEnum.Disabled; GetTree().Paused = true; GetViewport().Disable3D = true; var splash = Splash.Create(this); splash.Show(.05f, "Packing up the city"); await Frame(); await Frame(); if (Gone() || !await Away(World.Settle())) return;
+            bool lobby = Hud.AtHome; Boarding.Finish(); SaveNow(false); ready = false; Hud.Close(); Input.Clear(); Hud.Visible = false; Hud.ProcessMode = ProcessModeEnum.Disabled; GetTree().Paused = true; GetViewport().Disable3D = true; var splash = Splash.Create(this); splash.Show(.05f, "Packing up the city"); await Frame(); await Frame(); if (Gone() || !await Away(World.Settle())) return;
             Around.Clear(); Population.Emptying = true; World.Clear(); Population.Emptying = false; await Frame(); await Frame(); if (Gone() || !await Away(Task.Run(Tidy))) return; splash.Show(.2f, "Mixing the paint"); await Frame(); if (Gone()) return; Save.Quality = level; Art.SetRich(level > 0); splash.Show(.3f, "Paving the streets"); if (!await Away(Task.Run(World.Reckon))) return;
             foreach (int n in World.Raise()) { splash.Show(.35f + .4f * n / World3D.Steps, n < 3 ? "Planting the trees" : "Raising the skyline"); await Frame(); if (Gone()) return; }
             splash.Show(.8f, "Waking everyone up"); await Frame(); if (Gone()) return; Human.ForgetGuns(); Player.Look.Rearm(); Population.Redress(); Online.Redress(); Player.Look.WearMe(Save.Me); splash.Show(.88f, "Parking the cars"); foreach (int _ in Vehicle.Warm(Population, Population.Common)) { await Frame(); if (Gone()) return; } while (World.Fill(Player.Pos, 170)) { await Frame(); if (Gone()) return; }
-            if (!await Away(Task.Run(Tidy))) return; ApplySettings(); Hud.ProcessMode = ProcessModeEnum.Always; Hud.Visible = true; GetTree().Paused = false; GetViewport().Disable3D = false; ready = true; SaveNow(false); Hud.Toast("Graphics: " + Quality.Title(Save)); splash.Show(1, "Welcome"); for (int i = 0; i < 4; i++) { await Frame(); if (Gone()) return; } splash.QueueFree();
+            if (!await Away(Task.Run(Tidy))) return; ApplySettings(); Hud.ProcessMode = ProcessModeEnum.Always; Hud.Visible = true; GetTree().Paused = false; GetViewport().Disable3D = false; ready = true; SaveNow(false); Hud.Toast("Graphics: " + Quality.Title(Save)); splash.Show(1, "Welcome"); for (int i = 0; i < (lobby ? 12 : 4); i++) { await Frame(); if (Gone()) return; } if (lobby) Hud.Title(); splash.QueueFree();
         }
         /// <summary>Rend au système la mémoire de travail d'un chargement : plusieurs centaines de Mo, précieux sur téléphone.</summary>
         static void Tidy() { GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, true, true); }
@@ -180,10 +181,16 @@ namespace MarlowBay
         public string Prompt()
         {
             if (Boarding.Active || Player.Falling || Ending != Fate.None) return ""; if (Duty != null && (Duty.Working || Duty.Prompt() != null)) return Duty.Working ? "" : Duty.Prompt(); if (Heists.Prompt() is { } look) return look; if (Inn.Active) return Inn.Prompt(); if (Player.Lift is { } lift) return lift.IsAir && lift.Alt > 16 ? "BAIL" : lift.Speed < 6 && (!lift.IsAir || lift.Alt < 1.5f) ? "EXIT" : ""; if (Player.Car is { IsAir: true } a) return a.Alt < 1.2f && a.Speed < 5 ? "EXIT" : a.Alt > 16 ? "BAIL" : ""; if (Race.Offer != null) return "RACE"; if (Drift.Offer) return "DRIFT"; if (Player.Car != null) return MissionAt() != null ? "START" : ShopAt() is Lot g && g.Kind == LotKind.Garage ? "GARAGE" : "EXIT";
-            if (NeedsTalk()) return "TALK"; if (Online.Offer().f != null) return "RIDE"; if (MissionAt() != null) return "START"; if (Population.ClosestVehicle(Player.GlobalPosition, 2.6f) is { } near) return near.IsAir ? "FLY" : "DRIVE"; if (Garrison.Supplies) return "TAKE"; if (Population.Closest(Player.Pos, 2.6f) != null) return "TALK"; var s = ShopAt(); return s != null ? "ENTER" : Police.CanYield ? "GIVE UP" : "";
+            if (NeedsTalk()) return "TALK"; if (Online.Offer().f != null) return "RIDE"; if (MissionAt() != null) return "START"; if (AtDoor() != null) return "ENTER"; if (Population.ClosestVehicle(Player.GlobalPosition, 2.6f) is { } near) return near.IsAir ? "FLY" : "DRIVE"; if (Garrison.Supplies) return "TAKE"; if (Population.Closest(Player.Pos, 2.6f) != null) return "TALK"; var s = ShopAt(); return s != null ? "ENTER" : Police.CanYield ? "GIVE UP" : "";
         }
         bool NeedsTalk() => Runner.Active != null && Runner.Step.Kind == StepKind.Talk && P2.Distance(Player.Pos, Runner.Step.At) < Runner.Step.Radius;
         Mission MissionAt() { if (Runner.Active != null || Duty != null || Player.Speed > 4) return null; if (RandomEvent != null && P2.Distance(RandomEvent.Start, Player.Pos) < 6) return RandomEvent; foreach (var m in Missions) if (Available(m) && P2.Distance(m.Start, Player.Pos) < 6) return m; return null; }
+        /// <summary>La porte passe avant le passant ou la voiture qui la gêne : toujours pendant un travail, sinon si elle est nettement plus près.</summary>
+        Lot AtDoor()
+        {
+            var s = ShopAt(); if (s == null || Player.Car != null) return null; float d = P2.Distance(Player.Pos, s.Door); if (Duty != null) return d < 2.2f ? s : null;
+            return d < 1.2f && !(Population.Closest(Player.Pos, 2.6f) is { } b && P2.Distance(b.Pos, Player.Pos) < d + .3f) ? s : null;
+        }
         Lot ShopAt()
         {
             if (P2.Distance(City.Terminal.Door, Player.Pos) < 3.5f) return City.Terminal;
@@ -195,7 +202,7 @@ namespace MarlowBay
         {
             if (Boarding.Active || Player.Falling || Ending != Fate.None) return; if (Duty != null && Duty.Prompt() != null) { Duty.Use(); return; } if (Heists.Prompt() is { } look) { if (look != "") Heists.Use(); return; } if (Inn.Active) { Inn.Use(); return; } if (Player.Lift is { } lift) { if (lift.IsAir ? lift.Alt > 16 || lift.Alt < 1.5f && lift.Speed < 6 : lift.Speed < 6) Player.Hopoff(); else Hud.Toast(lift.IsAir ? "Too low to jump." : "Too fast to get out."); return; } if (Player.Car is { IsAir: true } a) { if (a.Alt < 1.2f && a.Speed < 5) { Cam.Interior = false; Boarding.Leave(); } else if (a.Alt > 16) BailOut(); else Hud.Toast("Land and stop first."); return; } if (NeedsTalk()) { Runner.TalkRequested = true; return; } if (Online.Offer() is { f: { } friend } seat) { Player.Hop(friend, seat.seat); Hud.Toast("Riding with " + friend.Title + "."); return; } var m = MissionAt(); if (m != null) { Hud.MissionCard(m, () => Begin(m)); return; }
             if (Race.Offer is { } track) { Hud.RaceMenu(track); return; } if (Drift.Offer) { Hud.DriftMenu(); return; } var s = ShopAt(); if (Player.Car != null) { if (s != null && s.Kind == LotKind.Garage && Player.Speed < 3) { Hud.Shop(s); return; } if (Player.Speed < 6) { Cam.Interior = false; Boarding.Leave(); } else Hud.Toast("Slow down first."); return; }
-            var v = Population.ClosestVehicle(Player.GlobalPosition, 2.6f); if (v != null) { EnterCar(v); return; } if (Garrison.Supplies) { Garrison.Take(); return; } var b = Population.Closest(Player.Pos, 2.6f); if (b != null) { b.Chat(Player.GlobalPosition); Hud.Talk(b.Who); return; } if (s != null) Visit(s); else if (Police.CanYield) Police.Yield();
+            if (AtDoor() is { } door) { Visit(door); return; } var v = Population.ClosestVehicle(Player.GlobalPosition, 2.6f); if (v != null) { EnterCar(v); return; } if (Garrison.Supplies) { Garrison.Take(); return; } var b = Population.Closest(Player.Pos, 2.6f); if (b != null) { b.Chat(Player.GlobalPosition); Hud.Talk(b.Who); return; } if (s != null) Visit(s); else if (Police.CanYield) Police.Yield();
         }
         /// <summary>Pousse la porte d'un lieu ; ceux qui n'ont pas d'intérieur, ou qui sont à vendre, gardent leur guichet.</summary>
         void Visit(Lot l) { bool mine = true; foreach (var p in Catalog.Properties) if (Home(p.Id) == l && l.Kind is LotKind.House or LotKind.Villa) mine = Save.Properties.Contains(p.Id); if (Doors.Opens(l.Kind) && mine) Inn.Enter(l); else Hud.Shop(l); }

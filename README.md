@@ -2,10 +2,10 @@
 
 [![iOS](https://github.com/OffNorth/battle-launch/actions/workflows/ios.yml/badge.svg)](https://github.com/OffNorth/battle-launch/actions/workflows/ios.yml)
 
-Jeu mobile 3D en monde ouvert pour **Android** et **iOS** : une ville en bord de mer où l'on se promène, conduit, vole,
+Jeu 3D en monde ouvert pour **Android**, **iOS** et **PC Windows**, qui jouent ensemble en ligne : une ville en bord de mer où l'on se promène, conduit, vole,
 travaille et s'attire des ennuis. Tout est original : ville, personnages, véhicules, marques, histoire et sons.
 
-Version 0.10.0 · Godot 4.5 .NET (C#) · seul hors ligne ou jusqu'à 8 joueurs, sans compte, sans publicité.
+Version 0.11.0 · Godot 4.5 .NET (C#) · seul hors ligne ou jusqu'à 8 joueurs, sans compte, sans publicité.
 
 ![Jet sur la piste de Fort Petrel](docs/jet.jpg)
 
@@ -21,7 +21,10 @@ Version 0.10.0 · Godot 4.5 .NET (C#) · seul hors ligne ou jusqu'à 8 joueurs, 
 - **3 200 habitants autonomes** : chacun a un métier, des besoins, des souvenirs et des relations, et décide seul de ses journées.
 - **Voitures, motos, camions, bus, bateau, avions et hélicoptères**, avec dégâts, circulation, aérodrome et parachute.
 - **Vol de voiture animé** : le conducteur est sorti du véhicule, les passagers s'enfuient.
-- **À plusieurs, jusqu'à 8** : on rejoint une partie avec un code, sur le même Wi-Fi ou par Internet avec un petit serveur.
+- **À plusieurs, jusqu'à 8, téléphones et PC mélangés** : braquages avec rôles, travaux d'équipe, courses, drift, niveaux, défis et classements. La vie en ligne a son argent et son garage ; l'histoire n'est jamais touchée.
+- **Drift** à Ebisu Minami, circuit de montagne : score, enchaînements, tandems, championnat, fantôme, et un atelier complet pour préparer sa voiture.
+- **Une ville qui vit sans vous** : accrochages, contrôles, rassemblements de voitures, courses de rue à rejoindre.
+- **Des lieux où entrer** : cafés, banque, boutiques, casino (monnaie du jeu), boîte de nuit ; un créateur de personnage ; des braquages à préparer.
 - **Fort Petrel**, base militaire gardée : jet, hélicoptères armés, véhicules et caisse d'armes.
 - **Quatre armes à feu**, vendues en armurerie. La police enquête, poursuit et riposte.
 - **Une police graduée** : contrôle routier et contravention pour une faute de conduite, sommations, reddition et menottes, puis barrages, herses et hélicoptère.
@@ -30,13 +33,14 @@ Version 0.10.0 · Godot 4.5 .NET (C#) · seul hors ligne ou jusqu'à 8 joueurs, 
 - **Des passants qui réagissent** : ils sautent de côté, lèvent les mains, s'attroupent, sortent leur parapluie.
 - **Des gestes issus de vraies captures de mouvement** : on saute, on roule après une grande chute, on se penche dans les virages, les pieds suivent la pente.
 - **Missions, petits boulots, magasins, logements, jour, nuit et météo.**
-- **Quatre niveaux de graphismes**, et un réglage automatique qui cherche le plus beau niveau que le téléphone tient.
+- **Six niveaux de graphismes**, de Potato à Cinematic, et un réglage automatique qui cherche le plus beau niveau que l'appareil tient.
 
 ## Installer
 
 | Appareil | Ce qu'il faut | Où le trouver |
 |---|---|---|
 | Android 7 ou plus, 64 bits | `MarlowBay.apk` | Il n'est pas dans le dépôt : demandez-le ou fabriquez-le (voir plus bas). |
+| PC, Windows 10 ou 11, 64 bits | `MarlowBay-PC.zip`, à dézipper | Il n'est pas dans le dépôt : demandez-le ou fabriquez-le. |
 | iPhone, iPad, iOS 15 ou plus | `MarlowBay.ipa`, à signer soi-même | Page [Actions](https://github.com/OffNorth/battle-launch/actions/workflows/ios.yml), dernier passage réussi, fichier **MarlowBay-iOS**. |
 
 Apple refuse les applications non signées. Pour l'iPhone, il faut donc signer l'IPA avec son propre identifiant Apple, par exemple avec
@@ -53,6 +57,7 @@ Sideloadly ou AltStore (gratuit, à refaire tous les 7 jours). Les étapes sont 
 | Face à la police | S'arrêter et attendre pour un contrôle ; GIVE UP pour se rendre. |
 | En voiture | Volant au pouce, flèches ou inclinaison (Menu > Settings > Steering). GAS, BRAKE, DRIFT, VIEW, EXIT. |
 | En hélicoptère | UP et DOWN pour l'altitude, rond de gauche pour avancer et tourner. |
+| Sur PC | Clavier et souris, ou manette : tout est écrit dans Settings > Controls. |
 | En avion | GAS, puis rond vers l'arrière pour décoller. Vers l'avant pour piquer, sur les côtés pour virer. |
 
 ## Jouer à plusieurs
@@ -62,8 +67,8 @@ MENU, puis **Play online**.
 - **Même Wi-Fi ou partage de connexion** : un joueur choisit *Host on Wi-Fi* et lit son code, les autres le tapent dans *Join with a code*. Aucun serveur.
 - **Par Internet** : il faut mettre en ligne le petit [serveur](marlow-bay/server/README.md), puis donner son adresse au jeu.
 
-On se voit à pied, au volant et en vol. On peut monter avec un ami, prendre sa voiture, le rejoindre d'une touche, lui parler avec des phrases
-toutes faites, et se tirer dessus si l'hôte l'autorise. Les passants, la circulation, la police et les missions restent propres à chaque téléphone.
+Android, iPhone et PC entrent dans les mêmes parties. On se voit à pied, au volant et en vol. On peut monter avec un ami, prendre sa voiture, le rejoindre d'une touche, lui parler avec des phrases
+toutes faites, et se tirer dessus si l'hôte l'autorise. Les travaux et les courses se jouent ensemble depuis *Jobs and races*. Les passants et la circulation restent propres à chaque appareil.
 Le jeu n'utilise le réseau que dans ce menu.
 
 ## Fabriquer le jeu
@@ -76,6 +81,7 @@ cd marlow-bay
 tools/autotest.sh /tmp/essai         # le jeu se joue tout seul et contrôle le résultat
 tools/online.sh /tmp/essai wifi       # deux jeux complets jouent ensemble
 tools/apk.sh                         # APK Android signé, avec sa propre clé
+tools/pc.sh                          # version Windows (modèle d'export Windows de Godot)
 tools/ipa.sh                         # IPA iOS non signé, sur un Mac avec Xcode
 ```
 
@@ -91,7 +97,10 @@ Sans Mac, l'IPA est fabriqué par GitHub Actions ([`ios.yml`](.github/workflows/
 
 ## Limites connues
 
-- Le jeu à plusieurs a été essayé entre deux jeux sur une même machine, pas encore entre deux vrais téléphones.
+- Le jeu à plusieurs a été essayé entre deux jeux sur une même machine, dont un sous Windows (Wine), pas encore entre de vrais appareils.
+- La version PC a été essayée sous Wine, sans carte graphique ; pas encore sur un vrai Windows. Elle n'est pas signée.
+- Ni discussion vocale, ni comptes, ni sauvegarde en ligne. Le serveur arbitre les parties, mais l'argent reste enregistré sur l'appareil.
+- Le jeu par Internet demande de mettre le serveur en ligne soi-même.
 - La conduite est réglée sur des mesures et des essais automatiques, pas encore au doigt sur un téléphone ; la commande par inclinaison n'a été essayée qu'avec un capteur simulé.
 - La version iOS n'a pas encore été essayée sur un vrai iPhone.
 - Les tests automatiques ne jouent en entier que la première des 22 missions.

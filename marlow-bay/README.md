@@ -1,7 +1,7 @@
 # Marlow Bay
 
-Jeu mobile 3D en monde ouvert, original (ville, personnages, véhicules, histoire et sons inventés pour ce projet).
-Moteur : Godot 4.5 .NET (C#). Cible : Android 7 ou plus, processeur 64 bits (arm64).
+Jeu 3D en monde ouvert, original (ville, personnages, véhicules, histoire et sons inventés pour ce projet).
+Moteur : Godot 4.5 .NET (C#). Android 7 ou plus (arm64), iPhone et iPad (iOS 15 ou plus), PC Windows 64 bits. Les trois jouent ensemble en ligne.
 
 ## Installer sur un téléphone
 
@@ -21,7 +21,20 @@ Apple n'accepte que des applications signées, et cet IPA ne l'est pas. Il faut 
 - avec un ordinateur et Sideloadly ou AltStore : gratuit, à refaire tous les 7 jours ;
 - ou avec Xcode sur un Mac et un compte développeur Apple payant : valable un an, et nécessaire pour l'App Store ou TestFlight.
 
+## Installer sur un PC
+
+Windows 10 ou 11, 64 bits. Dézipper `MarlowBay-PC.zip`, garder ensemble tous les fichiers du dossier, lancer `MarlowBay.exe`. Le programme n'est pas
+signé : Windows peut afficher « Windows a protégé votre ordinateur » ; **Informations complémentaires**, puis **Exécuter quand même**. Pour héberger une
+partie sur le Wi-Fi, accepter la demande du pare-feu (réseaux privés).
+
+## Histoire et vie en ligne
+
+L'écran d'accueil propose l'histoire (hors ligne) ou le jeu en ligne. Ce sont deux vies séparées : argent, garage, niveau et missions de l'une ne
+touchent jamais l'autre.
+
 ## Jouer à plusieurs (8 au plus)
+
+Android, iPhone et PC entrent dans les mêmes parties ; la liste des joueurs indique l'appareil de chacun.
 
 **Sur le même Wi-Fi, ou sur le partage de connexion d'un des téléphones :**
 
@@ -33,16 +46,29 @@ Certains Wi-Fi publics (hôtel, école) empêchent les appareils de se parler : 
 
 **Par Internet :** voir [`server/README.md`](server/README.md).
 
-Bouton **SAY** : phrases toutes faites. **RIDE** : monter avec un ami. Dans le menu : *Go to…* pour le rejoindre, *Name* pour tirer un autre surnom,
-*Look* pour changer d'allure. L'hôte choisit si les joueurs peuvent se blesser.
+Bouton **SAY** : phrases toutes faites. **RIDE** : monter avec un ami. Dans le menu : *Go to…* pour le rejoindre, *Name* pour tirer un autre surnom.
+L'hôte choisit si les joueurs peuvent se blesser.
 
-| Partagé entre les joueurs | Propre à chaque téléphone |
+**Jobs and races**, dans le menu en ligne :
+
+- travaux d'équipe à 2-4 (fuite, convoi, livraisons, évasion) et braquages jusqu'à 5, avec rôles, approche et partage du butin ;
+- courses à 6 au plus (rue, circuit, accélération, montagne, endurance, équipes, contre la montre, tracé libre), avec limite de classe ; drift seul, en équipe ou en duel ; coupe en trois manches ;
+- réapparition, relève d'un coéquipier à terre, retour dans la partie après une coupure, mode spectateur ;
+- niveau, réputation, défis du jour et de la semaine, saison, équipes, amis, classements.
+
+Par Internet s'ajoutent les salons publics, la recherche rapide et les classements communs. Le serveur arbitre les parties : il calcule l'avancement,
+le classement et qui a droit à une récompense, une seule fois. L'argent lui-même reste enregistré sur l'appareil du joueur.
+
+Ce qui n'existe pas : discussion vocale, comptes et sauvegarde en ligne, paris entre joueurs.
+
+| Partagé entre les joueurs | Propre à chaque appareil |
 |---|---|
-| Joueurs, tenues, véhicules conduits ou laissés, avions, tirs, explosions | Passants, circulation, police, missions |
-| Heure, météo, feux de circulation (ceux de l'hôte) | Argent, achats, sauvegarde |
+| Joueurs, allure, véhicules préparés, avions, tirs, explosions, police qui poursuit | Passants, circulation, missions de l'histoire |
+| Heure, météo, feux de circulation (ceux de l'hôte), travaux en commun | Argent, achats, sauvegarde |
 
 `core/Relay.cs` met les joueurs en relation, `core/Snap.cs` décrit et lisse les mouvements, `game/Online.cs` fait le lien avec la ville. Les messages
-reçus sont vérifiés (taille, bornes, débit). Aucun texte libre ne circule : ni nom réel, ni discussion, ni donnée personnelle.
+reçus sont vérifiés (taille, bornes, débit). `core/Contracts.cs`, `core/Match.cs` et `core/Umpire.cs` portent les travaux et l'arbitrage, communs au jeu et au
+serveur. Le texte libre n'est possible que dans une partie privée ; ailleurs, seulement des phrases toutes faites. Aucun nom réel ne circule.
 
 ## Commandes
 
@@ -62,8 +88,17 @@ reçus sont vérifiés (taille, bornes, débit). Aucun texte libre ne circule : 
 
 À plus de 16 m de haut, EXIT devient BAIL : saut en parachute, dirigé avec le rond.
 
-Sur ordinateur : ZQSD (position WASD), Maj, Espace, E (action), V (vue), F (tir), Échap (menu), souris = doigt. En vol : Espace pour
-la puissance ou monter, Maj pour réduire ou descendre.
+**Sur PC** (liste complète dans **Settings → Controls**, qui suit le clavier ou la manette) :
+
+| Action | Clavier et souris | Manette |
+|---|---|---|
+| Marcher, conduire | ZQSD (position WASD) ou flèches | stick gauche, RT, LT |
+| Regarder, viser, tirer | souris, clic droit, clic gauche | stick droit, LT, RT |
+| Action, courir, sauter ou frein à main | E, Maj, Espace | X, RB, A |
+| Mode glisse, vue, arme | G, V, molette | Y, clic du stick droit, Y |
+| Téléphone, carte, parler, menu | Tab, M, T, Échap | croix bas, Back, croix haut, Start |
+
+F11 : plein écran ou fenêtre. À la manette, le stick gauche déplace le pointeur dans les menus et A valide.
 
 ## Ce qu'il y a dans le jeu
 
@@ -93,8 +128,20 @@ la puissance ou monter, Maj pour réduire ou descendre.
   contre la montre, gratuit ; véhicule prêté si besoin. Le circuit a sa sortie d'autoroute (**Speedway Interchange**), annoncée par panneaux
   dans les deux sens, comme les autres échangeurs.
 - Gull Harbor Terminal (port à conteneurs), Seacliff Marina (bateau à prendre au ponton), Northcape Fair (fête foraine), avec leur personnel.
+- Ebisu Minami, dans la montagne : circuit de drift inspiré du tracé japonais, avec tribunes et garages. Score par angle, vitesse, durée et enchaînements ;
+  passages notés, tandems, championnat, contre-la-montre contre son propre fantôme, zones de drift sur les routes. Appel du pied, frein à main ou
+  embrayage (lâcher puis reprendre les gaz) lancent la glisse.
+- Atelier : moteur, turbo, boîte, différentiel, transmission, pneus, freins, poids, suspension, carrosserie, aileron, jantes, peinture, motifs, néons.
+  Les pièces changent la conduite, l'allure et le bruit ; banc de puissance.
+- Intérieurs : cafés, restaurants, épiceries, banque, vêtements, coiffeur, commissariat, salle de sport, garage, concession, armurerie, boîte de nuit,
+  chambres et casino (monnaie du jeu seulement).
+- Créateur de personnage : corps, visage, coiffure, tatouages, vêtements.
+- Braquages préparés : repérage, matériel, équipe, approche, puis le coup. Tout y est inventé, sous forme de petits jeux.
+- La ville vit sans le joueur : accrochages avec secours et curieux, contrôles routiers, rassemblements de voitures le soir (la vôtre peut être notée),
+  courses de rue que l'on peut rejoindre, habitués qui glissent à Minami.
+- Téléphone (menu ou Tab) : carte, taxi, travaux, braquages, sorties, garage, banque, sac, gens, nouvelles, profil. Toucher la carte pose un repère.
 - Missions, événements aléatoires, magasins, achats, garage, logements, revenus.
-- Jour, nuit et météo ; sauvegarde locale automatique ; 4 niveaux de graphismes et résolution dynamique.
+- Jour, nuit et météo ; sauvegarde locale automatique ; 6 niveaux de graphismes et résolution dynamique.
 
 ## L'IA des habitants
 
@@ -139,13 +186,18 @@ libres, préparées par `tools/assets/` et rangées dans `assets/` :
 | Corps, visages, cheveux, vêtements | MakeHuman (éléments système) et données MPFB | CC0 |
 | Animations | Quaternius, Universal Animation Library 1 et 2 | CC0 |
 | Police de l'interface | Barlow Semi Condensed (Fontsource) | OFL 1.1, texte dans `assets/fonts/OFL.txt` |
+| Police des panneaux japonais | Noto Sans JP (extrait) | OFL 1.1 |
+| Tracé d'Ebisu Minami | © les contributeurs d'OpenStreetMap | ODbL |
+| Relief autour du circuit | 国土地理院 (Autorité japonaise de l'information géospatiale) | conditions du site GSI |
 | Gestes et démarches | Carnegie Mellon, base de capture de mouvement (mocap.cs.cmu.edu) | usage libre |
 
 ## Niveaux de graphismes
 
+- **Potato** : Low en plus léger encore (vue plus courte, moins de monde, image calculée à moitié, voitures voisines muettes), pour les vieux appareils.
 - **Low** : modèles et couleurs d'origine, les plus légers.
 - **Medium, High, Ultra** : matières photographiées, éclairage calculé, personnages détaillés ; la distance de vue, les ombres
   et le nombre d'habitants et de voitures augmentent avec le niveau.
+- **Cinematic** : Ultra avec une vue, des ombres et une foule encore plus grandes, et un rendu de film. Pour un PC solide ou des photos.
 
 **Best for this phone** (réglage de départ) cherche tout seul : il monte d'un cran quand tout est fluide depuis 40 secondes et qu'il reste assez de
 mémoire, redescend si l'image peine ou si la mémoire manque, et retient la limite trouvée (`core/Tuner.cs`). Choisir un niveau précis l'arrête.
@@ -168,8 +220,11 @@ tools/autotest.sh /tmp/essai render  # idem avec captures d'écran (Xvfb)
 PARTS=m tools/autotest.sh /tmp/essai # seulement les animations (gestes, sauts, pieds sur la pente)
 PARTS=c tools/autotest.sh /tmp/essai # seulement la conduite (pouce simulé, murs, trottoirs, commandes)
 PARTS=p tools/autotest.sh /tmp/essai # seulement le coût des calculs, mesuré sur l'ordinateur et non sur un téléphone
+PARTS="j t i b k o e w" tools/autotest.sh /tmp/essai # drift, atelier, intérieurs, personnage, braquages, salons, vie de la ville, PC
+EXTRA=--blind FPS=30 PARTS=e tools/autotest.sh /tmp/essai render # captures rapides : ne dessine que les images gardées
 tools/online.sh /tmp/essai wifi      # deux jeux complets jouent ensemble (net : par le serveur)
 tools/apk.sh                         # APK signé dans build/
+tools/pc.sh                          # version Windows dans build/MarlowBay-PC.zip
 tools/ipa.sh                         # IPA non signé dans build/ (sur un Mac avec Xcode)
 ```
 

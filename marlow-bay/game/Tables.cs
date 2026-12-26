@@ -37,7 +37,7 @@ namespace MarlowBay
         void Jack() { if (jack.State == Hand.Done) { note = jack.Result; owed = jack.Paid; Settle(); } }
         public void Act(string what)
         {
-            if (spinT > 0) return; switch (what) { case "hit": jack.Hit(); Sfx.Flick(); Jack(); break; case "stand": jack.Stand(); Sfx.Flick(); Jack(); break; case "double": if (Bet(stake)) { jack.Double(); Sfx.Flick(); Jack(); } break; case "call": if (Bet(stake * 2)) { poker.Call(); Sfx.Flick(); note = poker.Result; owed = poker.Paid; Settle(); } break; case "fold": poker.Fold(); note = poker.Result; break;
+            if (spinT > 0 || what != "wheel" && (id == "holdem" ? poker.State : jack.State) != Hand.Playing) return; switch (what) { case "hit": jack.Hit(); Sfx.Flick(); Jack(); break; case "stand": jack.Stand(); Sfx.Flick(); Jack(); break; case "double": if (Bet(stake)) { jack.Double(); Sfx.Flick(); Jack(); } break; case "call": if (Bet(stake * 2)) { poker.Call(); Sfx.Flick(); note = poker.Result; owed = poker.Paid; Settle(); } break; case "fold": poker.Fold(); note = poker.Result; break;
                 case "wheel": if (!DailyWheel.Ready(g.Save)) { note = "One spin a day. Come back tomorrow."; break; } prize = DailyWheel.Spin(g.Save, rng); to = prize; Spin(4, () => { var (name, money) = DailyWheel.Slices[prize]; note = "You win " + name + "!"; if (money > 0) g.Economy.Earn(money, "Prize wheel"); else { g.Save.Food = 100; } Sfx.Chime(); }); break; } Lay();
         }
         public override void _Process(double d)
