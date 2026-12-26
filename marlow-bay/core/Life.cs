@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace MarlowBay.Core
 {
     /// <summary>Ce que l'on voit dans l'assiette ou le verre.</summary>
-    public enum Plate { Cup, Glass, Bottle, Burger, Fish, Soup, Salad, Pasta, Cake, Croissant, Sandwich, Cocktail, Can, Snack, Rice }
+    public enum Plate { Cup, Glass, Bottle, Burger, Fish, Soup, Salad, Pasta, Cake, Croissant, Sandwich, Cocktail, Can, Snack, Rice, Pizza }
 
     /// <summary>Un plat ou une boisson : prix, effet sur la faim, la forme et la santé.</summary>
     public sealed class Dish
@@ -23,10 +23,13 @@ namespace MarlowBay.Core
             new[] { new Dish("burger", "House burger", 15, 58, 4, 22, Plate.Burger, 0xB87333), new Dish("pasta", "Tomato pasta", 14, 54, 5, 22, Plate.Pasta, 0xD2452E), new Dish("soup", "Soup of the day", 9, 34, 5, 18, Plate.Soup, 0xD98A2B), new Dish("brownie", "Brownie", 7, 24, 5, 4, Plate.Cake, 0x4A2A1C), new Dish("lemonade", "Lemonade", 4, 8, 7, 4, Plate.Glass, 0xF5E28A) },
             new[] { new Dish("ramen", "Shoyu ramen", 13, 60, 8, 24, Plate.Soup, 0x9C5A2A), new Dish("curry", "Curry rice", 13, 58, 6, 22, Plate.Rice, 0x8A4E1E), new Dish("greens", "Sesame greens", 8, 22, 4, 16, Plate.Salad, 0x4F8A36), new Dish("mochi", "Matcha cake", 7, 22, 6, 5, Plate.Cake, 0x8FAE4A), new Dish("oolong", "Oolong tea", 3, 3, 12, 4, Plate.Cup, 0x8A5A2A) },
         };
+        /// <summary>Style des tables italiennes : elles servent la carte de la pizzeria.</summary>
+        public const int Pizza = 9000;
+        static readonly Dish[] PizzaList = { new Dish("margherita", "Pizza Margherita", 9, 56, 5, 20, Plate.Pizza, 0xD2452E), new Dish("cheese4", "Four Cheese Pizza", 12, 64, 5, 22, Plate.Pizza, 0xF0D28A), new Dish("redpepper", "Red Pepper Pizza", 11, 58, 6, 22, Plate.Pizza, 0xB8382A), new Dish("ragu", "Ragu pasta", 11, 54, 5, 22, Plate.Pasta, 0xA8452E), new Dish("tiramisu", "Tiramisu", 6, 22, 12, 5, Plate.Cake, 0x6A4630), new Dish("lemonsoda", "Lemon soda", 3, 7, 8, 3, Plate.Glass, 0xF5E28A), new Dish("espresso", "Espresso", 2, 2, 16, 0, Plate.Cup, 0x3A2216) };
         static readonly Dish[] BarList = { new Dish("tonic", "Tonic and lime", 6, 3, 9, 2, Plate.Glass, 0xDCEFD0), new Dish("sunset", "Alcohol-free Sunset", 9, 8, 10, 3, Plate.Cocktail, 0xF26A3A), new Dish("cola", "Marlow Cola", 4, 7, 11, 0, Plate.Can, 0xC2342B), new Dish("nuts", "Salted nuts", 5, 16, 1, 3, Plate.Snack, 0xB98A4E) };
         static readonly Dish[] ShopList = { new Dish("roll", "Egg sandwich", 5, 30, 2, 10, Plate.Sandwich, 0xE9D7A0), new Dish("crisps", "Bag of crisps", 3, 16, 0, 0, Plate.Snack, 0xE0A030), new Dish("can", "Marlow Cola", 2, 6, 11, 0, Plate.Can, 0xC2342B), new Dish("coffee", "Canned coffee", 3, 3, 18, 0, Plate.Can, 0x5A3A22), new Dish("spring", "Spring water", 1, 1, 5, 3, Plate.Bottle, 0xBFE0EC) };
         /// <summary>La carte d'un lieu ; vide s'il ne sert rien.</summary>
-        public static Dish[] For(LotKind k, int style) => k switch { LotKind.Cafe => CafeList, LotKind.Restaurant => Kitchens[Math.Abs(style) % 3], LotKind.Nightclub or LotKind.Casino or LotKind.Hotel => BarList, LotKind.Shop or LotKind.Market or LotKind.Gas or LotKind.Mall => ShopList, _ => Array.Empty<Dish>() };
+        public static Dish[] For(LotKind k, int style) => k switch { LotKind.Cafe => CafeList, LotKind.Restaurant => style == Pizza ? PizzaList : Kitchens[Math.Abs(style) % 3], LotKind.Nightclub or LotKind.Casino or LotKind.Hotel => BarList, LotKind.Shop or LotKind.Market or LotKind.Gas or LotKind.Mall => ShopList, _ => Array.Empty<Dish>() };
         /// <summary>Ce que l'on emporte : consommé tout de suite, debout.</summary>
         public static bool ToGo(LotKind k) => k is LotKind.Shop or LotKind.Market or LotKind.Gas or LotKind.Mall;
     }

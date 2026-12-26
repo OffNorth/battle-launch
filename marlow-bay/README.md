@@ -139,6 +139,7 @@ F11 : plein écran ou fenêtre. À la manette, le stick gauche déplace le point
 - Atelier : moteur, turbo, boîte, différentiel, transmission, pneus, freins, poids, suspension, carrosserie, aileron, jantes, peinture, motifs, néons.
   Les pièces changent la conduite, l'allure et le bruit ; banc de puissance.
 - Neon Quarter : quartier de tours et d'écrans lumineux au nord-est, relié par Neon Way ; quatre personnages invités s'y promènent (aussi dans Skins → Guests)
+- Little Verona : quartier de briques à l'ouest, sept rues, cent commerces où l'on entre, relié par Verona Road ; Nonna Lucia, sa pizzeria, a la vraie salle du modèle (comptoir, cuisine, banquettes, rue visible par la vitrine)
 - Big Gull Burgers : restauration rapide avec bornes de commande, dans un restaurant sur trois
 - Cape Speedway : trois niveaux, grille de huit, coupe en trois manches, réparation aux stands, contresens signalé
 - Voltige : looping manche tenu en arrière ; bouton EASY/STUNT (touche G, bouton Y de la manette) pour tonneaux, vol sur le dos et décrochage. Les hélicoptères restent stables
@@ -222,6 +223,7 @@ libres, préparées par `tools/assets/` et rangées dans `assets/` :
 | Personnage invité « City girl » | [Lowpoly casual girl - Game character](https://sketchfab.com/3d-models/lowpoly-casual-girl-game-character-dca00a109a6a40bf86219c39d48a3a52), par maryssoul24, modifié | CC BY 4.0 |
 | Quartier néon | [Cyberpunk City](https://sketchfab.com/3d-models/cyberpunk-city-3f24e5c5bf924f46b30d9a392afa9624), par mortalityrexotable, allégé ; publicités et enseignes remplacées par des inventées | CC BY 4.0 |
 | Station de métro et rame | [Metro](https://sketchfab.com/3d-models/metro-b2017b6b23844e79a72b473b516a577e), par Elbolillo, affiches, plan et automates redessinés | CC BY 4.0 |
+| Quartier Little Verona et pizzeria | [Pizzeria](https://sketchfab.com/3d-models/pizzeria-82bd5312fe3c45f1ae4a6e93fe9dc89c), par Elbolillo, enseignes et affiches redessinées, géométrie regroupée et allégée | CC BY 4.0 |
 | Mobilier du restaurant Big Gull | [Vkusno i Tochka asset pack part 2](https://sketchfab.com/3d-models/vkusno-i-tochka-asset-pack-part-2-5fb7dca4f67f42bba94b148371c5326e), par PepeGames, marque retirée, écrans redessinés | CC BY 4.0 |
 | Peaux non humaines, oreilles de félin | Bobby_03, SpreadCore, ReiziBarrientos, Sonntag78, Naim Abbassi, TitleKnown (communauté MakeHuman), modifiées | CC0 |
 | Animations | Quaternius, Universal Animation Library 1 et 2 | CC0 |

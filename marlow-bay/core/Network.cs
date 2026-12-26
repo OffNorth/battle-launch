@@ -12,8 +12,8 @@ namespace MarlowBay.Core
         static readonly float[] Halves = { 3.3f, 3.2f, 5.2f, 7.6f, 11.4f, 3.6f, 10.6f }, Walks = { 1.2f, 2f, 3.5f, 3.6f, 4.2f, 1.4f, 2f }, Speeds = { 14, 8, 12.5f, 14.5f, 16, 17, 29 };
         static readonly float[][] Offsets = { new[] { 1.7f }, new[] { 1.6f }, new[] { 1.75f }, new[] { 5.5f, 1.95f }, new[] { 7.25f, 3.95f }, new[] { 0f }, new[] { 6.4f, 2.9f } };
         /// <summary>`Seed` : numéro stable pour tirer au sort le bâti et le mobilier ; une route ajoutée plus tard ne change rien ailleurs. `Fresh` : route de ce genre.</summary>
-        public int Seed; public bool Fresh, Late; /// <summary>Vague de construction : 0 d'origine, 1 raccordements, 2 l'île et ses ponts.</summary>
-        public int Wave => Late ? 2 : Fresh ? 1 : 0;
+        public int Seed; public bool Fresh, Late, Last; /// <summary>Vague de construction : 0 d'origine, 1 raccordements, 2 l'île et ses ponts, 3 Little Verona, dont le bâti est à part.</summary>
+        public int Wave => Last ? 3 : Late ? 2 : Fresh ? 1 : 0;
         /// <summary>Route de montagne goudronnée : plus large, avec des lignes peintes.</summary>
         public bool Tar; /// <summary>Rue de terre battue, bordée de maisons.</summary>
         public bool Raw;
@@ -218,7 +218,7 @@ namespace MarlowBay.Core
 
         static void Finish()
         {
-            for (int i = 0; i < Roads.Count; i++) Roads[i].Id = i; foreach (var r in Roads) r.Fresh |= Nodes[r.A].Fresh; int seed = 0; for (int wave = 0; wave < 3; wave++) foreach (var r in Roads) if (r.Wave == wave) r.Seed = seed++;
+            for (int i = 0; i < Roads.Count; i++) Roads[i].Id = i; foreach (var r in Roads) r.Fresh |= Nodes[r.A].Fresh; int seed = 0; for (int wave = 0; wave < 4; wave++) foreach (var r in Roads) if (r.Wave == wave) r.Seed = seed++;
             var arms = new List<Arm>[Nodes.Count]; for (int i = 0; i < arms.Length; i++) arms[i] = new List<Arm>();
             foreach (var r in Roads) { float q = Math.Min(14, r.Length / 3); var a = r.At(q) - r.P[0]; var b = r.At(r.Length - q) - r.P[r.P.Length - 1]; arms[r.A].Add(new Arm { R = r, Fwd = true, Angle = (float)Math.Atan2(a.Z, a.X) }); arms[r.B].Add(new Arm { R = r, Fwd = false, Angle = (float)Math.Atan2(b.Z, b.X) }); }
             foreach (var n in Nodes) { var l = arms[n.Id]; l.Sort((x, y) => x.Angle.CompareTo(y.Angle)); n.Arms = l.ToArray(); if (n.Arms.Length > 0) Join(n); }

@@ -15,8 +15,8 @@ namespace MarlowBay
         {
             yield return .5; Calm(); g.Weather.Force(Weather.Clear); g.Clock.Hour = 12; g.Save.Money = 20000; var inn = g.Inn; void Hour(float h) { g.Clock.Advance((h - g.Clock.Hour + 24) % 24); g.Society.Tick(g.Clock.Total, g.Society.People.Count); }
             void At(Vector3 local) { g.Player.Teleport(inn.Now.ToGlobal(local + Vector3.Up * .1f)); } Room.Spot Spot(string label) => inn.Now.Spots.FirstOrDefault(s => s.Label == label); bool Used(string label) { var s = Spot(label); if (s == null) return false; At(s.At); if (inn.Prompt() != label) return false; inn.Use(); return true; }
-            // Chaque genre de lieu : on entre par la rue, on tient debout, rien ne bloque le passage, on ressort au même endroit.
-            var kinds = Enum.GetValues<LotKind>().Where(Doors.Opens).ToArray(); int seen = 0; string bad = ""; foreach (var kind in kinds)
+            // Chaque genre de lieu : on entre par la rue, on tient debout, rien ne bloque le passage, on ressort au même endroit. Le métro, sur trois niveaux et plus long qu'une salle, a son propre essai (partie J).
+            var kinds = Enum.GetValues<LotKind>().Where(k => Doors.Opens(k) && k != LotKind.Metro).ToArray(); int seen = 0; string bad = ""; foreach (var kind in kinds)
             {
                 foreach (var l in g.City.Lots.Where(x => x.Kind == kind).Take(2))
                 {

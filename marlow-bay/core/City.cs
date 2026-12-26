@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace MarlowBay.Core
 {
-    public enum District { Countryside, Residential, Downtown, Shopping, Nightlife, Port, Villas, River, Industrial, OldTown, Campus, Greens, Cay, Rust }
+    public enum District { Countryside, Residential, Downtown, Shopping, Nightlife, Port, Villas, River, Industrial, OldTown, Campus, Greens, Cay, Rust, Brick }
     public enum LotKind { House, Villa, Tower, Office, Shop, Mall, Restaurant, Gas, Nightclub, Warehouse, Farm, Park, Police, Hospital, Garage, Clothes, Dealership, Apartment, Factory, School, Library, Gym, Cinema, Stadium, Market, Cafe, Hotel, Museum, Beach, Armory, Airfield, Bank, Casino, Barber, Metro }
 
     /// <summary>Terrain bâti ou aménagé : un rectangle plat, posé le long d'une rue et tourné vers elle.</summary>
@@ -24,6 +24,8 @@ namespace MarlowBay.Core
         /// <summary>Rue de la façade : tronçon, abscisse, côté (+1 à droite en allant de A vers B).</summary>
         public Road Road; public float S; public int Side;
         public int Style;
+        /// <summary>Murs, enseigne et volumes durs déjà dans un modèle : le décor ne dessine rien ici.</summary>
+        public bool Built;
         /// <summary>Lieu à ciel ouvert, sans bâtiment.</summary>
         public bool Open => Kind == LotKind.Park || Kind == LotKind.Beach;
         /// <summary>Porte, point du trottoir devant elle, et point de la file la plus proche où s'arrête une voiture.</summary>
@@ -116,7 +118,7 @@ namespace MarlowBay.Core
             foreach (var b in Blocks) { for (int k = 0; k < 9 && !b.Land; k++) b.Land = Map.Relief(b.Center + new P2((k % 3 - 1) * Size * .5f, (k / 3 - 1) * Size * .5f)) > Map.Sea - 2.5f; }
             foreach (var k in Map.Decks) for (float x = k.X0; x <= k.X1 + 59; x += 60) for (float z = k.Z0; z <= k.Z1 + 59; z += 60) { var b = BlockAt(new P2(Math.Min(x, k.X1), Math.Min(z, k.Z1))); if (b != null) b.Land = true; }
             foreach (var r in Map.Roads) { for (float s = 0; s <= r.Length; s += 20) { var b = BlockAt(r.At(s)); if (b != null) b.Land = true; } if (r.Class == RoadClass.Street || r.Class == RoadClass.Boulevard) Parking(r); }
-            Markers(new Rng(seed + 5)); Lockups(); Metro(); var at = Map.Airfield; Terminal = new Lot { Id = -1, Kind = LotKind.Airfield, Name = "Gannet Flying Club", Center = new P2(800, -281), W = 22, D = 11, H = 5.2f, Front = new P2(0, -1), Y = at.Y, District = District.Countryside, Road = Map.Nearest(at.Road, out float ts, out _), S = ts, Side = 1 }; Terminal.Door = Terminal.At(0, 6.6f); Terminal.Curb = Terminal.At(0, 9); Terminal.Stop = Terminal.At(0, 12); foreach (var f in Map.Fields) if (!f.Restricted) Havens.Add(f.Gate); Roofs();
+            Markers(new Rng(seed + 5)); Lockups(); Metro(); Verona(); var at = Map.Airfield; Terminal = new Lot { Id = -1, Kind = LotKind.Airfield, Name = "Gannet Flying Club", Center = new P2(800, -281), W = 22, D = 11, H = 5.2f, Front = new P2(0, -1), Y = at.Y, District = District.Countryside, Road = Map.Nearest(at.Road, out float ts, out _), S = ts, Side = 1 }; Terminal.Door = Terminal.At(0, 6.6f); Terminal.Curb = Terminal.At(0, 9); Terminal.Stop = Terminal.At(0, 12); foreach (var f in Map.Fields) if (!f.Restricted) Havens.Add(f.Gate); Roofs();
         }
 
         public Block BlockAt(P2 p) { int i = (int)Math.Floor((p.X - Map.MinX) / Size), j = (int)Math.Floor((p.Z - Map.MinZ) / Size); return i < 0 || j < 0 || i >= BlocksX || j >= BlocksZ ? null : Blocks[i + j * BlocksX]; }
@@ -136,16 +138,16 @@ namespace MarlowBay.Core
             return i >= 7 && i < 9 && j < 12 ? District.Greens : i >= 11 && j < 11 ? District.Shopping : District.OldTown;
         }
         /// <summary>Quartier d'un point ; tout ce qui entoure la ville est de la campagne.</summary>
-        public static District DistrictAt(P2 p) { if (Map.OnCay(p)) return District.Cay; if (Map.InRust(p)) return District.Rust; Map.Plan(p, out float u, out float v); int i = (int)Math.Floor(u), j = (int)Math.Floor(v); return i < 0 || j < 0 || i >= Map.U || j >= Map.V ? District.Countryside : DistrictOf(i, j); }
+        public static District DistrictAt(P2 p) { if (Map.OnCay(p)) return District.Cay; if (Map.InRust(p)) return District.Rust; if (Map.InVerona(p)) return District.Brick; Map.Plan(p, out float u, out float v); int i = (int)Math.Floor(u), j = (int)Math.Floor(v); return i < 0 || j < 0 || i >= Map.U || j >= Map.V ? District.Countryside : DistrictOf(i, j); }
         public static string DistrictName(District d) => d switch
         {
             District.Countryside => "Fennel Flats", District.Residential => "Orchard Rows", District.Downtown => "Ledger Hill",
-            District.Shopping => "Market Mile", District.Nightlife => "Lantern Strip", District.Port => "Gull Harbor", District.River => "Silverrun", District.Industrial => "The Foundry", District.OldTown => "Old Quay", District.Campus => "Marlow Campus", District.Greens => "Heron Gardens", District.Cay => "Pearl Cay", District.Rust => "Rustwater", _ => "Heron Point"
+            District.Shopping => "Market Mile", District.Nightlife => "Lantern Strip", District.Port => "Gull Harbor", District.River => "Silverrun", District.Industrial => "The Foundry", District.OldTown => "Old Quay", District.Campus => "Marlow Campus", District.Greens => "Heron Gardens", District.Cay => "Pearl Cay", District.Rust => "Rustwater", District.Brick => "Little Verona", _ => "Heron Point"
         };
         /// <summary>Nom du lieu, y compris hors de la ville.</summary>
         public static string PlaceName(P2 p)
         {
-            if (Map.FieldAt(p, 6) is { } site) return site.Name; foreach (var l in Map.Lakes) if (l.Rho(p) < 1.15f) return l.Name; double shore = Map.Shore(p.X, p.Z); if (shore < 0) return "Marlow Bay"; if (Map.OnCay(p)) return "Pearl Cay"; if (Map.InRust(p)) return "Rustwater"; if (OnBeach(p)) return "Tide Beach"; Map.Plan(p, out float u, out float v); if (u > 0 && v > 0 && u < Map.U && v < Map.V) return DistrictName(DistrictAt(p));
+            if (Map.FieldAt(p, 6) is { } site) return site.Name; foreach (var l in Map.Lakes) if (l.Rho(p) < 1.15f) return l.Name; double shore = Map.Shore(p.X, p.Z); if (shore < 0) return "Marlow Bay"; if (Map.OnCay(p)) return "Pearl Cay"; if (Map.InRust(p)) return "Rustwater"; if (Map.InVerona(p)) return "Little Verona"; if (OnBeach(p)) return "Tide Beach"; Map.Plan(p, out float u, out float v); if (u > 0 && v > 0 && u < Map.U && v < Map.V) return DistrictName(DistrictAt(p));
             return p.X < -430 ? "Beacon Ridge" : p.X < 150 ? "Silver Valley" : p.Z < 100 ? p.X > 1850 ? "Lighthouse Head" : "South Cape" : p.X > 1850 ? "Seacliff" : "Northcape";
         }
         public static bool OnLand(P2 p) => Map.Look(p).Y > Map.WaterLevel(p);

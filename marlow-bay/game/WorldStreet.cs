@@ -131,7 +131,7 @@ namespace MarlowBay
                 Panel(d, m, s - way * 170, way, place, "EXIT  170 m"); Panel(d, m, s + way * 34, way, place, "EXIT", 3.4f);
             }
             // Le long des routes d'accès et à l'entrée des ponts : où elles mènent.
-            foreach (var r in Map.Roads) { string to = r.Name switch { "Cape Road" => "GANNET AIRFIELD", "Northcape Road" => "FORT PETREL", "Ridge Road" or "Ebisu Road" => "EBISU MINAMI", "Quarry Track" => "OLD QUARRY", "Rustwater Road" => "RUSTWATER", "Pearl Causeway" => "PEARL CAY", _ => null }; if (to == null || r.Length < 60 || r.Name == "Ridge Road" && r.At(0).Z < 1100) continue; float s = r.TrimA + (r.Name == "Pearl Causeway" ? 9 : 26); var p = r.At(s, r.Half + r.Walk + 4.4f); Board(d, p.X, p.Z, City.Bed(p, out _), V3(r.Dir(s) * -1, 0), to, 0x24564A); }
+            foreach (var r in Map.Roads) { string to = r.Name switch { "Cape Road" => "GANNET AIRFIELD", "Northcape Road" => "FORT PETREL", "Ridge Road" or "Ebisu Road" => "EBISU MINAMI", "Quarry Track" => "OLD QUARRY", "Rustwater Road" => "RUSTWATER", "Verona Road" => "LITTLE VERONA", "Pearl Causeway" => "PEARL CAY", _ => null }; if (to == null || r.Length < 60 || r.Name == "Ridge Road" && r.At(0).Z < 1100) continue; float s = r.TrimA + (r.Name == "Pearl Causeway" ? 9 : 26); var p = r.At(s, r.Half + r.Walk + 4.4f); Board(d, p.X, p.Z, City.Bed(p, out _), V3(r.Dir(s) * -1, 0), to, 0x24564A); }
             // Au bout du raccordement, la direction du circuit.
             var link = Map.Roads.Find(r => r.Fresh && r.Class == RoadClass.Avenue && P2.Distance(Map.Nodes[r.B].Pos, new P2(-222, 62)) < 30); if (link != null) { float s = link.Length - link.TrimB - 12; var p = link.At(s, link.Half + link.Walk + 4.6f); Board(d, p.X, p.Z, Map.Terrain(p), V3(link.Dir(s) * -1, 0), "< CAPE SPEEDWAY", 0x24564A); }
         }
@@ -147,7 +147,7 @@ namespace MarlowBay
 
         // ---- Arbres et mobilier -------------------------------------------------------------
         static bool Palms(District d) => d is District.Downtown or District.Shopping or District.Nightlife or District.Port or District.Villas or District.Industrial or District.Cay;
-        static bool Busy(District d) => d is District.Downtown or District.Shopping or District.Nightlife or District.OldTown or District.Campus;
+        static bool Busy(District d) => d is District.Downtown or District.Shopping or District.Nightlife or District.OldTown or District.Campus or District.Brick;
         void Furnish(Draft d)
         {
             var net = d.Net; if (net.Roads[d.B.Id] == null) return; var k = d.K; foreach (int id in net.Roads[d.B.Id].Select(x => x.r).Distinct())

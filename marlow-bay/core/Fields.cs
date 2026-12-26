@@ -2,7 +2,7 @@ using System;
 
 namespace MarlowBay.Core
 {
-    public enum Grounds { Fort, Aerodrome, Harbor, Marina, Circuit, Cross, Fair, Touge, Neon }
+    public enum Grounds { Fort, Aerodrome, Harbor, Marina, Circuit, Cross, Fair, Touge, Neon, Brick }
     /// <summary>Grand terrain aplani hors du réseau de rues : aérodrome, base, ports, circuits. Rectangle aligné sur les axes de la carte.</summary>
     public sealed class Field
     {
@@ -45,6 +45,6 @@ namespace MarlowBay.Core
         /// <summary>Terrain aménagé sous un point, s'il y en a un.</summary>
         public static Field FieldAt(P2 p, float margin = 0) { foreach (var f in Fields) if (f.Has(p, margin)) return f; return null; }
         /// <summary>Aplanit les terrains : plat jusqu'à 18 m autour, puis raccord doux au relief.</summary>
-        static double Level(double x, double z, double y) { foreach (var f in Fields) { if (f.Hilly) continue; float e = f.Edge(new P2((float)x, (float)z)); if (e < f.Flat + f.Blend) y = f.Y + (y - f.Y) * Smooth(f.Flat, f.Flat + f.Blend, e); } return y; }
+        static double Level(double x, double z, double y) { foreach (var f in Fields) { if (f.Hilly) continue; float e = f.Edge(new P2((float)x, (float)z)); if (e < f.Flat + f.Blend) y = f.Y + (y - f.Y) * Smooth(f.Flat, f.Flat + f.Blend, e); } float v = Verona.Edge(new P2((float)x, (float)z)); return v < Verona.Flat + Verona.Blend ? Verona.Y + (y - Verona.Y) * Smooth(Verona.Flat, Verona.Flat + Verona.Blend, v) : y; }
     }
 }

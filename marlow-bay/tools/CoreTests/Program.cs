@@ -86,8 +86,8 @@ static class Program
         {
             Is(city.Lots.Count > 900, "ville trop petite"); foreach (var l in city.Lots)
             {
-                foreach (var m in city.Lots) if (m.Id > l.Id && P2.Distance(l.Center, m.Center) < 100) Is(!Touch(l, m), l.Name + " touche " + m.Name); if (l.Kind == LotKind.Beach) continue;
-                for (int i = 0; i <= 6; i++) for (int j = 0; j <= 6; j++) { var p = l.At(l.W * (i / 6f - .5f), l.D * (j / 6f - .5f)); Is(Map.Clear(p, 2) > .9f, $"{l.Name} mord sur la rue en {p}"); float y = city.Height(p); Is(Math.Abs(y - l.Y) < .3f && y > Map.WaterLevel(p) + .8f, $"{l.Name} : sol {y:0.0}, terrain {l.Y:0.0} en {p}"); }
+                foreach (var m in city.Lots) if (m.Id > l.Id && P2.Distance(l.Center, m.Center) < 100) Is(l.Built && m.Built || !Touch(l, m), l.Name + " touche " + m.Name); if (l.Kind == LotKind.Beach) continue;
+                for (int i = 0; i <= 6; i++) for (int j = 0; j <= 6; j++) { var p = l.At(l.W * (i / 6f - .5f), l.D * (j / 6f - .5f)); Is(l.Built ? Map.Look(p).Zone != Zone.Road : Map.Clear(p, 2) > .9f, $"{l.Name} mord sur la rue en {p}"); float y = city.Height(p); Is(Math.Abs(y - l.Y) < .3f && y > Map.WaterLevel(p) + .8f, $"{l.Name} : sol {y:0.0}, terrain {l.Y:0.0} en {p}"); }
                 Is(P2.Distance(l.Door, l.Curb) < 30 && Math.Abs(city.Height(l.Door) - city.Height(l.Curb)) < 1.3f, l.Name + " : porte hors d'atteinte"); for (float t = 0; t <= 1; t += .1f) Is(!Inside(city, l.Curb + (l.Door - l.Curb) * t), l.Name + " : accès bouché");
             }
         });

@@ -63,9 +63,9 @@ namespace MarlowBay.Core
             Path(T, "Raven Pass", -1132, 432, -1141, 510, -1178, 566, -1152, 626, -1190, 686, -1158, 744, -1190, 806, -1140, 862, -1172, 926, -1150, 985, -1180, 1050, -1172, 1130, -1168, 1210, -1162, 1282, -1143, 1301, -1124, 1284, -1118, 1220, -1114, 1150, -1108, 1128, -1093, 1119, -1078, 1128, -1072, 1150, -1068, 1210, -1072, 1285, -1070, 1340, -1050, 1361, -1030, 1343, -1022, 1285, -1016, 1225, -988, 1178, -945, 1166, -910, 1190, -873, 1190);
             // L'accès au quartier néon part de la route de Northcape, juste après l'échangeur nord.
             Path(T, "Neon Way", 985, 1935, 1030, 1931, 1090, 1932, Neon.Road.X, Neon.Road.Z);
-            for (int i = roads; i < Roads.Count; i++) Roads[i].Late = true;
+            for (int i = roads; i < Roads.Count; i++) Roads[i].Late = true; VeronaRoads();
             // Les accès aux grands lieux sont goudronnés : aérodrome, base, circuits.
-            foreach (var r in Roads) if (r.Class == T && r.Name is "Cape Road" or "Northcape Road" or "Ridge Road" or "Ebisu Road" or "Quarry Track" or "Rustwater Road" or "Raven Pass" or "Neon Way") r.Tar = true; else r.Raw = r.Class == RoadClass.Lane;
+            foreach (var r in Roads) if (r.Class == T && r.Name is "Cape Road" or "Northcape Road" or "Ridge Road" or "Ebisu Road" or "Quarry Track" or "Rustwater Road" or "Raven Pass" or "Neon Way" or "Verona Road") r.Tar = true; else r.Raw = r.Class == RoadClass.Lane;
         }
 
         // ---- Profils en long -----------------------------------------------------------------

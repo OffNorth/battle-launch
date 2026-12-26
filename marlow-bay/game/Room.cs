@@ -81,7 +81,7 @@ namespace MarlowBay
         public void Tick(float dt)
         {
             clock += dt; var me = ToLocal(g.Player.GlobalPosition); if ((sync -= dt) <= 0) { sync = 2.5f; Sync(); } for (int i = People.Count - 1; i >= 0; i--) { var p = People[i]; p.Tick(dt, me); if (p.Dead) { People.RemoveAt(i); p.QueueFree(); } } if (g.Guns.Ready) Scare(4);
-            float hour = g.Clock.Hour, sun = Mathf.Clamp(Mathf.Sin((hour - 6) / 24 * Mathf.Tau) * 4 + .25f, 0, 1); var glass = new Color(.05f, .07f, .12f).Lerp(new Color(.86f, .93f, 1), sun); if (day != null && day.AlbedoColor != glass) day.AlbedoColor = glass;
+            float hour = g.Clock.Hour, sun = Mathf.Clamp(Mathf.Sin((hour - 6) / 24 * Mathf.Tau) * 4 + .25f, 0, 1); var glass = new Color(.05f, .07f, .12f).Lerp(new Color(.86f, .93f, 1), sun); if (day != null && day.AlbedoColor != glass) day.AlbedoColor = glass; if (views.Count > 0) Dusk(sun);
             if (club) for (int i = 0; i < lamps.Count; i++) { float b = Mathf.PosMod(clock * 2.07f + i * .5f, 1); lamps[i].LightColor = Color.FromHsv(Mathf.PosMod(clock * .06f + i * .23f, 1), .75f, 1); lamps[i].LightEnergy = 1.1f + 2.2f * Mathf.Exp(-b * 4); } if (disco[0] != null) for (int i = 0; i < 4; i++) disco[i].AlbedoColor = Color.FromHsv(Mathf.PosMod(clock * .1f + i * .25f, 1), .8f, .25f + .75f * Mathf.Exp(-Mathf.PosMod(clock * 2.07f + i * .25f, 1) * 3));
             Extra(dt);
         }

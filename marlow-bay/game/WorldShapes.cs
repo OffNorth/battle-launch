@@ -8,7 +8,7 @@ namespace MarlowBay
     /// <summary>Formes de la ville, dessinées en repère « x = est, z = nord » ; MeshKit convertit vers Godot.</summary>
     public sealed partial class World3D
     {
-        static int PlateColor(District d) => d switch { District.Countryside => 0x66854A, District.Residential or District.Villas or District.Cay => 0x6B8C52, District.Greens => 0x608A46, District.Rust => 0x8C7A58, District.Campus => 0x718E58, District.OldTown => 0x9E8A74, District.Industrial => 0x85837B, District.Port => 0x8E8C85, _ => 0x969289 };
+        static int PlateColor(District d) => d switch { District.Countryside => 0x66854A, District.Residential or District.Villas or District.Cay => 0x6B8C52, District.Greens => 0x608A46, District.Rust => 0x8C7A58, District.Brick => 0x635F58, District.Campus => 0x718E58, District.OldTown => 0x9E8A74, District.Industrial => 0x85837B, District.Port => 0x8E8C85, _ => 0x969289 };
 
 
         /// <summary>
@@ -25,7 +25,7 @@ namespace MarlowBay
         {
             foreach (var l in d.B.Lots)
             {
-                var k = d.K; var s = See(l); k.Stand(V3(l.Center, l.Y - Plate), V3(l.Front, 0)); Quarter(d, k.O); if (!d.Net.Fine) { if (!l.Open) { if (l.Kind == LotKind.Gas) k.Box(Vector3.Up * 4.6f, new Vector3(l.W, .6f, l.D), 0xE8E1D0); else k.Building(Vector3.Up * Plate, l.W, l.D, l.H, l.Style, 0x8C8F90); } k.Rest(); continue; }
+                if (l.Built) continue; var k = d.K; var s = See(l); k.Stand(V3(l.Center, l.Y - Plate), V3(l.Front, 0)); Quarter(d, k.O); if (!d.Net.Fine) { if (!l.Open) { if (l.Kind == LotKind.Gas) k.Box(Vector3.Up * 4.6f, new Vector3(l.W, .6f, l.D), 0xE8E1D0); else k.Building(Vector3.Up * Plate, l.W, l.D, l.H, l.Style, 0x8C8F90); } k.Rest(); continue; }
                 Approach(d, l, s); var r = new Rng(l.Id * 77 + 13); if (k.Rich) LotRich(k, s, r, d.Solid); else LotPlain(k, s, r, d.Solid); if (l.Hall) Rooftop(k, l, d.Solid); k.Rest(); Sign(d, l);
             }
         }
