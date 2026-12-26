@@ -12,6 +12,7 @@ namespace MarlowBay
         Vehicle[] cars = Array.Empty<Vehicle>();
         void Plan()
         {
+            if (Floor == 4 && g.City.GarageAt(Lot) is { } keep) { Lockup(keep); return; }
             switch (Kind)
             {
                 case LotKind.Cafe: Cafe(); break; case LotKind.Restaurant: Diner(); break; case LotKind.Shop: Grocer(12, 13); break; case LotKind.Market: case LotKind.Mall: Grocer(18, 18); break; case LotKind.Clothes: Boutique(); break; case LotKind.Barber: Barbers(); break; case LotKind.Bank: Bank(); break;
@@ -175,7 +176,7 @@ namespace MarlowBay
         }
         void Garage()
         {
-            Shell(18, 16, 4.6f, new Ink(0x8E8C85, Surf.Concrete, .9f), Paint(0xB9B4A8), 0x3A3D40, 0x5D666C); Panels(3, 3); gateX = 0; aisle = 0; foreach (int a in new[] { -1, 1 }) foreach (int b in new[] { -1, 1 }) Lamp(a * 4.6f, 3.8f, b * 3.4f, 11, 1.2f, 0xF6F4E8); var mine = g.Save.Vehicles.FindAll(o => Catalog.Vehicle(o.Id) is { } s && !s.Flies && s.Class is not (VehicleClass.Boat or VehicleClass.Bus or VehicleClass.Truck)); for (int i = 0; i < 4; i++)
+            Shell(18, 16, 4.6f, new Ink(0x8E8C85, Surf.Concrete, .9f), Paint(0xB9B4A8), 0x3A3D40, 0x5D666C); Panels(3, 3); gateX = 0; aisle = 0; foreach (int a in new[] { -1, 1 }) foreach (int b in new[] { -1, 1 }) Lamp(a * 4.6f, 3.8f, b * 3.4f, 11, 1.2f, 0xF6F4E8); var mine = g.Save.Vehicles.FindAll(o => o.Garage == null && Catalog.Vehicle(o.Id) is { } s && !s.Flies && s.Class is not (VehicleClass.Boat or VehicleClass.Bus or VehicleClass.Truck)); for (int i = 0; i < 4; i++)
             {
                 float x = i % 2 == 0 ? -5.6f : 5.6f, z = -3.6f + i / 2 * 5.6f; k.Flat(x - 1.6f, z - 2.7f, x + 1.6f, z + 2.7f, .006f, new Ink(0x7A7872, Surf.Concrete, .8f)); foreach (int e in new[] { -1, 1 }) k.Box(new Vector3(x + e * 1.6f, .008f, z), new Vector3(.08f, .012f, 5.4f), new Ink(0xF2D23A, Surf.Plain, 1)); int n = mine.Count - 1 - i; if (n < 0) continue; var o = mine[n]; var v = Vehicle.Display(this, Catalog.Vehicle(o.Id), o.Paint, V(x, z, .02f), x < 0 ? 90 : -90, o); Array.Resize(ref cars, cars.Length + 1); cars[^1] = v; Solid(V(x, z, .8f), new Vector3(4.6f, 1.6f, 2)); Do(V(x * .48f, z), v.Stock.Name.ToUpperInvariant(), () => g.Hud.MyCar(o, v), 1.7f);
             }

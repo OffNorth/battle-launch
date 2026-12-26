@@ -138,9 +138,13 @@ F11 : plein écran ou fenêtre. À la manette, le stick gauche déplace le point
   embrayage (lâcher puis reprendre les gaz) lancent la glisse.
 - Atelier : moteur, turbo, boîte, différentiel, transmission, pneus, freins, poids, suspension, carrosserie, aileron, jantes, peinture, motifs, néons.
   Les pièces changent la conduite, l'allure et le bruit ; banc de puissance.
+- Raven Pass : route de touge en lacets de Rustwater à Ridge Road (1,8 km, de 6 à 95 m). Cinq rivaux à battre en descente ou en montée
+  (on gagne en arrivant devant ou en prenant plus de 130 m d'avance), chrono avec fantôme, deux zones de drift.
+- Garages privés : six à vendre, de 2 à 8 places. On y entre en voiture ou à pied, les véhicules y sont vraiment garés ; on les sort, on les change de
+  garage. Une voiture trouvée dans la rue se garde contre des papiers payants. Le téléphone dit où est chaque véhicule.
 - Intérieurs : cafés, restaurants, épiceries, banque, vêtements, coiffeur, commissariat, salle de sport, garage, concession, armurerie, boîte de nuit,
   chambres et casino (monnaie du jeu seulement).
-- Créateur de personnage : corps, visage, coiffure, tatouages, vêtements.
+- Créateur de personnage : corps, visage, coiffure, tatouages, vêtements, espèces (dont aliens), masques, camouflages et 24 costumes complets (armée, aliens, héros).
 - Braquages préparés : repérage, matériel, équipe, approche, puis le coup. Tout y est inventé, sous forme de petits jeux.
 - La ville vit sans le joueur : accrochages avec secours et curieux, contrôles routiers, rassemblements de voitures le soir (la vôtre peut être notée),
   courses de rue que l'on peut rejoindre, habitués qui glissent à Minami.
@@ -202,6 +206,11 @@ libres, préparées par `tools/assets/` et rangées dans `assets/` :
 |---|---|---|
 | Matières (murs, sols, feuillages) | ambientCG | CC0 |
 | Corps, visages, cheveux, vêtements | MakeHuman (éléments système) et données MPFB | CC0 |
+| Treillis, combinaison de course, masque de médecin de la peste | Elvaerwyn, Punkduck (communauté MakeHuman), recolorés, logos retirés | CC BY 4.0 |
+| Rangers, tenue d'ombre, casque d'acier, gilet tactique | Mindfront (communauté MakeHuman), modifiés | CC BY 4.0 |
+| Bandana, chapeau colonial | culturalibre, DredNicolson (communauté MakeHuman), modifiés | CC BY |
+| Armures et combinaison spatiales, tenue de cyborg, robe, tunique, smoking, casques, masque à gaz, cagoule, masque chirurgical, bonnet de fête | MatCreator, TheGreatEngineer, joachip, Donitz, RehmanPolanski, MRT, culturalibre, MrGreaterThan, gredal, Joel Palmius (communauté MakeHuman) | CC0 |
+| Peaux non humaines, oreilles de félin | Bobby_03, SpreadCore, ReiziBarrientos, Sonntag78, Naim Abbassi, TitleKnown (communauté MakeHuman), modifiées | CC0 |
 | Animations | Quaternius, Universal Animation Library 1 et 2 | CC0 |
 | Bruits de véhicules (détail ci-dessous) | freesound.org, 13 enregistrements | CC0 |
 | Musique des radios | composée par le programme du jeu (`game/Composer.cs`) | originale |

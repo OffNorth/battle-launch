@@ -74,7 +74,7 @@ static class Program
         Test("Ebisu Minami : boucle fermée d'un kilomètre, vrai relief, mur au bord", () =>
         {
             var r = Map.Minami; Is(r.Length > 900 && r.Length < 1100 && P2.Distance(r.At(0), r.At(r.Length)) < 1, $"{r.Length:0} m"); float lo = 999, hi = -999, steep = 0; for (float x = 0; x < r.Length; x += 4) { float a = Map.Terrain(r.At(x)), b = Map.Terrain(r.At(Map.Wrap(x + 8, r.Length))); lo = Math.Min(lo, a); hi = Math.Max(hi, a); steep = Math.Max(steep, Math.Abs(b - a) / 8); Is(Map.Hard(r.At(x)), "hors goudron à " + x); }
-            Console.WriteLine($"      {r.Length:0} m, de {lo:0.0} à {hi:0.0} m, pente {steep:P0}"); Is(hi - lo > 20 && steep < .2f, "relief"); Is(Map.DriftZones.Length == 8, "zones"); foreach (var (s, side) in Map.MinamiClips) Is(s >= 0 && s < r.Length && Math.Abs(side) == 1, "cordes");
+            Console.WriteLine($"      {r.Length:0} m, de {lo:0.0} à {hi:0.0} m, pente {steep:P0}"); Is(hi - lo > 20 && steep < .2f, "relief"); Is(Map.DriftZones.Length == 9, "zones"); foreach (var (s, side) in Map.MinamiClips) Is(s >= 0 && s < r.Length && Math.Abs(side) == 1, "cordes");
         });
         Test("préparation : prix, bornes, fiche d'origine intacte", () =>
         {
@@ -227,7 +227,7 @@ static class Program
         {
             var o = new JsonSerializerOptions { IncludeFields = true, NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowNamedFloatingPointLiterals };
             var s = new SaveData { Money = 77 }; s.Vehicles.Add(new OwnedVehicle { Id = "wasp", Engine = 2 }); var t = JsonSerializer.Deserialize<SaveData>(JsonSerializer.Serialize(s, o), o); Is(t.Sanitize() && t.Money == 77 && t.Vehicles[0].Engine == 2, "perte");
-            var neuf = new SaveData(); Is(neuf.Sanitize() && neuf.Zones.Count == 8 && neuf.Quality == -1 && neuf.Money == 500 && neuf.Vehicles.Count == 0, "partie neuve"); var bad = new SaveData { Money = -5, X = float.NaN, Outfits = null, Vehicles = null, Outfit = "zzz", Hour = 99 }; bad.Properties.Add("nope"); Is(bad.Sanitize() && bad.Money == 0 && bad.X == City.Start.X && bad.Outfit == "courier" && bad.Properties.Count == 0 && bad.Hour < 24, "non réparé"); Is(!new SaveData { Version = 99 }.Sanitize(), "version inconnue acceptée");
+            var neuf = new SaveData(); Is(neuf.Sanitize() && neuf.Zones.Count == 9 && neuf.Quality == -1 && neuf.Money == 500 && neuf.Vehicles.Count == 0, "partie neuve"); var bad = new SaveData { Money = -5, X = float.NaN, Outfits = null, Vehicles = null, Outfit = "zzz", Hour = 99 }; bad.Properties.Add("nope"); Is(bad.Sanitize() && bad.Money == 0 && bad.X == City.Start.X && bad.Outfit == "courier" && bad.Properties.Count == 0 && bad.Hour < 24, "non réparé"); Is(!new SaveData { Version = 99 }.Sanitize(), "version inconnue acceptée");
         });
 
         Test("missions : toutes terminables", () =>

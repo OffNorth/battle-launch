@@ -6,7 +6,7 @@ using Godot;
 namespace MarlowBay
 {
     /// <summary>Apparence complète d'une personne réaliste : ce qu'elle porte et ses couleurs (0xRRGGBB).</summary>
-    public readonly record struct Look(bool Woman, string Body, string Head, string Hair, string Hat, string Eyes, string Back, int Skin, int SkinTone, int HairTint, int Top, int Legs, int Shoes, int HatTint, int BagTint, int Iris, int Beard, int Deco);
+    public readonly record struct Look(bool Woman, string Body, string Head, string Hair, string Hat, string Eyes, string Back, string Mask, int Skin, int SkinTone, int HairTint, int Top, int Legs, int Shoes, int HatTint, int BagTint, int Iris, int Beard, int Deco);
 
     /// <summary>
     /// Habitants réalistes : corps, têtes, vêtements, coiffures et accessoires (assets/people.bin) et mouvements (assets/motion.bin),
@@ -170,8 +170,8 @@ namespace MarlowBay
         }
         static ArrayMesh Merge(Look l, int first, int last, (Clip Clip, float T, Vector3 At, float Hips, Hold Hold)? still = null)
         {
-            string t = l.Woman ? "f_" : "m_"; var frame = l.Woman ? Woman : Man; var use = new List<Part>(); void Take(string n) { if (n == null) return; var p = parts[t + n]; p.Decode(data); use.Add(p); } Take(l.Body); Take("head_" + l.Head); Take(l.Hair); Part hair = l.Hair != null ? use[^1] : null; Take(l.Hat); Take(l.Eyes); Take(l.Back);
-            float brim = l.Hat != null ? frame.Eye.Y + .042f : 99; var want = Natural(Lin(l.SkinTone)); var tone = tones[l.Skin]; Vector3 skin = new(Mathf.Clamp(want.X / tone.X, .3f, 1.9f), Mathf.Clamp(want.Y / tone.Y, .3f, 1.9f), Mathf.Clamp(want.Z / tone.Z, .3f, 1.9f)); var hairC = Lin(l.HairTint);
+            string t = l.Woman ? "f_" : "m_"; var frame = l.Woman ? Woman : Man; var use = new List<Part>(); void Take(string n) { if (n == null) return; var p = parts[t + n]; p.Decode(data); use.Add(p); } Take(l.Body); Take("head_" + l.Head); Take(l.Hair); Part hair = l.Hair != null ? use[^1] : null; Take(l.Hat); Take(l.Eyes); Take(l.Back); Take(l.Mask);
+            float brim = l.Hat != null ? frame.Eye.Y + .042f : 99; var want = Natural(Lin(l.SkinTone)); var tone = l.Skin < 18 ? tones[l.Skin] : Vector3.One; Vector3 skin = l.Skin >= 18 ? (Lin(l.SkinTone) * 1.3f).Clamp(Vector3.One * .05f, Vector3.One * 1.9f) : new(Mathf.Clamp(want.X / tone.X, .3f, 1.9f), Mathf.Clamp(want.Y / tone.Y, .3f, 1.9f), Mathf.Clamp(want.Z / tone.Z, .3f, 1.9f)); var hairC = Lin(l.HairTint);
             Vector3[] tint = { skin, Lin(l.Top), Lin(l.Legs), Vector3.One, Lin(l.Shoes), Vector3.One, hairC, Lin(l.HatTint), Lin(l.BagTint), Vector3.One * .015f, new Vector3(.9f, .62f, .2f) };
             int total = 0; var maps = new int[use.Count][]; var tris = new List<int>[last - first + 1]; var err = new float[tris.Length]; for (int k = 0; k < tris.Length; k++) tris[k] = new List<int>();
             for (int i = 0; i < use.Count; i++)
@@ -189,7 +189,7 @@ namespace MarlowBay
                 var p = use[i]; var map = maps[i]; for (int j = 0; j < p.N; j++)
                 {
                     int k = map[j]; if (k < 0) continue; int z = p.Zone[j], lay = p.Layer[j]; var pos = p.P[j]; v[k] = pos; nr[k] = p.Nr[j]; if (z == (int)Zone.Skin) Curl(frame, p, j, ref v[k], ref nr[k]); var u = p.Uv[j]; if (z == (int)Zone.Eye) u += new Vector2(l.Iris % 2 * .25f, l.Iris / 2 * .25f); uv[k] = u; col[k] = Tint(tint[z], p.Ao[j] / 255f);
-                    bool body = z == (int)Zone.Skin; if (lay == 255) lay = l.Skin; else if (lay == 254) lay = 63; bool arm = body && l.Beard > 15 && (p.Bone[j * 4] is 6 or 7 or 10 or 11 || p.Bone[j * 4] is HandL or HandR && p.Weight[j * 4] < 250); int deco = body ? arm ? l.Beard & 0x70 : l.Beard & 15 : z is (int)Zone.Top or (int)Zone.Legs ? l.Deco : 0; c0[k] = lay + 64 * z + 1024 * (p.Sway[j] * 31 / 255) + 32768 * deco; var r = body && !arm ? hairC : pos; c1[k * 3] = r.X; c1[k * 3 + 1] = r.Y; c1[k * 3 + 2] = r.Z;
+                    bool body = z == (int)Zone.Skin; if (lay == 255) lay = l.Skin; else if (lay == 254) lay = 63; bool arm = body && l.Beard > 15 && (p.Bone[j * 4] is 6 or 7 or 10 or 11 || p.Bone[j * 4] is HandL or HandR && p.Weight[j * 4] < 250); int deco = body ? arm ? l.Beard & 0x70 : l.Beard & 15 : z is (int)Zone.Top or (int)Zone.Legs || z == (int)Zone.Hat && l.Deco >= 8 ? l.Deco : 0; c0[k] = lay + 64 * z + 1024 * (p.Sway[j] * 31 / 255) + 32768 * deco; var r = body && !arm ? hairC : pos; c1[k * 3] = r.X; c1[k * 3 + 1] = r.Y; c1[k * 3 + 2] = r.Z;
                     for (int b = 0; b < 4; b++) { bo[k * 4 + b] = p.Bone[j * 4 + b]; we[k * 4 + b] = p.Weight[j * 4 + b] / 255f; }
                 }
             }

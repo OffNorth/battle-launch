@@ -14,6 +14,8 @@ namespace MarlowBay.Core
         /// <summary>1 : berges de pierre en ville ; 0 : rives naturelles.</summary>
         public static float RiverStone(float s) => (float)(Smooth(215, 300, s) * Smooth(130, 175, River.Length - s));
 
+        /// <summary>Nombre de routes avant le col : les tirages au sort d'avant ne regardent que celles-là.</summary>
+        public static int Before => Roads.IndexOf(Raven) - 1; /* le col a aussi coupé Ridge Road, dont la seconde moitié le précède */
         static void Outskirts()
         {
             var bed = new List<P2>(); for (double u = -2.3; u <= 16.001; u += .02) bed.Add(At(u, 6.5)); var last = bed[bed.Count - 1]; for (int i = 1; i <= 40; i++) bed.Add(last + new P2(5.5f * i, .8f * i)); River.Shape(Even(bed));
@@ -57,9 +59,11 @@ namespace MarlowBay.Core
             // Rustwater, derrière la montagne : la route la contourne par le sud ; une rue, des ruelles de terre.
             const RoadClass N = RoadClass.Lane; Path(T, "Rustwater Road", -470, -78, -560, -52, -680, -48, -800, -10, -900, 60, -985, 130, -1062, 180); Path(RoadClass.Street, "Rustwater Street", -1062, 180, -1100, 250, -1114, 306, -1127, 375, -1132, 432);
             Path(N, "Tin Lane", -1100, 250, -1165, 236, -1222, 262, -1238, 312, -1226, 362, -1180, 384, -1127, 375); Path(N, "Cannery Lane", -1114, 306, -1175, 312, -1238, 312); Path(N, "Gravel Lane", -1100, 250, -1046, 256, -1012, 306, -1040, 364, -1127, 375);
+            // Raven Pass : le col de touge. Du village de Rustwater à Ridge Road, par les lacets du versant ouest.
+            Path(T, "Raven Pass", -1132, 432, -1141, 510, -1178, 566, -1152, 626, -1190, 686, -1158, 744, -1190, 806, -1140, 862, -1172, 926, -1150, 985, -1180, 1050, -1172, 1130, -1168, 1210, -1162, 1282, -1143, 1301, -1124, 1284, -1118, 1220, -1114, 1150, -1108, 1128, -1093, 1119, -1078, 1128, -1072, 1150, -1068, 1210, -1072, 1285, -1070, 1340, -1050, 1361, -1030, 1343, -1022, 1285, -1016, 1225, -988, 1178, -945, 1166, -910, 1190, -873, 1190);
             for (int i = roads; i < Roads.Count; i++) Roads[i].Late = true;
             // Les accès aux grands lieux sont goudronnés : aérodrome, base, circuits.
-            foreach (var r in Roads) if (r.Class == T && r.Name is "Cape Road" or "Northcape Road" or "Ridge Road" or "Ebisu Road" or "Quarry Track" or "Rustwater Road") r.Tar = true; else r.Raw = r.Class == RoadClass.Lane;
+            foreach (var r in Roads) if (r.Class == T && r.Name is "Cape Road" or "Northcape Road" or "Ridge Road" or "Ebisu Road" or "Quarry Track" or "Rustwater Road" or "Raven Pass") r.Tar = true; else r.Raw = r.Class == RoadClass.Lane;
         }
 
         // ---- Profils en long -----------------------------------------------------------------
@@ -92,7 +96,7 @@ namespace MarlowBay.Core
                     // Route de montagne : pente limitée, à parts égales de remblai et de déblai, raccordée aux plateformes des carrefours.
                     var g = Soft(Soft(Even(r, i => Math.Max(Relief(r.P[i]), .6f)), 7), 5); int n = g.Length; float y0 = float.IsNaN(Nodes[r.A].Level) ? g[0] : Nodes[r.A].Level, y1 = float.IsNaN(Nodes[r.B].Level) ? g[n - 1] : Nodes[r.B].Level;
                     for (int i = 0; i < n; i++) { float e = i * r.Step - r.TrimA, f = (n - 1 - i) * r.Step - r.TrimB; g[i] += (y0 - g[i]) * (1 - (float)Smooth(0, 70, e)); g[i] += (y1 - g[i]) * (1 - (float)Smooth(0, 70, f)); }
-                    float ta = float.IsNaN(Nodes[r.A].Level) ? r.TrimA : Nodes[r.A].Reach + 3 * r.Step, tb = float.IsNaN(Nodes[r.B].Level) ? r.TrimB : Nodes[r.B].Reach + 3 * r.Step, lim = Math.Max(.1f, Math.Abs(y1 - y0) * 1.06f / Math.Max(20, r.Length - ta - tb)); var up = (float[])g.Clone(); Slopes(up, r.Step, lim); var low = Array.ConvertAll(g, v => -v); Slopes(low, r.Step, lim); for (int i = 0; i < n; i++) { float e = Math.Max(0, i * r.Step - ta) * lim, f = Math.Max(0, (n - 1 - i) * r.Step - tb) * lim; g[i] = Math.Max(y0 - e, Math.Min(y0 + e, (up[i] - low[i]) / 2)); g[i] = Math.Max(y1 - f, Math.Min(y1 + f, g[i])); } r.Y = Soft(g, 3); r.FadeA &= float.IsNaN(Nodes[r.A].Level); r.FadeB &= float.IsNaN(Nodes[r.B].Level);
+                    float ta = float.IsNaN(Nodes[r.A].Level) ? r.TrimA + (r.Name == "Raven Pass" ? 20 : 0) /* le raccord au sol du village se fait à plat */ : Nodes[r.A].Reach + 3 * r.Step, tb = float.IsNaN(Nodes[r.B].Level) ? r.TrimB : Nodes[r.B].Reach + 3 * r.Step, lim = Math.Max(.1f, Math.Abs(y1 - y0) * 1.06f / Math.Max(20, r.Length - ta - tb)); var up = (float[])g.Clone(); Slopes(up, r.Step, lim); var low = Array.ConvertAll(g, v => -v); Slopes(low, r.Step, lim); for (int i = 0; i < n; i++) { float e = Math.Max(0, i * r.Step - ta) * lim, f = Math.Max(0, (n - 1 - i) * r.Step - tb) * lim; g[i] = Math.Max(y0 - e, Math.Min(y0 + e, (up[i] - low[i]) / 2)); g[i] = Math.Max(y1 - f, Math.Min(y1 + f, g[i])); } r.Y = Soft(g, 3); r.FadeA &= float.IsNaN(Nodes[r.A].Level); r.FadeB &= float.IsNaN(Nodes[r.B].Level);
                 }
                 else
                 {

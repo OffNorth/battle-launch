@@ -30,13 +30,15 @@ vec3 bump(vec3 n, vec3 p, vec2 uv, vec2 t) {
 float line(float x, float w) { float d = abs(x), e = fwidth(x); return 1.0 - smoothstep(w - e, w + e, d); }
 
 #include "res://game/shaders/tattoo.gdshaderinc"
+#include "res://game/shaders/camo.gdshaderinc"
 
 void fragment() {
 	float layer = v_info.x, zone = v_info.y, deco = v_info.z;
 	vec3 tint = COLOR.rgb, c = tint, n = normalize(NORMAL); float ao = COLOR.a, rough = 0.85, spec = 0.35, metal = 0.0;
 	vec4 t = layer < 62.0 ? texture(tex_color, vec3(UV, layer)) : vec4(1.0); t.rgb = to_lin(t.rgb);
 	if (zone < 0.5) { // peau
-		vec3 m = to_lin(texture(tex_color, vec3(UV, 41.0)).rgb); c = t.rgb * tint; vec3 hair = v_rest;
+		vec3 m = layer > 41.5 ? vec3(0.0) : to_lin(texture(tex_color, vec3(UV, 41.0)).rgb); // ni sourcils ni barbe sur une peau non humaine
+		 c = t.rgb * tint; vec3 hair = v_rest;
 		float g = dot(t.rgb, vec3(0.3, 0.6, 0.1)); vec2 h = vec2(dFdx(g), dFdy(g));
 		if (deco > 15.5) { c = mix(c, vec3(0.012, 0.022, 0.03), tattoo(v_rest, floor(deco / 16.0 + 0.1)) * 0.82); rough = 0.52; spec = 0.4; } else {
 		c = mix(c, hair * 0.7 * (0.6 + g), clamp(m.r * 1.15, 0.0, 0.92)); c = mix(c, hair * 0.8, m.g * deco / 15.0 * 0.95); c = mix(c, hair * 0.6, m.b * 0.92);
@@ -50,7 +52,10 @@ void fragment() {
 	else if (zone > 9.5) { rough = 0.3; metal = 1.0; } // insigne
 	else {
 		if (zone < 2.5 || zone > 3.5) c = tint * (layer < 62.0 ? t.rgb * 4.0 : vec3(1.0)); else c = t.rgb;
-		if (layer > 17.5 && layer < 28.5) { vec3 k = texture(tex_cloth, vec3(UV, layer - 18.0)).rgb; n = bump(n, VERTEX, UV, (k.xy * 2.0 - 1.0) * 1.15); ao *= mix(1.0, k.b, 0.8); }
+		float relief = layer < 28.5 ? layer - 18.0 : layer < 41.5 ? -1.0 : layer < 43.5 ? layer - 31.0 : layer > 46.5 && layer < 47.5 ? 14.0 : layer > 47.5 && layer < 48.5 ? 15.0 : layer > 48.5 && layer < 49.5 ? 13.0 : -1.0;
+		if (relief > -0.5) { vec3 k = texture(tex_cloth, vec3(UV, relief)).rgb; n = bump(n, VERTEX, UV, (k.xy * 2.0 - 1.0) * 1.15); ao *= mix(1.0, k.b, 0.8); }
+		if (deco > 7.5 && (zone < 2.5 || zone > 6.5)) { c = camo(v_rest, deco) * (layer < 62.0 ? min(dot(t.rgb, vec3(1.333)), 1.4) : 1.0); rough = 0.92; spec = 0.2; }
+		if (layer > 42.5 && layer < 46.5 && layer != 44.0) { float g = dot(t.rgb, vec3(0.3, 0.6, 0.1)); rough = 0.42; spec = 0.6; metal = layer < 43.5 ? 0.55 : 0.35 * step(0.02, g); } // plaques de métal
 		vec3 r = v_rest; float shade = dot(t.rgb, vec3(1.333)); float front = smoothstep(0.02, -0.02, r.z);
 		if (zone < 2.5) {
 			if (deco > 0.5 && deco < 1.5) { // gilet de sécurité

@@ -58,7 +58,7 @@ namespace MarlowBay
             string top_ = hat < 0 ? null : job switch { Job.Officer => "police", Job.Docker or Job.Worker => "hardhat", Job.Cook => "toque", Job.Farmer => "fedora", _ => outfit is "linen" or "ranger" ? "fedora" : outfit != null || r.Chance(.72f) ? "cap" : "fedora" }; if (top_ != null && h == "afro01") h = "short01"; if (top_ == "fedora" && h is "braid01" or "ponytail01") h = "bob01";
             string eyes = (e & Extra.Glasses) == 0 ? null : swim || r.Chance(.35f) ? "shades" : "glasses", back = pack ? "pack" : swim ? null : f && job == null && r.Chance(.35f) || !f && job == null && r.Chance(.1f) ? "bag" : null; if (body == "suit" && job is Job.Clerk or Job.Teacher) top = Art.Mix(legs, 0x26282E, .35f); if (job is Job.Mechanic) legs = top;
             int beard = f ? 0 : (e & Extra.Beard) != 0 ? 15 : outfit != null ? 3 : r.Range(0, 5); int[] bags = { 0x7A3B2E, 0x2A2D33, 0x4A3A28, 0x8A6B4A, 0x26384A, 0x9A8F7C, 0x5C2F38 };
-            return new Look(f, body + big, Races[race] + "_" + Ages[years], bald ? null : "hair_" + h, top_, eyes, back, race * 6 + (f ? 0 : 3) + years, skin, hair, top, legs, shoes, Mathf.Max(hat, 0), r.Pick(bags), race == 2 ? r.Range(0, 4) : 0, beard, deco);
+            return new Look(f, body + big, Races[race] + "_" + Ages[years], bald ? null : "hair_" + h, top_, eyes, back, null, race * 6 + (f ? 0 : 3) + years, skin, hair, top, legs, shoes, Mathf.Max(hat, 0), r.Pick(bags), race == 2 ? r.Range(0, 4) : 0, beard, deco);
         }
 
         // ---- Mouvement --------------------------------------------------------------------

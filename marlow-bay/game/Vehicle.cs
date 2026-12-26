@@ -66,6 +66,8 @@ namespace MarlowBay
         public ArrayMesh Shell => meshes.TryGetValue(Key(), out var m) ? m.body : null;
         public static void Forget() { meshes.Clear(); crews.Clear(); helms.Clear(); cuts.Clear(); posts.Clear(); whirls.Clear(); }
         public void Repaint(int paint) { if (paint != Paint && Fitted != null) { Fitted[(int)Part.Color] = -1; if (Owned != null) Owned.Parts = Fitted; } Paint = paint; if (Owned != null) Owned.Paint = paint; parts.QueueFree(); own = null; BuildVisual(); Board(); }
+        /// <summary>Garde le véhicule en état de rouler : un duel ne s'arrête pas sur une tôle froissée.</summary>
+        public void Spare() { if (!Wrecked && Health < 60) Health = 60; }
         public void Repair() { Punctured = false; Health = 100; Wrecked = Charred = false; Burn = 0; Repaint(Paint); if (smoke != null) smoke.Emitting = false; }
         public void SetInterior(bool on)
         {

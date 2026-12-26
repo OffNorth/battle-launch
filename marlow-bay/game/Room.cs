@@ -64,7 +64,7 @@ namespace MarlowBay
         public void Fill()
         {
             var r = new Rng(seed + (int)(g.Clock.Total * .5f)); var staff = new List<Citizen>(); var guests = new List<Citizen>(); foreach (var c in g.Society.People) if (Floor == 0 && Inside(c)) (c.Work == Lot && c.WorksAt(g.Clock.Hour) ? staff : guests).Add(c); int s = 0; foreach (var p in posts) { var who = s < staff.Count ? staff[s++] : null; var a = Patron.Create(this, who, who?.Look ?? r.Range(1, 9000), p.Job); a.Job = p; a.Position = p.A; a.Basis = Basis.LookingAt(p.Face, Vector3.Up); a.ResetPhysicsInterpolation(); People.Add(a); if (p.Waits) Waiter = a; }
-            foreach (var c in guests) if (!Welcome(c, r)) break; int want = Mathf.Min(Room4, (Chairs.Count + stands.Count) / (Kind is LotKind.House or LotKind.Villa || Floor == 3 ? 99 : 2)); for (int i = 0; People.Count < posts.Count + want && i < 30; i++) Welcome(null, r); foreach (var p in People) p.Look.Settle(.5f + r.Value() * 2);
+            foreach (var c in guests) if (!Welcome(c, r)) break; int want = Mathf.Min(Room4, (Chairs.Count + stands.Count) / (Kind is LotKind.House or LotKind.Villa || Floor >= 3 ? 99 : 2)); for (int i = 0; People.Count < posts.Count + want && i < 30; i++) Welcome(null, r); foreach (var p in People) p.Look.Settle(.5f + r.Value() * 2);
         }
         bool Welcome(Citizen c, Rng r)
         {

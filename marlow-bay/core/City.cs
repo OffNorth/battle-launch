@@ -55,7 +55,7 @@ namespace MarlowBay.Core
     /// Marlow Bay habitée : quartiers, bâtiments posés le long du réseau de `Map`, pontons, balises et stationnement.
     /// Le plan est fixe ; la graine décide du bâti.
     /// </summary>
-    public sealed class City
+    public sealed partial class City
     {
         public const float SeaLevel = Map.Sea, Size = 120, DoorStep = 1.2f; public const int BlocksX = 35, BlocksZ = 27;
         public readonly List<Block> Blocks = new List<Block>();
@@ -116,7 +116,7 @@ namespace MarlowBay.Core
             foreach (var b in Blocks) { for (int k = 0; k < 9 && !b.Land; k++) b.Land = Map.Relief(b.Center + new P2((k % 3 - 1) * Size * .5f, (k / 3 - 1) * Size * .5f)) > Map.Sea - 2.5f; }
             foreach (var k in Map.Decks) for (float x = k.X0; x <= k.X1 + 59; x += 60) for (float z = k.Z0; z <= k.Z1 + 59; z += 60) { var b = BlockAt(new P2(Math.Min(x, k.X1), Math.Min(z, k.Z1))); if (b != null) b.Land = true; }
             foreach (var r in Map.Roads) { for (float s = 0; s <= r.Length; s += 20) { var b = BlockAt(r.At(s)); if (b != null) b.Land = true; } if (r.Class == RoadClass.Street || r.Class == RoadClass.Boulevard) Parking(r); }
-            Markers(new Rng(seed + 5)); var at = Map.Airfield; Terminal = new Lot { Id = -1, Kind = LotKind.Airfield, Name = "Gannet Flying Club", Center = new P2(800, -281), W = 22, D = 11, H = 5.2f, Front = new P2(0, -1), Y = at.Y, District = District.Countryside, Road = Map.Nearest(at.Road, out float ts, out _), S = ts, Side = 1 }; Terminal.Door = Terminal.At(0, 6.6f); Terminal.Curb = Terminal.At(0, 9); Terminal.Stop = Terminal.At(0, 12); foreach (var f in Map.Fields) if (!f.Restricted) Havens.Add(f.Gate); Roofs();
+            Markers(new Rng(seed + 5)); Lockups(); var at = Map.Airfield; Terminal = new Lot { Id = -1, Kind = LotKind.Airfield, Name = "Gannet Flying Club", Center = new P2(800, -281), W = 22, D = 11, H = 5.2f, Front = new P2(0, -1), Y = at.Y, District = District.Countryside, Road = Map.Nearest(at.Road, out float ts, out _), S = ts, Side = 1 }; Terminal.Door = Terminal.At(0, 6.6f); Terminal.Curb = Terminal.At(0, 9); Terminal.Stop = Terminal.At(0, 12); foreach (var f in Map.Fields) if (!f.Restricted) Havens.Add(f.Gate); Roofs();
         }
 
         public Block BlockAt(P2 p) { int i = (int)Math.Floor((p.X - Map.MinX) / Size), j = (int)Math.Floor((p.Z - Map.MinZ) / Size); return i < 0 || j < 0 || i >= BlocksX || j >= BlocksZ ? null : Blocks[i + j * BlocksX]; }
@@ -309,7 +309,7 @@ namespace MarlowBay.Core
         {
             for (int k = 0; k < 8; k++) { double a = -.6 + k * .165; TideMarkers.Add(new P2(Map.BayX, Map.BayZ) - new P2((float)Math.Cos(a), -(float)Math.Sin(a)) * (Map.BayR - Map.Beach + 22 + k % 3 * 12)); }
             foreach (var p in new[] { Map.Tarn.Shore(.6f, 1.25f), Map.Silver.Shore(2.6f, 1.18f), Map.Silver.Shore(4.4f, 1.18f), Map.Heron.Shore(1.2f, 1.3f) }) TideMarkers.Add(p); foreach (var n in Map.Nodes) if (n.Kind == NodeKind.End && n.Arms[0].R.Class == RoadClass.Track) TideMarkers.Add(n.Pos + n.Arms[0].Dir(0) * -5);
-            while (TideMarkers.Count < 30) { var q = r.Pick(Map.Roads); if (!q.Paved || q.Length < 60) continue; float s = r.Range(q.TrimA + 6, q.Length - q.TrimB - 6); if (q.Bridge(s)) continue; var p = q.At(s, (r.Chance(.5f) ? 1 : -1) * (q.Half + q.Walk * .5f)); if (!TideMarkers.Exists(t => P2.Distance(t, p) < 130)) TideMarkers.Add(p); }
+            while (TideMarkers.Count < 30) { var q = Map.Roads[r.Range(0, Map.Before)]; if (!q.Paved || q.Length < 60) continue; float s = r.Range(q.TrimA + 6, q.Length - q.TrimB - 6); if (q.Bridge(s)) continue; var p = q.At(s, (r.Chance(.5f) ? 1 : -1) * (q.Half + q.Walk * .5f)); if (!TideMarkers.Exists(t => P2.Distance(t, p) < 130)) TideMarkers.Add(p); }
         }
         internal static int Clamp(int v, int a, int b) => v < a ? a : v > b ? b : v;
     }

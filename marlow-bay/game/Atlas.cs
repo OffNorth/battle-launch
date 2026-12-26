@@ -13,7 +13,7 @@ namespace MarlowBay
         bool Vast => Wide > 0 && Zoom < 3; float View => Wide / Zoom; readonly Dictionary<int, Vector2> touches = new(); Vector2 pressAt; bool pressed, dragged; readonly List<(Rect2 box, Lot lot)> icons = new(); public int Shown => icons.Count;
         public static readonly string[] Families = { "Shops", "Banks", "Going out", "Food", "Cars", "Weapons", "Services" };
         /// <summary>Famille d'un lieu, son pictogramme, sa couleur et sa priorité quand la place manque.</summary>
-        public static (int family, string icon, int rgb, int rank)? Sort(Lot l) => l.Kind switch
+        public static (int family, string icon, int rgb, int rank)? Sort(Lot l) => Game.I?.City?.GarageAt(l) != null ? (4, "garage", 0xC98A1B, 2) : l.Kind switch
         {
             LotKind.Bank => (1, "coin", 0x2D9D6E, 0), LotKind.Casino => (2, "diamond", 0xC9941B, 0), LotKind.Armory => (5, "gun", 0xB0453A, 1), LotKind.Hospital => (6, "heart", 0xD0405A, 2), LotKind.Police => (6, "shield", 0x3D6FD1, 2), LotKind.Dealership => (4, "ride", 0x2F8FA8, 2), LotKind.Garage => (4, "garage", 0x4E7282, 3),
             LotKind.Nightclub => (2, "music", 0x9A4BC4, 3), LotKind.Cinema => (2, "star", 0x7A5BC4, 3), LotKind.Stadium => (2, "race", 0x7A5BC4, 3), LotKind.Museum => (2, "eye", 0x7A5BC4, 4), LotKind.Mall => (0, "cart", 0xC98A1B, 3), LotKind.Clothes => (0, "shirt", 0xC24D73, 4), LotKind.Market => (0, "cart", 0xC98A1B, 5), LotKind.Barber => (0, "people", 0xC24D73, 5), LotKind.Shop => (0, "cart", 0xC98A1B, 7),

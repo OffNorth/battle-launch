@@ -92,7 +92,7 @@ namespace MarlowBay.Core
         public static OutfitSpec Outfit(string id) { foreach (var v in Outfits) if (v.Id == id) return v; return Outfits[0]; }
     }
 
-    [Serializable] public sealed class OwnedVehicle { public string Id; public int Paint; public int Engine; /* pièces montées, voir Tuning */ public List<int> Parts; }
+    [Serializable] public sealed class OwnedVehicle { public string Id; public int Paint; public int Engine; /* pièces montées, voir Tuning */ public List<int> Parts; /* garage privé où il dort, voir Garages */ public string Garage; }
 
     /// <summary>Progression. Champs publics et listes seulement : format compatible avec JsonUtility.</summary>
     [Serializable]
@@ -107,7 +107,7 @@ namespace MarlowBay.Core
         public string Outfit = "courier";
         public List<string> Outfits = new List<string> { "courier" };
         public List<OwnedVehicle> Vehicles = new List<OwnedVehicle>();
-        public List<string> Properties = new List<string>();
+        public List<string> Properties = new List<string>(); public List<string> Garages = new List<string>();
         public List<string> MissionsDone = new List<string>();
         public List<int> Markers = new List<int>();
         public List<int> KnownIds = new List<int>();
@@ -141,6 +141,8 @@ namespace MarlowBay.Core
         public float BestLap, BestDirt; public int RacesWon, TalkedOut;
         /// <summary>Drift : conduite en glisse choisie ou non, meilleure figure, meilleur passage et meilleur tour à Ebisu, tandems gagnés, points par zone.</summary>
         public bool Slide; public float BestDrift, BestMinami, LapMinami; public int DriftRuns, TandemWins, DriftCups; public List<float> TopRuns = new List<float>(); public List<float> Zones = new List<float>();
+        /// <summary>Raven Pass : meilleurs temps en montée et en descente, adversaires battus dans l'ordre.</summary>
+        public float RavenUp, RavenDown; public int RavenBeat, RavenWins;
 
         /// <summary>Répare un fichier incomplet ou modifié à la main. Faux si la version est inconnue.</summary>
         public bool Sanitize()
@@ -154,11 +156,11 @@ namespace MarlowBay.Core
             Quality = Math.Max(-1, Math.Min(3, Quality)); GfxTop = Math.Max(1, Math.Min(3, GfxTop)); Extra = AutoGfx ? 0 : Extra < 0 && Quality == 0 ? -1 : Extra > 0 && Quality == 3 ? 1 : 0; Wheel = Math.Max(0, Math.Min(2, Wheel)); Persona = Math.Max(0, Math.Min(7, Persona)); Server ??= ""; if (Server.Length > 120) Server = ""; if (Keys != null && Keys.Count > 400) Keys = null;
             Outfits ??= new List<string>(); if (!Outfits.Contains("courier")) Outfits.Add("courier"); if (!Outfits.Contains(Outfit)) Outfit = "courier";
             Vehicles ??= new List<OwnedVehicle>(); Vehicles.RemoveAll(v => v == null || Catalog.Vehicle(v.Id) == null);
-            foreach (var v in Vehicles) { v.Engine = City.Clamp(v.Engine, 0, Catalog.MaxEngine); if (v.Parts != null) v.Parts = Tuning.Clean(Catalog.Vehicle(v.Id), v.Parts); }
+            Core.Garages.Clean(this); foreach (var v in Vehicles) { v.Engine = City.Clamp(v.Engine, 0, Catalog.MaxEngine); if (v.Parts != null) v.Parts = Tuning.Clean(Catalog.Vehicle(v.Id), v.Parts); }
             Wardrobe ??= new List<int>(); Me = Me == null || Me.Count == 0 ? Self.From(Persona, Catalog.Outfit(Outfit)) : Self.Clean(Me); Needs.Sanitize(this); Heist.Sanitize(this); Career?.Sanitize(); Weapons ??= new List<OwnedWeapon>(); Arsenal.Sanitize(Weapons); if (Weapon == null || Weapons.Find(w => w.Id == Weapon) == null) Weapon = "";
             Properties ??= new List<string>(); Properties.RemoveAll(p => Catalog.Property(p) == null);
             DriftCups = Math.Max(0, DriftCups); TopRuns ??= new List<float>(); TopRuns.RemoveAll(x => !float.IsFinite(x) || x <= 0); if (TopRuns.Count > 10) TopRuns.RemoveRange(10, TopRuns.Count - 10);
-            BestDrift = F(BestDrift, 0, 1e7f, 0); BestMinami = F(BestMinami, 0, 1e7f, 0); LapMinami = F(LapMinami, 0, 3600, 0); BestLap = F(BestLap, 0, 3600, 0); BestDirt = F(BestDirt, 0, 3600, 0); Zones ??= new List<float>(); while (Zones.Count < 8) Zones.Add(0); for (int i = 0; i < Zones.Count; i++) Zones[i] = F(Zones[i], 0, 1e7f, 0);
+            BestDrift = F(BestDrift, 0, 1e7f, 0); BestMinami = F(BestMinami, 0, 1e7f, 0); LapMinami = F(LapMinami, 0, 3600, 0); BestLap = F(BestLap, 0, 3600, 0); BestDirt = F(BestDirt, 0, 3600, 0); RavenUp = F(RavenUp, 0, 3600, 0); RavenDown = F(RavenDown, 0, 3600, 0); RavenBeat = City.Clamp(RavenBeat, 0, Map.Rivals.Length); RavenWins = Math.Max(0, RavenWins); Zones ??= new List<float>(); if (Zones.Count == 8) Zones[2] = 0; /* cette zone a changé de route */ while (Zones.Count < 9) Zones.Add(0); for (int i = 0; i < Zones.Count; i++) Zones[i] = F(Zones[i], 0, 1e7f, 0);
             MissionsDone ??= new List<string>(); Markers ??= new List<int>(); KnownIds ??= new List<int>(); KnownOpinions ??= new List<float>();
             return true;
         }

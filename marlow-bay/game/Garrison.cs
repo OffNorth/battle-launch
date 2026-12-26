@@ -60,6 +60,6 @@ namespace MarlowBay
     public sealed partial class Human
     {
         /// <summary>Treillis vert olive et casquette.</summary>
-        public void WearSoldier(int look) { var r = new Rng(look % 36 + 1); int skin = r.Pick(Skins), hair = r.Pick(Hairs); Put(Design(look, look % 3 == 0, 30, 1, null, "dock", skin, hair, 0x5F664A, 0x4A5038, 0x1E1C18, 0x4A5038, 0, Extra.None), look, 30, 1); }
+        public void WearSoldier(int look) { var r = new Rng(look % 36 + 1); int skin = r.Pick(Skins), hair = r.Pick(Hairs); var l = Design(look, look % 3 == 0, 30, 1, null, "dock", skin, hair, 0x5F664A, 0x4A5038, 0x1E1C18, 0x4A5038, 0, Extra.None); bool braid = l.Hair is "hair_braid01" or "hair_ponytail01"; Put(l with { Body = look % 4 == 1 ? "army" : "guard", Deco = 8, Hat = look % 5 == 2 ? "net" : "steel", Hair = braid ? "hair_bob01" : l.Hair, Mask = look % 7 == 3 ? "mask_cowl" : null }, look, 30, 1); }
     }
 }

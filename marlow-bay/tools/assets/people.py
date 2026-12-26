@@ -1,6 +1,7 @@
 """
 Fabrique les habitants réalistes à partir des données MakeHuman (CC0) : corps, têtes, vêtements, chaussures, coiffures, yeux.
-Usage : python3 people.py <dossier MakeHuman « system assets »> <dossier « data » de MPFB> <dossier assets du jeu> [mesh|tex]
+Usage : python3 people.py <dossier MakeHuman « system assets »> <dossier « data » de MPFB> <dossier assets du jeu> [mesh|tex|swim|more] [dossier des « asset packs » ouverts]
+Les étapes « swim » et « more » ajoutent leurs modèles au people.bin existant ; « tex » a besoin des paquets pour refaire toute la planche.
 Produit people.bin (maillages allégés, avec niveaux de détail), people_color.jpg et people_normal.jpg (planches de matières).
 """
 import ctypes, os, struct, sys
@@ -13,7 +14,7 @@ from meshoptimizer.simplifier import lib as _lib
 _p, _n = ctypes.c_void_p, ctypes.c_size_t
 _lib.meshopt_simplifyWithAttributes.argtypes = [_p, _p, _n, _p, _n, _n, _p, _n, _p, _n, _p, _n, ctypes.c_float, ctypes.c_uint, _p]
 
-MH, DATA, OUT = sys.argv[1:4]; STEP = (sys.argv + [''])[4]; TEX, GEO = STEP not in ('mesh', 'swim'), STEP != 'tex'; T = DATA + '/targets/'; L = 1024
+MH, DATA, OUT = sys.argv[1:4]; STEP = (sys.argv + [''])[4]; PACKS = (sys.argv + [''] * 2)[5]; TEX, GEO = STEP not in ('mesh', 'swim', 'more'), STEP != 'tex'; T = DATA + '/targets/'; L = 1024
 BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'clavL', 'armL', 'foreL', 'handL', 'clavR', 'armR', 'foreR', 'handR', 'thighL', 'shinL', 'footL', 'toeL', 'thighR', 'shinR', 'footR', 'toeR']
 JOINT = ['pelvis', 'spine-4', 'spine-2', 'neck', 'head', 'l-clavicle', 'l-shoulder', 'l-elbow', 'l-hand', 'r-clavicle', 'r-shoulder', 'r-elbow', 'r-hand', 'l-upper-leg', 'l-knee', 'l-ankle', 'l-foot-1', 'r-upper-leg', 'r-knee', 'r-ankle', 'r-foot-1']
 
@@ -116,7 +117,7 @@ for s in GEN: lo = shoeRef.fit(GEN[s])[:, 1].min(); hi = GEN[s][np.unique(bodyF)
 def world(P, s): Q = np.empty_like(P); Q[:, 0] = -P[:, 0] * SC[s]; Q[:, 1] = (P[:, 1] + DY[s]) * SC[s]; Q[:, 2] = -P[:, 2] * SC[s]; return Q
 
 # ---- Planches de matières -------------------------------------------------------------------------------------------
-COLS, ROWS = 8, 6; sheet = np.zeros((ROWS * L, COLS * L, 3), np.uint8); NC, NR = 4, 4; nsheet = np.zeros((NR * L, NC * L, 3), np.uint8); nsheet[...] = (128, 128, 255)
+COLS, ROWS = 8, 8; sheet = np.zeros((ROWS * L, COLS * L, 3), np.uint8); NC, NR = 4, 4; nsheet = np.zeros((NR * L, NC * L, 3), np.uint8); nsheet[...] = (128, 128, 255)
 lin = lambda c: np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
 srgb = lambda c: np.where(c <= .0031308, c * 12.92, 1.055 * np.clip(c, 0, None) ** (1 / 2.4) - .055)
 LATER = []  # (feuille, couche, calcul) : exécutés en parallèle à la fin
@@ -270,15 +271,15 @@ class Mesh:
         """P, N : sommets en unités MakeHuman ; F / FT : triangles (position / texture) ; region : par triangle."""
         k = np.stack([F.ravel(), FT.ravel(), np.repeat(np.broadcast_to(region, len(F)), 3)], 1); u, inv = np.unique(k, axis=0, return_inverse=True); z = np.zeros(len(P))
         s.parts.append(dict(p=world(P[u[:, 0]], s.sex), n=N[u[:, 0]] * (-1, 1, -1), uv=np.clip(UV[u[:, 1]], 0, .9995) * (1, -1) + (0, 1), w=np.pad(w, ((0, 0), (0, 23 - w.shape[1])))[u[:, 0]], layer=np.full(len(u), layer), region=u[:, 2], ao=(np.ones(len(P)) if ao is None else ao)[u[:, 0]], sway=(z if sway is None else sway)[u[:, 0]], f=inv.reshape(-1, 3)))
-    def bake(s, limit, lods=5, lock=None):
+    def bake(s, limit, lods=5, lock=None, loose=False):
         """Réunit les morceaux, allège à `limit` triangles, puis prépare les niveaux de détail."""
         o = 0; F = []
         for q in s.parts: F.append(q['f'] + o); o += len(q['p'])
         c = {k: np.concatenate([q[k] for q in s.parts]) for k in s.parts[0] if k != 'f'}; F = np.concatenate(F).astype(np.uint32).ravel(); c['uv'] = np.clip(c['uv'], 0, .9995)
-        pos = np.ascontiguousarray(c['p'], np.float32); att = np.ascontiguousarray(np.concatenate([c['n'] * .5, c['uv'] * 1.5, c['region'][:, None] * 2.], 1), np.float32); aw = np.array([.6, .6, .6, 1, 1, 1], np.float32); lk = np.zeros(len(pos), np.uint8) if lock is None else lock(c).astype(np.uint8)
+        pos = np.ascontiguousarray(c['p'], np.float32); att = np.ascontiguousarray(np.concatenate([c['n'] * .5, c['uv'] * 1.5, c['region'][:, None] * 2.], 1), np.float32); aw = np.array([.15, .15, .15, .5, .5, 1] if loose else [.6, .6, .6, 1, 1, 1], np.float32); lk = np.zeros(len(pos), np.uint8) if lock is None else lock(c).astype(np.uint8)
         def simp(ix, n, err):
-            d = np.zeros(len(ix), np.uint32); e = np.zeros(1, np.float32); k = mo.simplify_with_attributes(d, ix, pos, att, aw, vertex_lock=lk, target_index_count=int(n) * 3, target_error=err, options=mo.SIMPLIFY_ERROR_ABSOLUTE, result_error=e); return d[:k].copy(), float(e[0])
-        cur, e0 = (F, 0) if len(F) // 3 <= limit else simp(F, limit, .02); out = [(0., cur)]
+            d = np.zeros(len(ix), np.uint32); e = np.zeros(1, np.float32); k = mo.simplify_with_attributes(d, ix, pos, att, aw, vertex_lock=lk, target_index_count=int(n) * 3, target_error=err, options=mo.SIMPLIFY_ERROR_ABSOLUTE | (mo.SIMPLIFY_PRUNE if loose is True else 0), result_error=e); return d[:k].copy(), float(e[0])
+        cur, e0 = (F, 0) if len(F) // 3 <= limit else simp(F, limit, .05 if loose else .02); out = [(0., cur)]
         for i in range(1, lods):
             nx, e = simp(cur, len(cur) // 3 * .5, .25)
             if len(nx) > len(cur) * .8 or len(nx) < 60: break
@@ -492,17 +493,20 @@ JOBS = []
 def work(i): meshes.clear(); f, a, k = JOBS[i]; f(*a, **k); return [(m.name, m.v, m.lod) for m in meshes]
 def build():
     from multiprocessing import get_context
-    if STEP != 'swim': everyone()
-    beach(); out = []
+    if STEP not in ('swim', 'more'): everyone()
+    if STEP != 'more': beach()
+    if PACKS: more()
+    out = []
     with get_context('fork').Pool(max(2, os.cpu_count() or 2)) as pool: done = pool.map(work, range(len(JOBS)), chunksize=1)
     for r in done:
         for name, v, lod in r: m = Mesh(''); m.name, m.v, m.lod = name, v, lod; out.append(m)
     return out
 
+if PACKS: exec(compile(open(os.path.dirname(os.path.abspath(__file__)) + '/skins.py', encoding='utf8').read(), 'skins.py', 'exec'))
 # ---- Écriture --------------------------------------------------------------------------------------------------------
 if GEO:
     meshes = build(); names = {m.name for m in meshes}; old = b''
-    if STEP == 'swim':  # ajoute les maillots au catalogue existant, sans refaire le reste
+    if STEP in ('swim', 'more'):  # ajoute les maillots au catalogue existant, sans refaire le reste
         old = open(OUT + '/people.bin', 'rb').read(); n = struct.unpack_from('<i', old, 4)[0]; o = first = 8 + 2 * 21 * 12 + len(tones) * 12 + 2 * 36; keep = []
         for _ in range(n):
             a = o; b = old[o]; nm = old[o + 1:o + 1 + b].decode(); o += 1 + b; c, l = struct.unpack_from('<ii', old, o); o += 32 + c * 25
@@ -523,5 +527,6 @@ if GEO:
     H = GEN['male']; json.dump([world(np.array([at(H, f'{s}-finger-3-1'), at(H, f'{s}-finger-2-1'), at(H, f'{s}-finger-5-1')]), 'male').tolist() for s in 'lr'], open(OUT + '/hands.json', 'w'))
     print('people.bin', os.path.getsize(OUT + '/people.bin') // 1000, 'ko,', len(meshes), 'maillages')
 if TEX:
+    if PACKS: more_textures()
     Image.fromarray(sheet).save(OUT + '/people_color.jpg', quality=90, subsampling=0); Image.fromarray(nsheet).save(OUT + '/people_normal.jpg', quality=90, subsampling=0)
     print('planches', os.path.getsize(OUT + '/people_color.jpg') // 1000, os.path.getsize(OUT + '/people_normal.jpg') // 1000, 'ko')
