@@ -118,7 +118,7 @@ namespace MarlowBay.Core
                 Talk(tower, "Question the accountant", "You didn't get this ledger from me."), Hot(Drive(gas, "Get the ledger out of town", line: "They reported it stolen already!")), Lose("Shake off the constables", "Quiet now. Let me read this."));
             M("m4", "Salt Water", MissionKind.Main, 2600, c.Nearest(LotKind.Warehouse, c.BoatDocks[0]).Curb, "m3", "The missing cargo goes out by boat at dusk. Boats leave wakes.",
                 new Step { Kind = StepKind.Drive, At = c.BoatDocks[0], Radius = 25, Needs = VehicleClass.Boat, Text = "Take a boat at the harbor dock" },
-                Race("Follow the smugglers' buoys", -8, VehicleClass.Boat, Sea(1.8, 200), Sea(3.4, 250), Sea(4.9, 190), Sea(6.4, 170)));
+                Race("Follow the smugglers' buoys", -8, VehicleClass.Boat, Sea(1.8, 200), Sea(3.4, 500), Sea(5, 690), Sea(6.6, 670)));
             M("m5", "The Host", MissionKind.Main, 4000, club.Curb, "m4", "Every buoy points at the same club. Its owner throws a very good party.",
                 Talk(club, "Meet the club's owner, Lucan Pryce", "The harbor was dying. I only sold the pieces."), Drive(villa, "Beat Lucan's driver to Heron Point", -11.5f), Walk(villa, "Find the original contracts"));
             M("m6", "High Tide", MissionKind.Main, 12000, villa.Curb, "m5", "You have the contracts. Lucan has friends with sirens. Finish it.",
@@ -131,7 +131,7 @@ namespace MarlowBay.Core
                 new Step { Kind = StepKind.Drive, At = trail, Radius = 16, Text = "Leave town by the ridge road" }, new Step { Kind = StepKind.Go, At = summit, Radius = 16, Text = "Climb to the mast on Beacon Ridge", Line = "Every ship, every date. This is the whole ledger." }, Hot(Drive(farm, "Get the logbook down the ridge")), Lose("Lose the constables in the hills"));
             M("m9", "Open Water", MissionKind.Main, 20000, farm.Curb, "m8", "One name left in the logbook. She likes speed, and she is leaving tonight.",
                 Drive(museum, "Meet Odile at the museum", -9.5f), Talk(museum, "Talk to Odile", "Her boat leaves from the harbor. So does yours."), new Step { Kind = StepKind.Drive, At = c.BoatDocks[0], Radius = 25, Needs = VehicleClass.Boat, Text = "Take a boat at the harbor dock" },
-                Race("Catch the last boat", -11, VehicleClass.Boat, Sea(2.6, 250), Sea(5.6, 200), Sea(8.6, 280), Sea(11.2, 190), Sea(13.2, 330)), Drive(police, "Bring her name to the Constabulary", line: "It's over, Remy. Go get some sleep."));
+                Race("Catch the last boat", -11, VehicleClass.Boat, Sea(2.6, 400), Sea(5, 680), Sea(8.2, 670), Sea(11.4, 420), Sea(13.2, 330)), Drive(police, "Bring her name to the Constabulary", line: "It's over, Remy. Go get some sleep."));
             M("s4", "Opening Night", MissionKind.Side, 900, cinema.Curb, null, "The film reels are still at the museum. The audience is not.", Drive(museum, "Fetch the reels", -10), Drive(cinema, "Get back before the lights go down", -10.5f));
             M("s5", "Exam Day", MissionKind.Side, 700, school.Curb, null, "The exam papers were printed at the Old Quay market. Don't ask.", Drive(hall, "Collect the papers at the market hall", -9.5f), Drive(school, "Bring them back unread", -10));
             M("s6", "Half-Time", MissionKind.Side, 1100, arena.Curb, null, "Forty thousand people and no first-aid supplies.", Drive(general, "Pick up supplies at Marlow General", -9), Drive(arena, "Return to the arena", -9.5f));

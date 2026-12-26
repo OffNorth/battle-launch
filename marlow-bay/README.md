@@ -144,6 +144,17 @@ F11 : plein écran ou fenêtre. À la manette, le stick gauche déplace le point
 - Braquages préparés : repérage, matériel, équipe, approche, puis le coup. Tout y est inventé, sous forme de petits jeux.
 - La ville vit sans le joueur : accrochages avec secours et curieux, contrôles routiers, rassemblements de voitures le soir (la vôtre peut être notée),
   courses de rue que l'on peut rejoindre, habitués qui glissent à Minami.
+- Pearl Cay, l'île riche à l'est (grandes villas, piscines, baigneurs de jour), et Rustwater, la ville pauvre derrière la montagne, à l'ouest.
+- Immeubles à hall d'entrée : l'ascenseur mène au toit, où attend parfois un hélicoptère.
+- Chocs : la voiture ou la moto percutée est poussée, son pilote peut tomber. On peut sauter d'un véhicule en marche, et emmener des passagers
+  selon le nombre de places, moto comprise.
+- Radios : bouton **RADIO** au volant (touche modifiable sur PC), six stations de musique originale. **Settings → Sound** règle séparément la musique, les moteurs,
+  la pluie et le vent, les voix et les effets.
+- **Settings → People and traffic** : moins de piétons ou de voitures, ce qui allège aussi le jeu.
+- Carte : pincer, molette ou boutons + et - pour zoomer ; familles de lieux (boutiques, banques, sorties, repas, voitures, armes, services) ; toucher un
+  lieu ou un point donne l'itinéraire et le prix du taxi (**Cab here**).
+- Boire ou manger : les boutons **DRINK** ou **EAT** et **PUT DOWN** apparaissent en bas à droite quand on a quelque chose en main.
+- Maillots de bain au magasin de vêtements ; les baigneurs se changent en arrivant sur le sable.
 - Téléphone (menu ou Tab) : carte, taxi, travaux, braquages, sorties, garage, banque, sac, gens, nouvelles, profil. Toucher la carte pose un repère.
 - Missions, événements aléatoires, magasins, achats, garage, logements, revenus.
 - Jour, nuit et météo ; sauvegarde locale automatique ; 6 niveaux de graphismes et résolution dynamique.
