@@ -107,7 +107,7 @@ namespace MarlowBay.Core
         public string Outfit = "courier";
         public List<string> Outfits = new List<string> { "courier" };
         public List<OwnedVehicle> Vehicles = new List<OwnedVehicle>();
-        public List<string> Properties = new List<string>(); public List<string> Garages = new List<string>();
+        public List<string> Properties = new List<string>(); public List<string> Garages = new List<string>(); public List<GarageLook> Decor = new List<GarageLook>();
         public List<string> MissionsDone = new List<string>();
         public List<int> Markers = new List<int>();
         public List<int> KnownIds = new List<int>();
@@ -158,7 +158,7 @@ namespace MarlowBay.Core
             Quality = Math.Max(-1, Math.Min(3, Quality)); GfxTop = Math.Max(1, Math.Min(3, GfxTop)); Extra = AutoGfx ? 0 : Extra < 0 && Quality == 0 ? -1 : Extra > 0 && Quality == 3 ? 1 : 0; Wheel = Math.Max(0, Math.Min(2, Wheel)); Persona = Math.Max(0, Math.Min(7, Persona)); Server ??= ""; if (Server.Length > 120) Server = ""; if (Keys != null && Keys.Count > 400) Keys = null;
             Outfits ??= new List<string>(); if (!Outfits.Contains("courier")) Outfits.Add("courier"); if (!Outfits.Contains(Outfit)) Outfit = "courier";
             Vehicles ??= new List<OwnedVehicle>(); Vehicles.RemoveAll(v => v == null || Catalog.Vehicle(v.Id) == null);
-            Core.Garages.Clean(this); foreach (var v in Vehicles) { v.Engine = City.Clamp(v.Engine, 0, Catalog.MaxEngine); if (v.Parts != null) v.Parts = Tuning.Clean(Catalog.Vehicle(v.Id), v.Parts); }
+            Core.Garages.Clean(this); Core.Decor.Clean(this); foreach (var v in Vehicles) { v.Engine = City.Clamp(v.Engine, 0, Catalog.MaxEngine); if (v.Parts != null) v.Parts = Tuning.Clean(Catalog.Vehicle(v.Id), v.Parts); }
             Wardrobe ??= new List<int>(); Me = Me == null || Me.Count == 0 ? Self.From(Persona, Catalog.Outfit(Outfit)) : Self.Clean(Me); Needs.Sanitize(this); Heist.Sanitize(this); Career?.Sanitize(); Weapons ??= new List<OwnedWeapon>(); Arsenal.Sanitize(Weapons); if (Weapon == null || Weapons.Find(w => w.Id == Weapon) == null) Weapon = "";
             Properties ??= new List<string>(); Properties.RemoveAll(p => Catalog.Property(p) == null);
             CupsWon = Math.Max(0, CupsWon); CupPoints ??= new List<int>(); if (CupRound < 1 || CupRound > 2 || CupPoints.Count != 8 || CupPoints.Exists(x => x < 0 || x > 20)) { CupRound = 0; CupPoints.Clear(); }

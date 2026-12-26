@@ -12,7 +12,7 @@ namespace MarlowBay
         Vehicle[] cars = Array.Empty<Vehicle>();
         void Plan()
         {
-            if (Floor == 4 && g.City.GarageAt(Lot) is { } keep) { Lockup(keep); return; }
+            if (Floor is Game.Mine or Game.Theirs && g.City.GarageAt(Lot) is { } keep) { Lockup(keep); return; }
             switch (Kind)
             {
                 case LotKind.Cafe: Cafe(); break; case LotKind.Restaurant: Diner(); break; case LotKind.Shop: Grocer(12, 13); break; case LotKind.Market: case LotKind.Mall: Grocer(18, 18); break; case LotKind.Clothes: Boutique(); break; case LotKind.Barber: Barbers(); break; case LotKind.Bank: Bank(); break;

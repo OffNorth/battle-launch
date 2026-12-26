@@ -7,7 +7,7 @@ namespace MarlowBay
     public sealed partial class Friend : Node3D
     {
         static readonly int[] Tones = { 0x5AC8FA, 0xFF9F5A, 0xA8E05F, 0xF277C6, 0xFFD84D, 0xB69CFF, 0x5FE0C0, 0xFF7A6B };
-        Game g; public int Id, Nick, Beaten; public string Title => Core.Nick.Of(Nick); public Color Tone => Art.Rgb(Tones[Id % 8]); public readonly Track Track = new(); public Human Look; public Vehicle Car; public int CarId; public Snap Now; public bool Here { get; private set; } public string Line = ""; public float LineT, Wave; int outfit = -1, persona = -1; Node3D canopy; float budget = 250, made; Vehicle seat; public float BoomT, DownT, SayT;
+        Game g; public int Id, Nick, Beaten; public string Title => Core.Nick.Of(Nick); public Color Tone => Art.Rgb(Tones[Id % 8]); public readonly Track Track = new(); public Human Look; public Vehicle Car; public int CarId; public Snap Now; public bool Here { get; private set; } public string Line = ""; public float LineT, Wave; int outfit = -1, persona = -1; Node3D canopy; float budget = 250, made; Vehicle seat; public float BoomT, DownT, SayT, KnockT;
         /// <summary>Vrai si le dernier message de ce genre remonte à plus de `gap` secondes : personne ne peut nous en inonder.</summary>
         public bool Often(ref float t, float gap) { if (t > 0) return false; t = gap; return true; }
         public P2 Pos => U.P(GlobalPosition); static bool Ok(Vehicle v) => v != null && IsInstanceValid(v) && !v.IsQueuedForDeletion();
@@ -19,7 +19,7 @@ namespace MarlowBay
 
         public void Show(float dt, double t)
         {
-            if (LineT > 0) LineT -= dt; if (Wave > 0) Wave -= dt; budget = Mathf.Min(250, budget + dt * 220); made -= dt; BoomT -= dt; DownT -= dt; SayT -= dt; if (!Track.Sample(t, out var s)) return; bool first = !Here; Here = Visible = true; Now = s; if (outfit != s.Outfit || persona != s.Persona) { outfit = s.Outfit; persona = s.Persona; if (body != null) Look.WearMe(body); else Look.WearOutfit(Catalog.Outfits[outfit], persona); }
+            if (LineT > 0) LineT -= dt; if (Wave > 0) Wave -= dt; budget = Mathf.Min(250, budget + dt * 220); made -= dt; BoomT -= dt; DownT -= dt; SayT -= dt; KnockT -= dt; if (!Track.Sample(t, out var s)) return; bool first = !Here; Here = Visible = true; Now = s; if (outfit != s.Outfit || persona != s.Persona) { outfit = s.Outfit; persona = s.Persona; if (body != null) Look.WearMe(body); else Look.WearOutfit(Catalog.Outfits[outfit], persona); }
             if (s.Car > 0) { var spec = Catalog.Vehicles[s.Car - 1]; if (!Ok(Car) || CarId != s.CarId || Car.Stock != spec) Drive(spec, s); if (Car != null) { if (Car.Paint != s.Paint && made < 0) { made = .5f; Car.Repaint(s.Paint); } Car.Follow(s); } } else if (Car != null) StepOut(); Escort(t);
             int k = -1; seat = Car; if (s.RideOf > 0) { seat = g.Online.CarOf(s.RideOf); k = s.Seat; } string arm = null; var o = GlobalPosition;
             if (Ok(seat)) { GlobalTransform = seat.Place(k); Look.Pose = Pose.Sit; Look.Speed = 0; Look.Grip = k < 0 ? seat.Hands : seat.Legs(k); Look.Aiming = false; Look.Hands = null; }

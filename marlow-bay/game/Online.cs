@@ -39,7 +39,7 @@ namespace MarlowBay
         /// <summary>Quitte la partie ; `why` : message à l'écran, null pour rien dire.</summary>
         public void Leave(string why)
         {
-            bool was = phase != Phase.Off; phase = Phase.Off; Empty(); if (g.Player?.Lift != null) g.Player.Hopoff(); foreach (var f in Friends) f.Vanish(); Friends.Clear(); pipe?.Close(); if (pipe is SockPipe s) s.Poll(); pipe = null; door?.Close(); door = null; Me = HostId = Score = 0; code = ""; tries = 0; if (was && why != null) g.Hud.Toast(why); if (was) { g.Swap(false); g.Hud.Linked(why); }
+            bool was = phase != Phase.Off; phase = Phase.Off; guests.Clear(); knocked = -1; Empty(); if (g.Player?.Lift != null) g.Player.Hopoff(); foreach (var f in Friends) f.Vanish(); Friends.Clear(); pipe?.Close(); if (pipe is SockPipe s) s.Poll(); pipe = null; door?.Close(); door = null; Me = HostId = Score = 0; code = ""; tries = 0; if (was && why != null) g.Hud.Toast(why); if (was) { g.Swap(false); g.Hud.Linked(why); }
         }
         void Drop(string why) { bool open = phase == Phase.Lost || phase == Phase.In && door == null; if (!open) { Leave(why); return; } pipe?.Close(); pipe = null; if (phase == Phase.In) { phase = Phase.Lost; tries = 0; g.Hud.Toast("Connection lost. Trying to get back in..."); } if (++tries > 6) { Leave("The game is over: no connection."); return; } retry = now + (tries == 1 ? .5 : 3); create = false; asked = code; }
         public override void _ExitTree() { pipe?.Close(); door?.Close(); }
@@ -82,6 +82,7 @@ namespace MarlowBay
                 case Talk.Down when f.Often(ref f.DownT, 3): { int by = u.U8(); var k = Find(by); if (by == Me) { Score++; f.Beaten++; g.Hud.Toast("You took out " + f.Title + "."); Sfx.Chime(); } else g.Hud.Toast(k != null && k != f ? $"{k.Title} took out {f.Title}." : f.Title + " is down."); break; }
                 case Talk.Say when f.Often(ref f.SayT, .8f): f.Say(u.U8()); break;
                 case Talk.World when f.Id == HostId: { float hour = u.F32(), light = u.F32(); int w = u.U8(); if (!u.Bad && hour >= 0 && hour < 24 && light >= 0 && w < 5) Align(hour, light, (Weather)w); break; }
+                case Talk.Knock or Talk.Garage: Answer(f, kind, ref u); break;
                 case Talk.Style or Talk.Cops: Hear2(f, kind, ref u); break;
                 case Talk.Took: { int who = u.U8(), id = u.U16(); if (!u.Bad) Taken(f, who, id); break; }
             }

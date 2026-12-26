@@ -6,7 +6,7 @@ namespace MarlowBay.Core
     /// <summary>Contenu des messages entre joueurs.</summary>
     public static class Talk
     {
-        public const byte State = 10, Shot = 11, Hit = 12, Down = 13, Say = 14, World = 15, Boom = 16, Took = 17, Cops = 18, Style = 19;
+        public const byte State = 10, Shot = 11, Hit = 12, Down = 13, Say = 14, World = 15, Boom = 16, Took = 17, Cops = 18, Style = 19, Knock = 20, Garage = 21;
         public static readonly string[] Lines = { "Follow me!", "Over here!", "Get in!", "Wait for me!", "Race you!", "Constables!", "Nice one!", "Sorry!", "Thanks!", "See you!" };
     }
 
