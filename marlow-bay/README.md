@@ -100,6 +100,9 @@ serveur. Le texte libre n'est possible que dans une partie privée ; ailleurs, s
 | Mode glisse, vue, arme | G, V, molette | Y, clic du stick droit, Y |
 | Téléphone, carte, parler, menu | Tab, M, T, Échap | croix bas, Back, croix haut, Start |
 
+Toutes ces touches se changent dans **Settings → Controls** (deux par action au clavier ou à la souris, deux à la manette) ; une touche déjà
+prise est échangée, et **Reset all keys** remet tout comme au début.
+
 F11 : plein écran ou fenêtre. À la manette, le stick gauche déplace le pointeur dans les menus et A valide.
 
 ## Ce qu'il y a dans le jeu
