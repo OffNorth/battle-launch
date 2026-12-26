@@ -8,6 +8,6 @@ import hashlib, json, sys, zipfile
 p = 'build/release/MarlowBay-PC.zip'; h = hashlib.sha256(); z = zipfile.ZipFile(p); assert 'MarlowBay-PC/MarlowBay.exe' in z.namelist()
 with open(p, 'rb') as f:
     for b in iter(lambda: f.read(1 << 20), b''): h.update(b)
-v = sys.argv[1]; json.dump({'version': v, 'pc': {'url': f'https://github.com/OffNorth/battle-launch/releases/download/v{v}/MarlowBay-PC.zip', 'size': __import__('os').path.getsize(p), 'sha256': h.hexdigest(), 'unpacked': sum(i.file_size for i in z.infolist())}, 'notes': []}, open('build/release/version.json', 'w'), indent=1)
+v = sys.argv[1]; json.dump({'version': v, 'pc': {'url': f'https://github.com/OffNorth/battle-launch/releases/download/v{v}/MarlowBay-PC.zip', 'size': __import__('os').path.getsize(p), 'sha256': h.hexdigest(), 'unpacked': sum(i.file_size for i in z.infolist())}, **json.load(open('launcher/notes.json', encoding='utf-8'))}, open('build/release/version.json', 'w'), indent=1)
 P
 ls -l build/release

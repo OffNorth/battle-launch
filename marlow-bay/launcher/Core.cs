@@ -11,7 +11,24 @@ namespace MarlowLauncher
     /// <summary>Un fichier publié : adresse, taille en octets, empreinte SHA-256.</summary>
     public sealed class Pack { public string url = "", sha256 = ""; public long size, unpacked; }
     /// <summary>La fiche de version publiée à côté des fichiers (version.json).</summary>
-    public sealed class Release { public string version = ""; public Pack pc = new Pack(); public string[] notes = new string[0]; }
+    public sealed class Release { public string version = ""; public Pack pc = new Pack(); /* nouveautés, en anglais puis en français */ public string[] notes = new string[0], notesFr = new string[0]; /* dernière version du launcher lui-même */ public string launcher = ""; }
+
+    /// <summary>Choix du joueur, gardés dans launcher.json. Un fichier abîmé rend les choix de départ.</summary>
+    public sealed class Prefs
+    {
+        public string lang = "", folder = ""; public bool auto = true, stay; static string At(string home) { return Path.Combine(home, "launcher.json"); }
+        public static Prefs Load(string home) { try { return new JavaScriptSerializer().Deserialize<Prefs>(File.ReadAllText(At(home))) ?? new Prefs(); } catch (Exception) { return new Prefs(); } }
+        public void Save(string home) { Directory.CreateDirectory(home); File.WriteAllText(At(home), new JavaScriptSerializer().Serialize(this)); }
+    }
+    /// <summary>Parties sauvegardées par le jeu : copie de secours dans une archive datée. Ne modifie jamais les originaux.</summary>
+    public static class Saves
+    {
+        public static string Folder { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Godot", "app_userdata", "Marlow Bay"); } }
+        public static string Backup(string from, string to)
+        {
+            var all = Directory.Exists(from) ? Directory.GetFiles(from, "*.json*") : new string[0]; if (all.Length == 0) throw new LauncherException("nosave"); Directory.CreateDirectory(to); string f = Path.Combine(to, "MarlowBay-" + DateTime.Now.ToString("yyyy-MM-dd-HHmmss") + ".zip"); using (var z = ZipFile.Open(f, ZipArchiveMode.Create)) foreach (var s in all) z.CreateEntryFromFile(s, Path.GetFileName(s)); return f;
+        }
+    }
 
     public class LauncherException : Exception { public LauncherException(string m) : base(m) { } }
 
@@ -45,7 +62,7 @@ namespace MarlowLauncher
         {
             if (!Trusted(sheet)) throw new LauncherException("address"); string text; using (var a = Ask(sheet).GetResponse()) using (var r = new StreamReader(a.GetResponseStream())) { var c = new char[65536]; int n = 0, k; while (n < c.Length && (k = r.Read(c, n, c.Length - n)) > 0) n += k; text = new string(c, 0, n); }
             Release v; try { v = new JavaScriptSerializer().Deserialize<Release>(text); } catch (Exception) { throw new LauncherException("sheet"); }
-            if (v == null || string.IsNullOrEmpty(v.version) || v.pc == null || !Trusted(v.pc.url) || v.pc.sha256 == null || v.pc.sha256.Length != 64 || v.pc.size <= 0) throw new LauncherException("sheet"); return v;
+            if (v != null) { v.notes = v.notes ?? new string[0]; v.notesFr = v.notesFr ?? new string[0]; v.launcher = v.launcher ?? ""; } if (v == null || string.IsNullOrEmpty(v.version) || v.pc == null || !Trusted(v.pc.url) || v.pc.sha256 == null || v.pc.sha256.Length != 64 || v.pc.size <= 0) throw new LauncherException("sheet"); return v;
         }
 
         /// <summary>Télécharge, vérifie, installe. `step` reçoit l'étape (« download », « check », « unpack ») et l'avancement de 0 à 1.</summary>
@@ -86,6 +103,8 @@ namespace MarlowLauncher
             }
         }
         static void Wipe(string d) { if (Directory.Exists(d)) Directory.Delete(d, true); }
+        /// <summary>« 1.10.0 » est plus récent que « 1.9.0 ». Un numéro illisible n'est jamais plus récent.</summary>
+        public static bool Newer(string a, string b) { System.Version x, y; return System.Version.TryParse(a, out x) && System.Version.TryParse(b, out y) && x > y; }
         /// <summary>Retire le jeu, pas les parties sauvegardées.</summary>
         public void Remove() { if (Directory.Exists(App)) { string gone = App + ".gone"; Wipe(gone); try { Directory.Move(App, gone); } catch (IOException) { throw new LauncherException("running"); } Wipe(gone); } File.Delete(Part); File.Delete(Mark); }
     }
