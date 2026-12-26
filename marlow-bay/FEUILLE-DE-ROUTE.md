@@ -20,6 +20,14 @@ Une seule livraison (APK, IPA, PC, serveur) à la fin de chaque lot.
 - [x] Commandes tactiles déplaçables et redimensionnables, taille générale, visibilité, disposition pour gaucher.
 - À vérifier sur de vrais téléphones Android : impossible depuis l'atelier, les mesures de l'utilisateur sont nécessaires.
 
+## Lot J : idées choisies par le joueur, à faire juste après la 0.13.0
+- [ ] Touge entre joueurs : duel à deux en ligne sur Raven Pass, montée puis descente, de nuit.
+- [ ] Garage décoré : sol, murs, néons, affiches ; visite par les amis en ligne.
+- [ ] Neige en montagne et saisons : routes glissantes, pneus hiver.
+- [ ] Invasion alien : nuit rare, soucoupe, missions, skins à gagner.
+- [ ] Missions de l'armée au fort : convoi, hélicoptère, entraînement, grades.
+- [ ] Pêche, plongée et trésors dans la baie (le joueur a écrit « 20 », compris comme 10 : à confirmer).
+
 ## Lot B : combat à mains nues et animations (22 et 30)
 - [ ] Coups de poing et de pied, garde, esquive, endurance, recul, chute, relevé, plusieurs styles.
 - [ ] Passants qui se défendent, fuient ou appellent la police.
