@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, "claude/**"]
-    paths: ["marlow-bay/**", ".github/workflows/ios.yml", "!marlow-bay/README.md", "!README.md"]
+    paths: ["marlow-bay/**", ".github/workflows/ios.yml", "!marlow-bay/README.md", "!marlow-bay/site/**", "!marlow-bay/launcher/**", "!README.md"]
 permissions:
   contents: read
 concurrency:

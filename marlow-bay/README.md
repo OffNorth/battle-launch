@@ -270,6 +270,8 @@ EXTRA=--blind FPS=30 PARTS=e tools/autotest.sh /tmp/essai render # captures rapi
 tools/online.sh /tmp/essai wifi      # deux jeux complets jouent ensemble (net : par le serveur)
 tools/apk.sh                         # APK signé dans build/
 tools/pc.sh                          # version Windows dans build/MarlowBay-PC.zip
+tools/launcher.sh                    # launcher Windows (installe, met à jour, lance le jeu) et ses essais
+tools/release.sh 0.13.0              # fichiers à publier + version.json dans build/release, sans rien mettre en ligne
 tools/server.sh                      # serveur Windows à double-cliquer, dans build/MarlowBay-Server.zip
 tools/ipa.sh                         # IPA non signé dans build/ (sur un Mac avec Xcode)
 ```

@@ -1,0 +1,28 @@
+# Met en ligne la page de téléchargement (marlow-bay/site) sur GitHub Pages. À activer une fois : Settings > Pages > Source : GitHub Actions.
+name: Site
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["marlow-bay/site/**", ".github/workflows/site.yml"]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: site
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: marlow-bay/site
+      - id: pages
+        uses: actions/deploy-pages@v4

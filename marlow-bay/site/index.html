@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marlow Bay – Télécharger le jeu</title>
+<meta name="description" content="Marlow Bay, un jeu 3D en monde ouvert gratuit pour PC Windows, Android et iPhone, seul ou en ligne.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; font-src 'self'; style-src 'self'; script-src 'self'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta property="og:title" content="Marlow Bay"><meta property="og:image" content="img/col.jpg">
+<link rel="icon" href="img/icon.png"><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="hero">
+  <nav><a class="brand" href="#top"><img src="img/icon.png" alt="" width="36" height="36">Marlow Bay</a><button id="lang" type="button">English</button></nav>
+  <div class="pitch" id="top">
+    <h1 data-t="h1">Une baie entière à conduire, voler et habiter.</h1>
+    <p data-t="lead">Un jeu 3D en monde ouvert, gratuit, sans compte et sans publicité. Seul, ou jusqu'à huit en ligne : PC, Android et iPhone jouent ensemble.</p>
+    <p class="act"><a class="btn" id="best" href="#pc" data-t="get">Télécharger</a> <span id="ver" role="status"></span></p>
+  </div>
+</header>
+<main>
+  <section class="get" aria-labelledby="dl">
+    <h2 id="dl" data-t="dl">Choisis ton appareil</h2>
+    <p id="none" class="warn" hidden data-t="none">Aucune version n'est encore publiée ici. Les boutons marcheront dès la mise en ligne.</p>
+    <article id="pc">
+      <div><h3>PC Windows</h3><p data-t="pc">Le launcher installe le jeu, le garde à jour et le lance. Windows 10 ou 11, 64 bits.</p></div>
+      <p class="dl"><a class="btn" data-f="MarlowBay-Launcher.exe" href="https://github.com/OffNorth/battle-launch/releases/latest/download/MarlowBay-Launcher.exe" data-t="pcb">Télécharger le launcher</a><small></small></p>
+      <details><summary data-t="how">Comment l'installer</summary><ol>
+        <li data-t="pc1">Ouvre <b>MarlowBay-Launcher.exe</b>.</li>
+        <li data-t="pc2">Le programme n'est pas signé : si Windows affiche « Windows a protégé votre ordinateur », choisis <b>Informations complémentaires</b>, puis <b>Exécuter quand même</b>.</li>
+        <li data-t="pc3">Appuie sur <b>Installer</b>, puis sur <b>Jouer</b>.</li></ol>
+        <p><a data-f="MarlowBay-PC.zip" href="https://github.com/OffNorth/battle-launch/releases/latest/download/MarlowBay-PC.zip" data-t="zip">Prendre le jeu seul, sans launcher (ZIP)</a> <small></small></p></details>
+    </article>
+    <article id="android">
+      <div><h3>Android</h3><p data-t="an">Android 7 ou plus, téléphone 64 bits. Le fichier s'installe directement, sans passer par le Play Store.</p></div>
+      <p class="dl"><a class="btn" data-f="MarlowBay.apk" href="https://github.com/OffNorth/battle-launch/releases/latest/download/MarlowBay.apk" data-t="anb">Télécharger l'APK</a><small></small></p>
+      <details><summary data-t="how">Comment l'installer</summary><ol>
+        <li data-t="an1">Télécharge le fichier depuis ton téléphone, puis ouvre-le.</li>
+        <li data-t="an2">Android demande d'autoriser ton navigateur à installer des applications : accepte, puis reviens en arrière.</li>
+        <li data-t="an3">Appuie sur <b>Installer</b>. Pour une mise à jour, recommence : tes parties sont gardées.</li></ol></details>
+    </article>
+    <article id="ios">
+      <div><h3>iPhone, iPad</h3><p data-t="io">iOS 15 ou plus. Apple n'autorise pas l'installation directe : il faut un ordinateur et ton identifiant Apple.</p></div>
+      <p class="dl"><a class="btn" data-f="MarlowBay.ipa" href="https://github.com/OffNorth/battle-launch/releases/latest/download/MarlowBay.ipa" data-t="iob">Télécharger l'IPA</a><small></small></p>
+      <details><summary data-t="how">Comment l'installer</summary><ol>
+        <li data-t="io1">Sur un ordinateur, installe un outil de signature comme <b>AltStore</b> ou <b>Sideloadly</b>.</li>
+        <li data-t="io2">Branche l'iPhone, choisis le fichier <b>MarlowBay.ipa</b> et signe-le avec ton propre identifiant Apple.</li>
+        <li data-t="io3">Sur l'iPhone, active le mode développeur et fais confiance à ton certificat dans les réglages. Avec un identifiant gratuit, il faut resigner tous les 7 jours.</li></ol></details>
+    </article>
+  </section>
+  <section class="shots" aria-labelledby="sh">
+    <h2 id="sh" data-t="sh">Dans la baie</h2>
+    <div class="grid">
+      <figure><img src="img/drift.jpg" alt="" width="960" height="540" loading="lazy"><figcaption data-t="s1">Le circuit de drift dans la montagne</figcaption></figure>
+      <figure><img src="img/garage.jpg" alt="" width="960" height="540" loading="lazy"><figcaption data-t="s2">Un garage à toi, avec tes voitures dedans</figcaption></figure>
+      <figure><img src="img/toit.jpg" alt="" width="960" height="540" loading="lazy"><figcaption data-t="s3">Un hélicoptère attend sur les toits</figcaption></figure>
+      <figure><img src="img/ville.jpg" alt="" width="960" height="540" loading="lazy"><figcaption data-t="s4">Une avenue du centre-ville</figcaption></figure>
+      <figure><img src="img/jet.jpg" alt="" width="960" height="540" loading="lazy"><figcaption data-t="s5">Décollage depuis la base militaire</figcaption></figure>
+      <figure><img src="img/vol.jpg" alt="" width="960" height="540" loading="lazy"><figcaption data-t="s6">Toutes les voitures peuvent changer de mains</figcaption></figure>
+    </div>
+    <p data-t="real">Images prises dans le jeu, sans retouche.</p>
+  </section>
+  <section class="host">
+    <h2 data-t="srv">Héberger une partie</h2>
+    <p data-t="srvp">Un PC Windows allumé suffit pour ouvrir un serveur à tes amis.</p>
+    <p><a data-f="MarlowBay-Server.zip" href="https://github.com/OffNorth/battle-launch/releases/latest/download/MarlowBay-Server.zip" data-t="srvb">Télécharger le serveur (ZIP)</a> <small></small></p>
+  </section>
+</main>
+<footer><p data-t="foot">Marlow Bay est un jeu original. Les lieux, marques et personnages sont fictifs ; les activités illégales n'y sont que des règles de jeu.</p><p><a href="https://github.com/OffNorth/battle-launch" data-t="src">Code source sur GitHub</a></p></footer>
+<script src="site.js"></script>
+</body>
+</html>
