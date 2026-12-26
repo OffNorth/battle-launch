@@ -49,7 +49,7 @@ namespace MarlowBay
 
         static Vector3 V3(P2 p, float y) => new(p.X, y, p.Z); static P2 Flat2(Vector3 v) => new(v.X, v.Z);
         /// <summary>Quartiers au sol dallé ou bétonné autour des bâtiments.</summary>
-        static Surf Paving(District d) => d switch { District.Downtown or District.Shopping or District.Nightlife => Surf.Slabs, District.OldTown => Surf.Cobbles, District.Port or District.Industrial or District.Brick => Surf.Concrete, _ => Surf.Plain };
+        static Surf Paving(District d) => d switch { District.Downtown or District.Shopping or District.Nightlife or District.Halo => Surf.Slabs, District.OldTown => Surf.Cobbles, District.Port or District.Industrial or District.Brick => Surf.Concrete, _ => Surf.Plain };
         static bool Paved(District d) => Paving(d) != Surf.Plain;
 
         // ---- Terrain ----------------------------------------------------------------------

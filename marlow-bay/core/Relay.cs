@@ -69,7 +69,7 @@ namespace MarlowBay.Core
     /// <summary>Ce que le relais comprend. Le contenu des messages de jeu ne le regarde pas : il ajoute seulement qui parle.</summary>
     public static class Wire
     {
-        public const int Version = 4, MaxPlayers = 8, MaxBytes = 400, Port = 47810;
+        public const int Version = 5, MaxPlayers = 8, MaxBytes = 400, Port = 47810;
         // Du joueur au relais.
         public const byte Hello = 1, All = 2, One = 3, Ping = 4;
         // Salon et partie : demandes au salon, liste des salons publics, amis en jeu, classements, message écrit (salon privé seulement).

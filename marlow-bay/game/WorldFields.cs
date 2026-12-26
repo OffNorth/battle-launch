@@ -24,7 +24,7 @@ namespace MarlowBay
         /// <summary>Chemin de service, du bout de la route à l'entrée.</summary>
         void Path(Draft d, Field f)
         {
-            var e = f.Gate - f.Road; float len = e.Length; if (d.Away((f.Gate + f.Road) * .5f) > len) return; var u = e * (1 / len); var side = new P2(-u.Z, u.X); var ink = new Ink(0x55575A, Surf.Asphalt, 1); float half = 4.6f, lift = d.Net.Fine ? .09f : .3f; int n = Mathf.CeilToInt((len + 6) / 3);
+            if (f.Kind == Grounds.Neon) return; /* ses rues y mènent */ var e = f.Gate - f.Road; float len = e.Length; if (d.Away((f.Gate + f.Road) * .5f) > len) return; var u = e * (1 / len); var side = new P2(-u.Z, u.X); var ink = new Ink(0x55575A, Surf.Asphalt, 1); float half = 4.6f, lift = d.Net.Fine ? .09f : .3f; int n = Mathf.CeilToInt((len + 6) / 3);
             for (int i = 0; i < n; i++) { MeshKit.Pin P(int k, int s) { var p = f.Road + u * (k * 3f - 3) + side * (s * half); return new(V3(p, Math.Max(City.Bed(p, out _), City.Bed(p + side * (-s * half * .5f), out _)) + lift), Vector3.Up, ink.Rgb); } d.Sheet(ink, P(i, -1), P(i, 1), P(i + 1, 1), P(i + 1, -1), true, false); }
         }
         void Runway(Draft d, Field f, float y)

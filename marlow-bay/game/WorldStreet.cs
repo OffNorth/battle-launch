@@ -19,7 +19,7 @@ namespace MarlowBay
         {
             var white = K(0xE6E2D3); var yellow = K(0xD9A93A); var net = d.Net; if (net.Roads[d.B.Id] == null) return; foreach (int id in net.Roads[d.B.Id].Select(x => x.r).Distinct())
             {
-                var b = net.Ribbons[id]; var r = b.R; if (r.Class == RoadClass.Track && !r.Tar || r.Class == RoadClass.Lane) continue; float a = r.TrimA, z = r.Length - r.TrimB, h = r.Half; var na = Map.Nodes[r.A]; var nz = Map.Nodes[r.B]; float ea = a + (r.Class < RoadClass.Ramp ? Routes.StopLine(na, r) + .6f : 0), ez = z - (r.Class < RoadClass.Ramp ? Routes.StopLine(nz, r) + .6f : 0);
+                var b = net.Ribbons[id]; var r = b.R; if (r.Class == RoadClass.Track && !r.Tar || r.Class == RoadClass.Lane || r.Inner) continue; float a = r.TrimA, z = r.Length - r.TrimB, h = r.Half; var na = Map.Nodes[r.A]; var nz = Map.Nodes[r.B]; float ea = a + (r.Class < RoadClass.Ramp ? Routes.StopLine(na, r) + .6f : 0), ez = z - (r.Class < RoadClass.Ramp ? Routes.StopLine(nz, r) + .6f : 0);
                 void Line(float o, float w, Ink u) => Stripe(d, b, ea, ez, o - w * .5f, o + w * .5f, u); void Dash(float o, float w, float on, float every, Ink u) { for (float s = ea + 1; s + on < ez; s += every) if (d.Away(r.At(s)) < on) Stripe(d, b, s, s + on, o - w * .5f, o + w * .5f, u); }
                 bool old = City.DistrictAt(r.At(r.Length * .5f)) == District.OldTown;
                 switch (r.Class)
@@ -107,7 +107,7 @@ namespace MarlowBay
         {
             lamps.Clear(); lampsAt = new List<LampPost>[City.Blocks.Count]; foreach (var b in fine.Ribbons)
             {
-                var r = b.R; if (r.Class == RoadClass.Track || r.Class == RoadClass.Ramp) continue; bool fast = r.Class == RoadClass.Highway, both = r.Class >= RoadClass.Avenue; float gap = fast ? 46 : r.Class == RoadClass.Lane ? 26 : 33, a = r.TrimA + 5, z = r.Length - r.TrimB - 5; if (fast) { a = 0; z = r.Length; } if (z - a < 8) continue; int n = Math.Max(1, Mathf.RoundToInt((z - a) / gap));
+                var r = b.R; if (r.Class == RoadClass.Track || r.Class == RoadClass.Ramp || r.Inner) continue; bool fast = r.Class == RoadClass.Highway, both = r.Class >= RoadClass.Avenue; float gap = fast ? 46 : r.Class == RoadClass.Lane ? 26 : 33, a = r.TrimA + 5, z = r.Length - r.TrimB - 5; if (fast) { a = 0; z = r.Length; } if (z - a < 8) continue; int n = Math.Max(1, Mathf.RoundToInt((z - a) / gap));
                 for (int i = 0; i < n; i++) foreach (int e in new[] { -1, 1 }) { if (!both && (i + r.Seed) % 2 == (e > 0 ? 1 : 0)) continue; float s = a + (i + .5f) * (z - a) / n; float o = fast ? .1f : r.Half + .55f; if (fast) { var c = b.At(s, 0); lamps.Add(new LampPost { Foot = c + Vector3.Up * .85f, Dir = V3(r.At(s, e) - r.At(s), 0).Normalized(), Tall = true }); continue; } var p = b.Side(s, e * o); lamps.Add(new LampPost { Foot = p, Dir = V3(r.At(s) - r.At(s, e), 0).Normalized() }); }
             }
             foreach (var z in fine.Plazas) if (z != null && z.N.Kind == NodeKind.Round) for (int i = 0; i < 4; i++) { float g = i * Mathf.Tau / 4 + .6f; var dir = new Vector3(Mathf.Cos(g), 0, Mathf.Sin(g)); var p = V3(z.N.Pos, 0) + dir * (z.N.Ri - 1.1f); p.Y = Mathf.Lerp(z.Y, Map.Terrain(Flat2(p)), .9f) + .2f; lamps.Add(new LampPost { Foot = p, Dir = dir }); }
@@ -131,7 +131,7 @@ namespace MarlowBay
                 Panel(d, m, s - way * 170, way, place, "EXIT  170 m"); Panel(d, m, s + way * 34, way, place, "EXIT", 3.4f);
             }
             // Le long des routes d'accès et à l'entrée des ponts : où elles mènent.
-            foreach (var r in Map.Roads) { string to = r.Name switch { "Cape Road" => "GANNET AIRFIELD", "Northcape Road" => "FORT PETREL", "Ridge Road" or "Ebisu Road" => "EBISU MINAMI", "Quarry Track" => "OLD QUARRY", "Rustwater Road" => "RUSTWATER", "Verona Road" => "LITTLE VERONA", "Pearl Causeway" => "PEARL CAY", _ => null }; if (to == null || r.Length < 60 || r.Name == "Ridge Road" && r.At(0).Z < 1100) continue; float s = r.TrimA + (r.Name == "Pearl Causeway" ? 9 : 26); var p = r.At(s, r.Half + r.Walk + 4.4f); Board(d, p.X, p.Z, City.Bed(p, out _), V3(r.Dir(s) * -1, 0), to, 0x24564A); }
+            foreach (var r in Map.Roads) { string to = r.Name switch { "Cape Road" => "GANNET AIRFIELD", "Northcape Road" => "FORT PETREL", "Ridge Road" or "Ebisu Road" => "EBISU MINAMI", "Quarry Track" => "OLD QUARRY", "Rustwater Road" => "RUSTWATER", "Verona Road" => "LITTLE VERONA", "Pearl Causeway" => "PEARL CAY", "Halo Avenue" or "Lumen Street" or "Zenith Avenue" or "Neon Way" when !r.Inner && (r.At(0).Z < 1580 || r.At(0).X < 1000) => "NEON QUARTER", _ => null }; if (to == null || r.Length < 60 || r.Name == "Ridge Road" && r.At(0).Z < 1100) continue; float s = r.TrimA + (r.Name == "Pearl Causeway" ? 9 : 26); var p = r.At(s, r.Half + r.Walk + 4.4f); Board(d, p.X, p.Z, City.Bed(p, out _), V3(r.Dir(s) * -1, 0), to, 0x24564A); }
             // Au bout du raccordement, la direction du circuit.
             var link = Map.Roads.Find(r => r.Fresh && r.Class == RoadClass.Avenue && P2.Distance(Map.Nodes[r.B].Pos, new P2(-222, 62)) < 30); if (link != null) { float s = link.Length - link.TrimB - 12; var p = link.At(s, link.Half + link.Walk + 4.6f); Board(d, p.X, p.Z, Map.Terrain(p), V3(link.Dir(s) * -1, 0), "< CAPE SPEEDWAY", 0x24564A); }
         }
@@ -146,13 +146,13 @@ namespace MarlowBay
         static void Quarter(Draft d, Vector3 p) => d.K.Zone = (p.X < d.B.Center.X ? 0 : 1) + (p.Z < d.B.Center.Z ? 0 : 2);
 
         // ---- Arbres et mobilier -------------------------------------------------------------
-        static bool Palms(District d) => d is District.Downtown or District.Shopping or District.Nightlife or District.Port or District.Villas or District.Industrial or District.Cay;
-        static bool Busy(District d) => d is District.Downtown or District.Shopping or District.Nightlife or District.OldTown or District.Campus or District.Brick;
+        static bool Palms(District d) => d is District.Downtown or District.Shopping or District.Nightlife or District.Port or District.Villas or District.Industrial or District.Cay or District.Halo;
+        static bool Busy(District d) => d is District.Downtown or District.Shopping or District.Nightlife or District.OldTown or District.Campus or District.Brick or District.Halo;
         void Furnish(Draft d)
         {
             var net = d.Net; if (net.Roads[d.B.Id] == null) return; var k = d.K; foreach (int id in net.Roads[d.B.Id].Select(x => x.r).Distinct())
             {
-                var b = net.Ribbons[id]; var r = b.R; if (!r.Urban) continue; float a = r.TrimA + 8.5f, z = r.Length - r.TrimB - 8.5f; var town = City.DistrictAt(r.At(r.Length * .5f)); bool lane = r.Class == RoadClass.Lane;
+                var b = net.Ribbons[id]; var r = b.R; if (!r.Urban || r.Inner) continue; float a = r.TrimA + 8.5f, z = r.Length - r.TrimB - 8.5f; var town = City.DistrictAt(r.At(r.Length * .5f)); bool lane = r.Class == RoadClass.Lane;
                 if (r.Class == RoadClass.Boulevard) Median(d, b);
                 for (int side = -1; side <= 1; side += 2)
                 {

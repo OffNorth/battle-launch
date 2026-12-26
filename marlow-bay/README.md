@@ -139,7 +139,8 @@ F11 : plein écran ou fenêtre. À la manette, le stick gauche déplace le point
   embrayage (lâcher puis reprendre les gaz) lancent la glisse.
 - Atelier : moteur, turbo, boîte, différentiel, transmission, pneus, freins, poids, suspension, carrosserie, aileron, jantes, peinture, motifs, néons.
   Les pièces changent la conduite, l'allure et le bruit ; banc de puissance.
-- Neon Quarter : quartier de tours et d'écrans lumineux au nord-est, relié par Neon Way ; quatre personnages invités s'y promènent (aussi dans Skins → Guests)
+- Neon Quarter : quartier de tours et d'écrans lumineux au nord-est, relié à la ville par Halo Heights ; ses rues sont ouvertes à la circulation ; quatre personnages invités s'y promènent (aussi dans Skins → Guests)
+- Halo Heights : grand quartier entre le centre et Neon Quarter ; dix rues, 3,8 km, plus de cent lieux (tours, logements, bureaux, tables, boutiques, hôtels, garage, coiffeur, station de métro) et un secteur de maisons près de la mer ; trois axes y mènent depuis Northshore Road, sous l'autoroute
 - Lantern Market (Neon Quarter) : huit étals où l'on commande et mange pour de vrai ; Pulse Arcade : 48 bornes « Neon Rider » jouables (2 $ la partie, record gardé, trois primes payées une seule fois en solo, argent du jeu uniquement)
 - La nuit, la chaussée du quartier renvoie les couleurs des enseignes ; porte d'entrée, lanternes des ruelles, hologramme, drones et quatre voitures préparées sur la place
 - Little Verona : quartier de briques à l'ouest, sept rues, cent commerces où l'on entre, relié par Verona Road ; Nonna Lucia, sa pizzeria, a la vraie salle du modèle (comptoir, cuisine, banquettes, rue visible par la vitrine)

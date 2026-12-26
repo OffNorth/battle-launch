@@ -21,7 +21,7 @@ namespace MarlowBay
             float t = Mathf.Clamp((s - S[i]) / (S[i + 1] - S[i]), 0, 1), q = Mathf.Clamp((d - D[k]) / (D[k + 1] - D[k]), 0, 1); var p = R.At(s, d); float y = Mathf.Lerp(Mathf.Lerp(V[i][k].Y, V[i][k + 1].Y, q), Mathf.Lerp(V[i + 1][k].Y, V[i + 1][k + 1].Y, q), t); return new Vector3(p.X, y + lift, p.Z);
         }
         /// <summary>Milieu du trottoir ou bas-côté, à la distance d de l'axe.</summary>
-        public Vector3 Side(float s, float d) { bool right = d > 0; float e = Mathf.Abs(d), h = R.Half; var p = At(s, right ? h : -h); if (e <= h) return At(s, d); int i = 0; while (i < S.Length - 2 && S[i + 1] < s) i++; float t = Mathf.Clamp((s - S[i]) / (S[i + 1] - S[i]), 0, 1); int q = right ? 1 : 0; var b = Back[i][q].Lerp(Back[i + 1][q], t); var w = R.At(s, d); float k = Mathf.Min(1, (e - h) / R.Walk), y0 = p.Y + (R.Paved ? Map.Curb : 0); return new Vector3(w.X, Mathf.Lerp(y0, b.Y, k), w.Z); }
+        public Vector3 Side(float s, float d) { bool right = d > 0; float e = Mathf.Abs(d), h = R.Half; var p = At(s, right ? h : -h); if (e <= h) return At(s, d); int i = 0; while (i < S.Length - 2 && S[i + 1] < s) i++; float t = Mathf.Clamp((s - S[i]) / (S[i + 1] - S[i]), 0, 1); int q = right ? 1 : 0; var b = Back[i][q].Lerp(Back[i + 1][q], t); var w = R.At(s, d); float k = Mathf.Min(1, (e - h) / R.Walk), y0 = p.Y + (R.Paved ? R.Kerb : 0); return new Vector3(w.X, Mathf.Lerp(y0, b.Y, k), w.Z); }
     }
     /// <summary>Chaussée d'un carrefour, déjà triangulée, et ses coins de trottoir (bordure et fond, rang par rang).</summary>
     public sealed class Plaza { public Junction N; public Vector3[] V; public int[] T; public (Vector3[] kerb, Vector3[] back, float[] foot)[] Corner; public Vector3[] Isle; public float Y; }
@@ -96,7 +96,7 @@ namespace MarlowBay
             for (int i = 0; i < n; i++)
             {
                 float s = b.S[i]; if (i + 1 < n) b.Deck[i] = Air((s + b.S[i + 1]) / 2); var row = b.V[i] = new Vector3[b.D.Length]; for (int k = 0; k < row.Length; k++) { row[k] = Mid(s, b.D[k]); if (bed && On(Map.Motorway, row[k], .3f)) row[k].Y -= .045f; }
-                b.Back[i] = new Vector3[2]; b.Foot[i] = new float[2]; for (int q = 0; q < 2; q++) { var p = r.At(s, q == 0 ? -w : w); float land = Map.Terrain(p), y = r.Surface(s, p, land) + Map.Curb; b.Back[i][q] = new Vector3(p.X, y, p.Z); b.Foot[i][q] = Math.Abs(land + Map.Curb - y) < .3f && r.Land(s) > .99f ? y : land + Map.Curb; }
+                b.Back[i] = new Vector3[2]; b.Foot[i] = new float[2]; for (int q = 0; q < 2; q++) { var p = r.At(s, q == 0 ? -w : w); float land = Map.Terrain(p), y = r.Surface(s, p, land) + r.Kerb; b.Back[i][q] = new Vector3(p.X, y, p.Z); b.Foot[i][q] = Math.Abs(land + r.Kerb - y) < .3f && r.Land(s) > .99f ? y : land + r.Kerb; }
             }
             for (int i = 0; i < n; i++) { var f = b.V[Math.Min(n - 1, i + 1)][0] - b.V[Math.Max(0, i - 1)][0]; b.Up[i] = f.Cross(b.V[i][^1] - b.V[i][0]).Normalized(); if (b.Up[i].Y < 0) b.Up[i] = -b.Up[i]; }
             return b;
@@ -110,7 +110,7 @@ namespace MarlowBay
             Vector3 L(P2 p, float up) => new(p.X, Map.Terrain(p) + up, p.Z);
             for (int c = 0; c < k; c++)
             {
-                var e = n.Corners[c]; var keep = new List<int>(); int m = e.Kerb.Length; for (int i = 0; i < m; i++) if (Fine || i == 0 || i == m - 1 || i % 3 == 1) keep.Add(i); var kerb = new Vector3[keep.Count]; var back = new Vector3[keep.Count]; var foot = new float[keep.Count]; for (int i = 0; i < kerb.Length; i++) { kerb[i] = L(e.Kerb[keep[i]], 0); back[i] = L(e.Back[keep[i]], Map.Curb); foot[i] = back[i].Y; }
+                var e = n.Corners[c]; var keep = new List<int>(); int m = e.Kerb.Length; for (int i = 0; i < m; i++) if (Fine || i == 0 || i == m - 1 || i % 3 == 1) keep.Add(i); var kerb = new Vector3[keep.Count]; var back = new Vector3[keep.Count]; var foot = new float[keep.Count]; for (int i = 0; i < kerb.Length; i++) { kerb[i] = L(e.Kerb[keep[i]], 0); back[i] = L(e.Back[keep[i]], n.Kerbs); foot[i] = back[i].Y; }
                 // Les bouts reprennent exactement le dernier rang des deux routes.
                 void Join(int at, Arm arm, bool left) { var b = Ribbons[arm.R.Id]; int i = arm.Fwd ? 0 : b.S.Length - 1; bool right = arm.Fwd != left; kerb[at] = right ? b.V[i][^1] : b.V[i][0]; int q = right ? 1 : 0; back[at] = b.Back[i][q]; foot[at] = b.Foot[i][q]; }
                 Join(0, n.Arms[c], true); Join(kerb.Length - 1, n.Arms[(c + 1) % k], false); z.Corner[c] = (kerb, back, foot); ring.AddRange(kerb);

@@ -12,8 +12,10 @@ namespace MarlowBay.Core
         static readonly float[] Halves = { 3.3f, 3.2f, 5.2f, 7.6f, 11.4f, 3.6f, 10.6f }, Walks = { 1.2f, 2f, 3.5f, 3.6f, 4.2f, 1.4f, 2f }, Speeds = { 14, 8, 12.5f, 14.5f, 16, 17, 29 };
         static readonly float[][] Offsets = { new[] { 1.7f }, new[] { 1.6f }, new[] { 1.75f }, new[] { 5.5f, 1.95f }, new[] { 7.25f, 3.95f }, new[] { 0f }, new[] { 6.4f, 2.9f } };
         /// <summary>`Seed` : numéro stable pour tirer au sort le bâti et le mobilier ; une route ajoutée plus tard ne change rien ailleurs. `Fresh` : route de ce genre.</summary>
-        public int Seed; public bool Fresh, Late, Last; /// <summary>Vague de construction : 0 d'origine, 1 raccordements, 2 l'île et ses ponts, 3 Little Verona, dont le bâti est à part.</summary>
-        public int Wave => Last ? 3 : Late ? 2 : Fresh ? 1 : 0;
+        public int Seed; public bool Fresh, Late, Last; /// <summary>Vague de construction : 0 d'origine, 1 raccordements, 2 l'île et ses ponts, 3 Little Verona, dont le bâti est à part, 4 Halo Heights, bâti en dernier.</summary>
+        public bool Halo; /// <summary>Rue de Neon Quarter : elle guide voitures et passants, mais son sol, plat et sans bordure, est celui du modèle.</summary>
+        public bool Inner; public float Kerb => Inner ? 0 : Map.Curb;
+        public int Wave => Halo ? 4 : Last ? 3 : Late ? 2 : Fresh ? 1 : 0;
         /// <summary>Route de montagne goudronnée : plus large, avec des lignes peintes.</summary>
         public bool Tar; /// <summary>Rue de terre battue, bordée de maisons.</summary>
         public bool Raw;
@@ -79,7 +81,8 @@ namespace MarlowBay.Core
     /// <summary>Carrefour : ses branches dans l'ordre inverse des aiguilles d'une montre, et ses bordures.</summary>
     public sealed class Junction
     {
-        public int Id; public bool Fresh; public P2 Pos; public NodeKind Kind; public Arm[] Arms = Array.Empty<Arm>(); public Elbow[] Corners = Array.Empty<Elbow>();
+        public int Id; public bool Fresh; public P2 Pos; /// <summary>Hauteur des bordures : nulle quand toutes les rues sont dans Neon Quarter.</summary>
+        public float Kerbs => Array.TrueForAll(Arms, a => a.R.Inner) ? 0 : Map.Curb; public NodeKind Kind; public Arm[] Arms = Array.Empty<Arm>(); public Elbow[] Corners = Array.Empty<Elbow>();
         /// <summary>Rayons de l'îlot et de la chaussée d'un rond-point.</summary>
         public float Ri, Ro, Reach, Level = float.NaN; public P2[] Kerb = Array.Empty<P2>(), Back = Array.Empty<P2>(); public int[] Phase = Array.Empty<int>(); public float[] Times = Array.Empty<float>(); public int Phases, Offset;
         public int Find(Road r, bool fwd) { for (int i = 0; i < Arms.Length; i++) if (Arms[i].R == r && Arms[i].Fwd == fwd) return i; return -1; }
@@ -193,7 +196,7 @@ namespace MarlowBay.Core
         {
             foreach (var n in Nodes)
             {
-                if (n.Kind == NodeKind.Round || n.Kind == NodeKind.Gore) continue; var l = Roads.FindAll(r => r.A == n.Id || r.B == n.Id); if (l.Count != 2 || l[0] == l[1] || l[0].Class != l[1].Class) continue; Road a = l[0], b = l[1];
+                if (n.Kind == NodeKind.Round || n.Kind == NodeKind.Gore) continue; var l = Roads.FindAll(r => r.A == n.Id || r.B == n.Id); if (l.Count != 2 || l[0] == l[1] || l[0].Class != l[1].Class || l[0].Inner != l[1].Inner) continue; Road a = l[0], b = l[1];
                 var p = new List<P2>(a.P); if (a.A == n.Id) p.Reverse(); var q = new List<P2>(b.P); if (b.B == n.Id) q.Reverse(); P2 d = p[p.Count - 1] - p[p.Count - 2], e = q[1] - q[0]; if ((d.X * e.X + d.Z * e.Z) / Math.Max(1e-4f, d.Length * e.Length) < .8f) continue;
                 p.AddRange(q.GetRange(1, q.Count - 1)); int x = a.A == n.Id ? a.B : a.A, y = b.A == n.Id ? b.B : b.A; if (x == y) continue; a.Shape(Even(p)); a.A = x; a.B = y; Roads.Remove(b);
             }
@@ -218,7 +221,7 @@ namespace MarlowBay.Core
 
         static void Finish()
         {
-            for (int i = 0; i < Roads.Count; i++) Roads[i].Id = i; foreach (var r in Roads) r.Fresh |= Nodes[r.A].Fresh; int seed = 0; for (int wave = 0; wave < 4; wave++) foreach (var r in Roads) if (r.Wave == wave) r.Seed = seed++;
+            for (int i = 0; i < Roads.Count; i++) Roads[i].Id = i; foreach (var r in Roads) r.Fresh |= Nodes[r.A].Fresh; int seed = 0; for (int wave = 0; wave < 5; wave++) foreach (var r in Roads) if (r.Wave == wave) r.Seed = seed++;
             var arms = new List<Arm>[Nodes.Count]; for (int i = 0; i < arms.Length; i++) arms[i] = new List<Arm>();
             foreach (var r in Roads) { float q = Math.Min(14, r.Length / 3); var a = r.At(q) - r.P[0]; var b = r.At(r.Length - q) - r.P[r.P.Length - 1]; arms[r.A].Add(new Arm { R = r, Fwd = true, Angle = (float)Math.Atan2(a.Z, a.X) }); arms[r.B].Add(new Arm { R = r, Fwd = false, Angle = (float)Math.Atan2(b.Z, b.X) }); }
             foreach (var n in Nodes) { var l = arms[n.Id]; l.Sort((x, y) => x.Angle.CompareTo(y.Angle)); n.Arms = l.ToArray(); if (n.Arms.Length > 0) Join(n); }

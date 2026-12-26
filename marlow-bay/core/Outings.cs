@@ -14,7 +14,7 @@ namespace MarlowBay.Core
         public float Bustle(P2 at)
         {
             float h = Hour, day = h < 5.5f ? .08f : h < 7.5f ? .08f + (h - 5.5f) * .31f : h < 19 ? .7f + (h > 11.5f && h < 14 || h > 16.5f ? .2f : 0) : h < 23 ? .62f : .25f; var d = City.DistrictAt(at); bool night = h > 19 || h < 3;
-            float place = d switch { District.Countryside => .16f, District.Port or District.Industrial => .4f, District.Villas => .4f, District.Cay => .7f, District.Nightlife => night ? 1.5f : .65f, District.Shopping => night ? .8f : 1.15f, District.Downtown or District.OldTown or District.Brick => 1.05f, _ => .75f }; return Math.Min(1, day * place * (Raining ? .4f : 1));
+            float place = d switch { District.Countryside => .16f, District.Port or District.Industrial => .4f, District.Villas => .4f, District.Cay => .7f, District.Nightlife => night ? 1.5f : .65f, District.Shopping => night ? .8f : 1.15f, District.Downtown or District.OldTown or District.Brick or District.Halo => 1.05f, _ => .75f }; return Math.Min(1, day * place * (Raining ? .4f : 1));
         }
         /// <summary>Fait sortir un habitant des environs. Rend faux si personne n'est disponible.</summary>
         public bool Stir(P2 me)

@@ -8,7 +8,7 @@ namespace MarlowBay
     /// <summary>Formes de la ville, dessinées en repère « x = est, z = nord » ; MeshKit convertit vers Godot.</summary>
     public sealed partial class World3D
     {
-        static int PlateColor(District d) => d switch { District.Countryside => 0x66854A, District.Residential or District.Villas or District.Cay => 0x6B8C52, District.Greens => 0x608A46, District.Rust => 0x8C7A58, District.Brick => 0x635F58, District.Campus => 0x718E58, District.OldTown => 0x9E8A74, District.Industrial => 0x85837B, District.Port => 0x8E8C85, _ => 0x969289 };
+        static int PlateColor(District d) => d switch { District.Countryside => 0x66854A, District.Residential or District.Villas or District.Cay or District.Halo => 0x6B8C52, District.Greens => 0x608A46, District.Rust => 0x8C7A58, District.Brick => 0x635F58, District.Campus => 0x718E58, District.OldTown => 0x9E8A74, District.Industrial => 0x85837B, District.Port => 0x8E8C85, _ => 0x969289 };
 
 
         /// <summary>

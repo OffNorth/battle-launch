@@ -38,7 +38,7 @@ namespace MarlowBay.Core
         /// <summary>Circuit de drift dans la montagne. Son sol n'est pas plat : voir Ebisu.cs.</summary>
         public static readonly Field Touge = new Field { Name = "Ebisu Minami", Kind = Grounds.Touge, Center = new P2(-600, 1650), W = 322, D = 216, Y = 48, Hilly = true, Road = new P2(-692, 1593), Gate = new P2(-678, 1593) };
         /// <summary>Quartier néon, sur la lande du nord : une avenue d'ouest en est et sept rues entre des tours (assets/neon.bin).</summary>
-        public static readonly Field Neon = new Field { Name = "Neon Quarter", Kind = Grounds.Neon, Center = new P2(1330, 1934), W = 300, D = 160, Y = 3, Road = new P2(1150, 1932.6f), Gate = new P2(1180, 1932.6f) };
+        public static readonly Field Neon = new Field { Name = "Neon Quarter", Kind = Grounds.Neon, Center = new P2(1330, 1934), W = 300, D = 160, Y = 3, Road = new P2(1172, 1932.6f), Gate = new P2(1180, 1932.6f) };
         /// <summary>Rues du quartier, dans le repère du plan (x est, z nord, depuis le centre) : axe, demi-largeur ; la première est l'avenue.</summary>
         public static readonly (P2 A, P2 B, float Half)[] NeonStreets = { (new P2(-149, -1.4f), new P2(149, -1.4f), 5.4f), (new P2(-100.5f, 73), new P2(-100.5f, -76), 5.6f), (new P2(-49.5f, 73), new P2(-49.5f, -76), 3.4f), (new P2(-2, 73), new P2(-2, -76), 3.2f), (new P2(46.5f, 73), new P2(46.5f, -76), 3.4f), (new P2(93.5f, 73), new P2(93.5f, -76), 3.2f), (new P2(141, 73), new P2(141, -76), 3.2f), (new P2(-148, -48), new P2(-106, -36), 5) };
         /// <summary>Rassemblement de voitures de la place de l'hologramme : place, cap, allure.</summary>
