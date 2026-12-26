@@ -5,7 +5,7 @@
 Jeu 3D en monde ouvert pour **Android**, **iOS** et **PC Windows**, qui jouent ensemble en ligne : une ville en bord de mer où l'on se promène, conduit, vole,
 travaille et s'attire des ennuis. Tout est original : ville, personnages, véhicules, marques, histoire et sons.
 
-Version 0.12.0 · Godot 4.5 .NET (C#) · seul hors ligne ou jusqu'à 8 joueurs, sans compte, sans publicité.
+Version 0.13.0 · Godot 4.5 .NET (C#) · seul hors ligne ou jusqu'à 8 joueurs, sans compte, sans publicité.
 
 ![Jet sur la piste de Fort Petrel](docs/jet.jpg)
 
