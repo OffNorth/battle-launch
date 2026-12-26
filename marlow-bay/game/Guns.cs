@@ -12,7 +12,7 @@ namespace MarlowBay
         public Guns(Game g) { this.g = g; }
         SaveData Save => g.Save; public OwnedWeapon Current => Save.Weapon == "" ? null : Save.Weapons.Find(w => w.Id == Save.Weapon); public WeaponSpec Spec => Arsenal.Of(Save.Weapon);
         /// <summary>L'arme est-elle en main ? (à pied, hors de l'eau, hors d'une scène)</summary>
-        public bool Drawn => Current != null && g.Player.Aboard == null && !g.Player.Scripted && !g.Player.Swimming; public bool Zoom => zoom && Drawn; public bool Ready => Drawn && (zoom || hold > 0); public bool Reloading => reload > 0; public float Bloom => (Spec?.Spread ?? 0) * (zoom ? .55f : 1.25f) + bloom + Mathf.Min(1.6f, g.Player.Speed * .25f);
+        public bool Drawn => Current != null && g.Player.Aboard == null && !g.Player.Scripted && !g.Player.Swimming && g.Angler is not { On: not Angler.Stage.None }; public bool Zoom => zoom && Drawn; public bool Ready => Drawn && (zoom || hold > 0); public bool Reloading => reload > 0; public float Bloom => (Spec?.Spread ?? 0) * (zoom ? .55f : 1.25f) + bloom + Mathf.Min(1.6f, g.Player.Speed * .25f);
         /// <summary>Passe à l'arme suivante ; après la dernière, on range tout.</summary>
         public void Swap() { if (Save.Weapons.Count == 0) { g.Hud.Toast("You carry no weapon. Visit a gun shop."); return; } int i = Save.Weapons.FindIndex(w => w.Id == Save.Weapon) + 1; Equip(i >= Save.Weapons.Count ? "" : Save.Weapons[i].Id); }
         public void Equip(string id) { Save.Weapon = id; reload = 0; zoom = false; hold = 0; wait = .25f; Sync(); }

@@ -30,7 +30,7 @@ namespace MarlowBay.Core
         public static bool Cleared(SaveData s, VehicleSpec v) => v.Livery >= 0 && Rank(s) >= (v.Class == VehicleClass.Plane ? 5 : v.Class == VehicleClass.Helicopter ? 4 : 3);
         /// <summary>Guichet, devant l'entrée ; lignes de tir et rangées de cibles, sur l'aire bétonnée.</summary>
         public static readonly P2 Desk = new P2(568.5f, 1972), Pool = new P2(600, 1961), Pad = new P2(330, 1912); public static readonly P2[] Lines = { new P2(285, 1934), new P2(255, 1934), new P2(225, 1934) };
-        public static List<P2> Targets(int line, int seed) { var r = new Rng(seed * 7 + line); var l = new List<P2>(); for (int i = 0; i < 5; i++) l.Add(new P2(Lines[line].X - 11 + i * 5.5f + r.Range(-1.6f, 1.6f), r.Range(1894f, 1914f))); return l; }
+        public static List<P2> Targets(int line, int seed) { var r = new Rng(seed * 7 + line); var l = new List<P2>(); for (int i = 0; i < 5; i++) l.Add(new P2(Lines[line].X - 11 + i * 5.5f + r.Range(-1.6f, 1.6f), r.Range(1909f, 1924f))); return l; }
         /// <summary>Tour de patrouille : quatre balises, puis un campement à l'écart de tout, sur un terrain à peu près plat.</summary>
         public static P2 Camp(City c, int seed)
         {

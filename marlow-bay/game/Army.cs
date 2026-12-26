@@ -54,7 +54,7 @@ namespace MarlowBay
                 case Service.Kind.Patrol:
                 {
                     ride = g.Population.All.FirstOrDefault(v => Ok(v) && !v.Wrecked && v.Stock.Id == "bulwark" && v.Driver == null && P2.Distance(v.Pos, Service.Pad) < 8); if (ride == null) { ride = g.Population.Spawn("bulwark", 0, Service.Pad, 180); } ride.Job = true; g.Population.Adopt(ride); var camp = Service.Camp(g.City, seed); var gates = new List<P2>(); for (int i = 1; i <= 4; i++) { var mid = Service.Pad + (camp - Service.Pad) * (i / 5f); var d = camp - Service.Pad; var side = new P2(-d.Z, d.X) * (1 / d.Length); gates.Add(mid + side * (Mathf.Sin(i * Mathf.Pi / 2.5f) * 170 * (seed % 2 == 0 ? 1 : -1))); }
-                    Add(new Step { Kind = StepKind.Drive, At = Service.Pad, Radius = 16, Needs = VehicleClass.Helicopter, Text = "Board the Bulwark on its pad, inside the fort", Line = "Clear for takeoff. Follow the line, then look for smoke." }); Add(new Step { Kind = StepKind.Race, Gates = gates.ToArray(), At = gates[0], Radius = 48, Needs = VehicleClass.Helicopter, Text = "Fly the patrol line" }); Add(new Step { Kind = StepKind.Clear, At = camp, TimeLimit = 210 - rank * 12, Text = "Burn the fuel dumps", Line = "Nothing left but smoke. Come home." }); Add(new Step { Kind = StepKind.Drive, At = Service.Pad, Radius = 14, Needs = VehicleClass.Helicopter, Land = true, Text = "Land on the pad at Fort Petrel" });
+                    Add(new Step { Kind = StepKind.Drive, At = Service.Pad, Radius = 16, Needs = VehicleClass.Helicopter, Text = "Board the Bulwark on its pad, inside the fort", Line = "Clear for takeoff. Follow the line, then find their fuel." }); Add(new Step { Kind = StepKind.Race, Gates = gates.ToArray(), At = gates[0], Radius = 48, Needs = VehicleClass.Helicopter, Text = "Fly the patrol line" }); Add(new Step { Kind = StepKind.Clear, At = camp, TimeLimit = 210 - rank * 12, Text = "Burn the fuel dumps", Line = "Nothing left but smoke. Come home." }); Add(new Step { Kind = StepKind.Drive, At = Service.Pad, Radius = 14, Needs = VehicleClass.Helicopter, Land = true, Text = "Land on the pad at Fort Petrel" });
                     for (int i = 0; i < 5; i++) { float a = i * Mathf.Tau / 5 + seed; var p = camp + new P2(Mathf.Cos(a), Mathf.Sin(a)) * rng.Range(9f, 17f); marks.Add(Dump(p, i)); } break;
                 }
             }
@@ -74,7 +74,7 @@ namespace MarlowBay
         }
 
         // ---- Tirs et fin -------------------------------------------------------------------------------
-        public void Aimed(List<Guns.Mark> l) { if (errand != null) foreach (var m in marks) if (!m.Down) l.Add(new Guns.Mark(m.Body.GlobalPosition, m.Fuel ? 2.4f : 1.95f, true, m, m.Fuel ? 1.7f : .36f)); }
+        public void Aimed(List<Guns.Mark> l) { if (errand != null) foreach (var m in marks) if (!m.Down) l.Add(new Guns.Mark(m.Body.GlobalPosition, m.Fuel ? 2.4f : 1.95f, true, m, m.Fuel ? 1.7f : .5f)); }
         public void Struck(Mark m, float dmg) { if (m.Down || (m.Life -= dmg) > 0) return; m.Down = true; m.Fall = 0; if (!m.Fuel) { Sfx.Ping(m.Body.GlobalPosition); return; } g.Fx.Fire(m.Body.GlobalPosition, 9); Sfx.Boom(m.Body.GlobalPosition); m.Body.Visible = false; }
         public void Finished(bool win, string why)
         {
@@ -91,12 +91,12 @@ namespace MarlowBay
         Mark Board(P2 p)
         {
             var k = new MeshKit(); k.Box(new Vector3(0, .05f, 0), new Vector3(.7f, .1f, .5f), 0x3A4147); k.Tube(Vector3.Zero, Vector3.Up * 1, .035f, .035f, 0x8A6B4A, 6); k.Tube(new Vector3(0, 1.4f, -.02f), new Vector3(0, 1.4f, .02f), .5f, .5f, 0xF1ECE0, 20); k.Tube(new Vector3(0, 1.4f, .02f), new Vector3(0, 1.4f, .03f), .34f, .34f, 0xD23A2E, 20); k.Tube(new Vector3(0, 1.4f, .03f), new Vector3(0, 1.4f, .04f), .16f, .16f, 0xF1ECE0, 16);
-            var n = new Node3D { Name = "Target" }; g.AddChild(n); k.Spawn("Board", n); n.GlobalPosition = U.V(p, U.GroundY(p)); n.Rotation = new Vector3(0, Mathf.Pi, 0); n.ResetPhysicsInterpolation(); return new Mark { Body = n, Life = 10 };
+            var n = new Node3D { Name = "Target" }; g.AddChild(n); k.Spawn("Board", n).Scale = new Vector3(1.35f, 1.12f, 1); n.GlobalPosition = U.V(p, U.GroundY(p)); n.Rotation = new Vector3(0, Mathf.Pi, 0); n.ResetPhysicsInterpolation(); return new Mark { Body = n, Life = 10 };
         }
         Mark Dump(P2 p, int i)
         {
             var k = new MeshKit(); var r = new Rng(i + 5); for (int a = 0; a < 5; a++) { var at = new Vector3(Mathf.Cos(a * 1.26f) * .75f, 0, Mathf.Sin(a * 1.26f) * .75f); k.Tube(at, at + Vector3.Up * .95f, .33f, .33f, a % 2 == 0 ? 0xB0453A : 0x3F5F4F, 12); } k.Tube(new Vector3(0, .95f, 0), new Vector3(0, 1.9f, 0), .33f, .33f, 0xD9A93A, 12); k.Box(new Vector3(1.9f, .5f, .3f), new Vector3(1.2f, 1, 1), 0x9A7B55); k.Box(new Vector3(-1.8f, .4f, -.4f), new Vector3(1, .8f, 1.1f), 0x9A7B55);
-            var n = new Node3D { Name = "Dump" }; g.AddChild(n); k.Spawn("Fuel", n).VisibilityRangeEnd = 900; float y = Map.Terrain(p); n.GlobalPosition = U.V(p, y - .05f); n.Rotation = new Vector3(0, r.Range(0f, 6f), 0); n.ResetPhysicsInterpolation(); return new Mark { Body = n, Life = 180, Fuel = true };
+            var n = new Node3D { Name = "Dump" }; g.AddChild(n); { var mesh = k.Spawn("Fuel", n); mesh.VisibilityRangeEnd = 900; mesh.Scale = Vector3.One * 1.4f; } float y = Map.Terrain(p); n.GlobalPosition = U.V(p, y - .05f); n.Rotation = new Vector3(0, r.Range(0f, 6f), 0); n.ResetPhysicsInterpolation(); return new Mark { Body = n, Life = 180, Fuel = true };
         }
     }
 

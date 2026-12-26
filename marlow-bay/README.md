@@ -149,6 +149,7 @@ F11 : plein écran ou fenêtre. À la manette, le stick gauche déplace le point
   (on gagne en arrivant devant ou en prenant plus de 130 m d'avance), chrono avec fantôme, deux zones de drift.
 - Nuits d'invasion, rares : une soucoupe dépose trois vagues de visiteurs, puis ouvre son réacteur. On les repousse, ou l'on s'éloigne (hors ligne seulement).
 - Armée : on s'engage à l'entrée de Fort Petrel. Stand de tir, convoi à défendre, patrouille en hélicoptère ; les grades ouvrent le fort, ses tenues et ses véhicules (hors ligne seulement).
+- Mer et lacs : pêche au bord de l'eau (12 espèces), plongée avec réserve d'air, dix coffres engloutis signalés par des bulles. Canne et cartes marines au comptoir de Seacliff Marina (hors ligne seulement).
 - Saisons : été, automne, hiver, printemps, trois jours de jeu chacun. L'hiver, la neige couvre la montagne et ses routes glissent ; l'atelier vend des pneus d'hiver.
 - Garage décoré : sol, murs, néons et affiches ; en ligne, on frappe à la porte d'un ami présent dans son garage et on le visite.
 - Garages privés : six à vendre, de 2 à 8 places. On y entre en voiture ou à pied, les véhicules y sont vraiment garés ; on les sort, on les change de

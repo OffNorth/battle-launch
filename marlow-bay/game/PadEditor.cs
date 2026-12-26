@@ -13,7 +13,7 @@ namespace MarlowBay
         public string Held; public Vector2 HeldAt;
         static readonly Dictionary<string, Vector2> Mirrored = new() { ["SAY"] = new(600, 470), ["RADIO"] = new(600, 330) }; // à gauche, la mini-carte et les jauges prennent leur place
         public void Fit(SaveData s) { Zoom = s.PadSize; Lefty = s.Lefty; moved = s.Pads; SelfModulate = new Color(1, 1, 1, s.PadInk); QueueRedraw(); H.Sides(s.Lefty && !Pc.On); }
-        static string Same(string n) => n switch { "BITE" => "FIRE", "LAY" => "AIM", _ => n }; // jamais montrés en même temps
+        static string Same(string n) => n switch { "BITE" or "SEA" => "FIRE", "LAY" => "AIM", _ => n }; // jamais montrés en même temps
         int Number(string n) => n == Lever1 ? 99 : Keys.FindIndex(k => k.Name == n);
         int Slot(string n) { if (moved == null) return -1; int id = Number(n); for (int i = 0; i + 3 < moved.Count; i += 4) if (moved[i] == id) return i; return -1; }
         /// <summary>Distance au coin de l'écran, avant agrandissement.</summary>

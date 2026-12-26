@@ -1,4 +1,5 @@
 shader_type spatial;
+render_mode cull_disabled;
 // Eau : deux trains de vagues calculés, reflets du ciel, teinte selon l'angle de vue.
 uniform vec3 deep : source_color = vec3(0.03, 0.20, 0.26);
 uniform vec3 shallow : source_color = vec3(0.10, 0.42, 0.46);
@@ -18,6 +19,7 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(vec3(-s.x, 1.0, -s.y)), 0.0)).xyz);
 	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	ALBEDO = mix(shallow, deep, clamp(f + 0.35, 0.0, 1.0));
+	if (!FRONT_FACING) ALBEDO = mix(vec3(0.10, 0.36, 0.40), vec3(0.35, 0.66, 0.68), clamp(s.x * 6.0 + 0.4, 0.0, 1.0));
 	ROUGHNESS = mix(0.08, 0.3, far);
 	SPECULAR = 0.6;
 }
