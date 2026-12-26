@@ -12,6 +12,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("Marlow Bay Launcher")]
 [assembly: AssemblyProduct("Marlow Bay")]
 [assembly: AssemblyVersion("1.1.0.0")]
+/* version affichée par Windows (celle du jeu) ; AssemblyVersion reste celle du launcher, qui sert à proposer ses mises à jour */
+[assembly: AssemblyFileVersion("0.15.0.0")]
 
 namespace MarlowLauncher
 {
