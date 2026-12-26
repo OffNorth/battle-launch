@@ -82,7 +82,7 @@ namespace MarlowBay
             float pace = g.Player.Speed, bend = Mathf.Abs(ang), top = hunt ? d > 60 ? 28 : 15 /* on fonce vers le lieu, puis on ratisse */ : bend < 5 ? 46 : 34; v.Steer = Mathf.Clamp(ang / 24, -1, 1); float cap = Mathf.Lerp(top, 8, Mathf.Clamp(bend / 60, 0, 1)); bool foot = !hunt && (g.Player.Car == null || pace < 2);
             // Pas de contact volontaire tant que la situation ne l'exige pas.
             if (!hunt && !foot && (stop || g.Law.Heat < 3)) { float a = U.Delta(U.Yaw(v.Dir), U.Yaw(g.Player.Pos - v.Pos)); if (Mathf.Abs(a) < 28 && d < 45) cap = Mathf.Min(cap, pace + Mathf.Max(0, d - (stop ? 11 : 8)) * .55f); }
-            if (foot && near < 24) cap = Mathf.Min(cap, Mathf.Max(near < 2.5f || d < 6 ? 0 : 2.4f, near * .5f)); v.Throttle = v.Forward < cap ? .95f : 0; v.BrakeInput = v.Forward > cap + 2.5f || cap < .1f ? .8f : 0; v.Handbrake = bend > 75 && v.Speed > 10;
+            if (foot) { float gap = Mathf.Min(near, P2.Distance(v.Pos, g.Player.Pos)); /* on freine selon la distance d'arrêt : un joueur à pied n'est pas percuté */ cap = Mathf.Min(cap, near < 24 ? Mathf.Max(near < 2.5f || d < 6 ? 0 : 2.4f, near * .5f) : 46); if (g.Player.Car == null) cap = Mathf.Min(cap, Mathf.Sqrt(16 + 12 * Mathf.Max(0, gap - 5))); } v.Throttle = v.Forward < cap ? .95f : 0; v.BrakeInput = v.Forward > cap + 2.5f || cap < .1f ? .8f : 0; v.Handbrake = bend > 75 && v.Speed > 10;
             c.Stuck = v.Speed < 1.2f && d > 12 && near > 5 ? c.Stuck + dt : 0; if (c.Stuck > 1.6f) { c.Stuck = 0; c.Reverse = 1.4f; c.Pilot.Reset(); }
             if (foot && (d < 13 || near < 4 && d < 20) && v.Speed < 3 && !v.Wrecked) Get(c);
         }
