@@ -1,17 +1,15 @@
 {
  "launcher": "1.1.0",
  "notes": [
-  "Halo Heights: a new district linking the city to Neon Quarter, with ten streets and over a hundred places.",
-  "Police: they now search from a description (face, clothes, car, weapon). Change your look to shake them. Six stars, and far fewer patrols.",
-  "Neon Quarter redone: Lantern Market, Pulse Arcade and playable Neon Rider cabinets.",
-  "Render distance setting and a new sound for the waves.",
-  "Fixes. Online play needs everyone, server included, on 0.15.0."
+  "Marlow Arena and Orchard Field are open: walk in and kick the ball around.",
+  "Recorded ambient sounds for districts, time of day and weather, plus thunder, footsteps and doors.",
+  "New driving cameras: chase, cockpit, far and bumper views.",
+  "Also since 0.14.0: the Halo Heights district, the new police and the redone Neon Quarter."
  ],
  "notesFr": [
-  "Halo Heights : un nouveau quartier relie la ville à Neon Quarter, avec dix rues et plus de cent lieux.",
-  "Police : elle cherche d'après un signalement (visage, tenue, voiture, arme). Change d'allure pour la semer. Six étoiles, et beaucoup moins de patrouilles.",
-  "Neon Quarter refait : Lantern Market, Pulse Arcade et ses bornes Neon Rider jouables.",
-  "Réglage de la distance d'affichage et nouveau son des vagues.",
-  "Corrections. En ligne, tout le monde, serveur compris, doit être en 0.15.0."
+  "Marlow Arena et Orchard Field sont ouverts : entre et joue avec le ballon.",
+  "Sons d'ambiance enregistrés selon le quartier, l'heure et la météo, tonnerre, pas et portières.",
+  "Nouvelles caméras de conduite : derrière, habitacle, de loin et pare-chocs.",
+  "Depuis la 0.14.0 aussi : le quartier Halo Heights, la nouvelle police et Neon Quarter refait."
  ]
 }
