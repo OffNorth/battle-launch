@@ -87,7 +87,7 @@ namespace MarlowBay
         {
             var car = g.Player.Car; var now = car == null ? Binds.When.Foot : car.IsAir ? Binds.When.Air : Binds.When.Car; int from = pad ? 2 : 0;
             foreach (var it in Binds.All) if (!it.Hold && (it.On == now || it.On == Binds.When.Always) && (Keys[it.A, from] == code || Keys[it.A, from + 1] == code))
-                    switch (it.A) { case Act.Jump: g.Input.Jump(); return; case Act.Swap: g.Guns.Swap(); return; case Act.Reload: g.Guns.Reload(); return; case Act.Slide: Slide(); return; case Act.Use: g.Input.Use(); return; case Act.View: g.Input.Cam(); return; case Act.Map: g.Hud.BigMap(); return; case Act.Phone: g.Hud.Phone(); return; case Act.Say: g.Hud.SayMenu(); return; case Act.Bite: g.Inn.Taste(); return; case Act.Lay: g.Inn.Shelve(); return; case Act.Radio: g.Radio.Next(); return; }
+                    switch (it.A) { case Act.Jump: g.Input.Jump(); return; case Act.Swap: g.Guns.Swap(); return; case Act.Reload: g.Guns.Reload(); return; case Act.Slide: Slide(); return; case Act.Use: g.Input.Use(); return; case Act.View: g.Input.Cam(); return; case Act.Map: g.Hud.BigMap(); return; case Act.Phone: g.Hud.Phone(); return; case Act.Say: g.Hud.SayMenu(); return; case Act.Bite: g.Inn.Taste(); return; case Act.Lay: g.Inn.Shelve(); return; case Act.Radio: g.Radio.Next(); return; case Act.Stunt: g.Hud.Stunt(); return; }
         }
         void Slide() { if (g.Player.Car is not { CanSlide: true }) return; g.Save.Slide = !g.Save.Slide; g.Hud.Toast(g.Save.Slide ? "Slide mode: throw it in, hold the gas, steer the angle." : "Grip mode."); }
         void Down(InputEventKey k)

@@ -254,10 +254,20 @@ namespace MarlowBay
                 var a = new Godot.Collections.Array(); a.Resize((int)Mesh.ArrayType.Max); a[(int)Mesh.ArrayType.Vertex] = v; a[(int)Mesh.ArrayType.Normal] = n; a[(int)Mesh.ArrayType.TexUV] = q.U.ToArray(); a[(int)Mesh.ArrayType.Index] = q.I.ToArray(); var f = (Mesh.ArrayFormat)0;
                 if (Rich) { a[(int)Mesh.ArrayType.Color] = q.C.ToArray(); a[(int)Mesh.ArrayType.Custom0] = q.D.ToArray(); f = Extra; if (q.W.Count == v.Length) a[(int)Mesh.ArrayType.TexUV2] = q.W.ToArray(); }
                 if (q.B.Count == v.Length) { var b = new int[v.Length * 4]; var w = new float[v.Length * 4]; for (int i = 0; i < v.Length; i++) { b[i * 4] = q.B[i]; w[i * 4] = 1; } a[(int)Mesh.ArrayType.Bones] = b; a[(int)Mesh.ArrayType.Weights] = w; }
+                if (OnLamps != null && Rich && l == 0) OnLamps(Lens(v, q.D, q.I, 5, -1), Lens(v, q.D, q.I, 6, 1));
                 Godot.Collections.Dictionary far = null; if (Rich && q.B.Count == 0 && q.J.Count > 0 && q.J.Count < q.I.Count * .85f) { far = new Godot.Collections.Dictionary { [.035f] = q.J.ToArray() }; if (q.K.Count > 0 && q.K.Count < q.J.Count * .9f) far[.13f] = q.K.ToArray(); }
                 (cooked[l] ??= new()).Add(new Baked { K = (Kind)s, A = a, Far = far, F = f }); subs[l * Kinds + s] = null;
             }
             return this;
+        }
+        /// <summary>Reçoit la place du phare et du feu arrière droits, mesurée sur le modèle terminé (rien si le modèle n'en a pas).</summary>
+        public Action<Vector3?, Vector3?> OnLamps;
+        /// <summary>Centre d'une optique : morceaux de cette famille au bout avant (-1) ou arrière (1), côté droit, à la hauteur où il y en a le plus.</summary>
+        static Vector3? Lens(Vector3[] v, List<float> d, List<int> ix, int family, int end)
+        {
+            var l = new List<(Vector3 c, float a)>(); float tip = 0; for (int i = 0; i + 2 < ix.Count; i += 3) { if ((int)(d[ix[i]] % 64) % 32 != family) continue; Vector3 a = v[ix[i]], b = v[ix[i + 1]], e = v[ix[i + 2]], c = (a + b + e) / 3; if (c.Z * end < .3f || c.X < -.04f) continue; l.Add((c, (b - a).Cross(e - a).Length())); tip = Math.Max(tip, c.Z * end); }
+            l.RemoveAll(x => x.c.Z * end < tip - .4f); if (l.Count == 0) return null; l.Sort((a, b) => a.c.Y.CompareTo(b.c.Y)); float all = 0, sum = 0, mid = l[0].c.Y; foreach (var x in l) all += x.a; foreach (var x in l) { sum += x.a; if (sum >= all * .5f) { mid = x.c.Y; break; } }
+            var o = Vector3.Zero; float w = 0; foreach (var (c, a) in l) if (Math.Abs(c.Y - mid) < .2f) { o += c * a; w += a; } return w <= 0 ? null : o / w;
         }
         ArrayMesh Bake(int lod)
         {

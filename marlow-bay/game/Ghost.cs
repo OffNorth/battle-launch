@@ -15,6 +15,12 @@ namespace MarlowBay
             Stop(); id = course; t = next = 0; now.Clear(); Load(); if (v?.Shell == null || best.Count < 5) return; var m = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(.25f, .9f, .85f, .3f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha };
             body = new MeshInstance3D { Mesh = v.Shell, MaterialOverride = m, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Name = "Ghost", PhysicsInterpolationMode = Node.PhysicsInterpolationModeEnum.Off }; g.AddChild(body); body.GlobalTransform = new Transform3D(new Basis(best[0].q), best[0].p);
         }
+        /// <summary>Avance (négative) ou retard en secondes sur le meilleur tour, au même endroit de la piste. Vrai s'il y a de quoi comparer.</summary>
+        public bool Gap(Vector3 at, out float s)
+        {
+            s = 0; if (id == "" || best.Count < 5) return false; int c = (int)(t / Every), n = -1; float d = 1e9f; for (int i = Math.Max(0, c - 60); i < Math.Min(best.Count, c + 60); i++) { float q = best[i].p.DistanceSquaredTo(at); if (q < d) { d = q; n = i; } } if (n < 0 || d > 900) return false;
+            float part = 0; if (n + 1 < best.Count) { var e = best[n + 1].p - best[n].p; if (e.LengthSquared() > .01f) part = Mathf.Clamp((at - best[n].p).Dot(e) / e.LengthSquared(), -1, 1); } s = t - (n + part) * Every; return true;
+        }
         public void Tick(float dt, Vehicle v)
         {
             if (id == "" || v == null) return; if (t >= next && now.Count < Most) { now.Add((v.GlobalPosition, v.GlobalBasis.GetRotationQuaternion())); next += Every; } t += dt; if (body == null || !GodotObject.IsInstanceValid(body)) return; float k = t / Every; int i = (int)k; body.Visible = i + 1 < best.Count && best[i].p.DistanceTo(v.GlobalPosition) > 3; if (i + 1 >= best.Count) return; var (a, qa) = best[i]; var (b, qb) = best[i + 1]; body.GlobalTransform = new Transform3D(new Basis(qa.Slerp(qb, k - i)), a.Lerp(b, k - i));

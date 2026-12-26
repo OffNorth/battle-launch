@@ -12,7 +12,7 @@ namespace MarlowBay
     public sealed partial class Vehicle
     {
         /// <summary>Fiche d'origine (celle du catalogue) ; `Spec` est la fiche une fois préparée.</summary>
-        public VehicleSpec Stock; public List<int> Fitted { get; private set; } public TuneSheet Tune { get; private set; } = Plain; static readonly TuneSheet Plain = new(); float spool, pop; MeshInstance3D under, flame; AudioStreamPlayer whistle;
+        public VehicleSpec Stock; public List<int> Fitted { get; private set; } public TuneSheet Tune { get; private set; } = Plain; static readonly TuneSheet Plain = new(); float spool, pop; MeshInstance3D under, flame;
         /// <summary>Pièces du modèle en cours de dessin (les modèles se dessinent un par un, sur le fil principal).</summary>
         static List<int> plan; static int Pick(Part p) => Math.Max(0, Tuning.Get(plan, p)); static readonly Part[] shaped = { Part.Body, Part.Wing, Part.Hood, Part.Exhaust, Part.Rims, Part.RimTone, Part.Tint };
         public int Got(Part p) => Math.Max(0, Tuning.Get(Fitted, p));
@@ -57,7 +57,7 @@ namespace MarlowBay
         }
 
         // ---- Turbo et échappement -------------------------------------------------
-        /// <summary>Le turbo prend ses tours sous charge et les perd dès qu'on lève le pied ; le lever fait souffler la soupape et claquer l'échappement.</summary>
+        /// <summary>Le turbo prend ses tours sous charge et les perd dès qu'on lève le pied ; le lever fait claquer l'échappement sport.</summary>
         float Blow(float dt)
         {
             if (Tune.Turbo <= 0) return 1; bool on = gas > .35f && Revs > .3f; float was = spool; spool = Mathf.MoveToward(spool, on ? 1 : 0, dt * (on ? Tune.Turbo > .2f ? .85f : 1.7f : 2.6f)); if (!on && was > .55f && gas < .1f && pop <= -.5f && PlayerDriven) pop = .5f; return 1 + Tune.Turbo * spool;
@@ -74,9 +74,8 @@ namespace MarlowBay
         }
         void Pops(float dt)
         {
-            if (pop > -.5f) { if (pop > .499f) { Sfx.Play(Sfx.BlowOff, .5f, .95f + GD.Randf() * .1f); if (Got(Part.Exhaust) > 0 || Tune.Turbo > .2f) Sfx.Play(Sfx.Pop, .45f, .9f + GD.Randf() * .3f); } pop -= dt; }
+            if (pop > -.5f) { if (pop > .499f) { /* le turbo est muet, à la demande du joueur : seul l'échappement sport claque */ if (Got(Part.Exhaust) > 0) Sfx.Play(Sfx.Pop, .45f, .9f + GD.Randf() * .3f); } pop -= dt; }
             if (flame != null) flame.Visible = pop > .30f && (int)(pop * 28) % 2 == 0 && (Got(Part.Exhaust) > 0 || Tune.Turbo > .2f);
-            float w = PlayerDriven && Tune.Turbo > 0 ? spool * Mathf.Clamp(Revs, 0, 1) * (Tune.Turbo > .2f ? .10f : .06f) : 0; if (w > .002f && whistle == null) whistle = Sfx.Loop(this, Sfx.Whistle, Sfx.Engines); if (whistle != null) { Sfx.Volume(whistle, w); whistle.PitchScale = .7f + spool * .5f + Revs * .35f; }
         }
 
         // ---- Pièces ---------------------------------------------------------------
@@ -151,11 +150,9 @@ namespace MarlowBay
 
     public static partial class Sfx
     {
-        static AudioStreamWav blow, bang, whine;
+        static AudioStreamWav bang;
         /// <summary>Son court, au volume et à la hauteur voulus.</summary>
         public static void Play(AudioStream s, float v, float pitch = 1) { var g = Game.I; if (g == null || v <= .01f) return; var a = new AudioStreamPlayer { Stream = s, Bus = Effects, VolumeDb = Mathf.LinearToDb(Mathf.Min(1, v)), PitchScale = pitch }; g.AddChild(a); a.Finished += a.QueueFree; a.Play(); }
-        public static AudioStreamWav BlowOff { get { if (blow != null) return blow; float y = 0; return blow = Make(.34f, false, t => { y += (Hiss(t, 9000) - y) * .62f; return y * Mathf.Exp(-t * 9) * (.7f + .3f * Mathf.Sin(t * 210)) * .8f; }); } }
         public static AudioStreamWav Pop { get { if (bang != null) return bang; float y = 0; return bang = Make(.42f, false, t => { y += (Hiss(t, 5000) - y) * .28f; float e = 0; foreach (float a in new[] { 0f, .07f, .16f, .27f }) if (t >= a) e = Mathf.Max(e, Mathf.Exp(-(t - a) * 55) * (1 - a)); return y * e * 1.9f; }); } }
-        public static AudioStreamWav Whistle => whine ??= Make(.25f, true, t => .5f * Mathf.Sin(Mathf.Tau * 2200 * t) + .2f * Mathf.Sin(Mathf.Tau * 3312 * t));
     }
 }

@@ -6,7 +6,11 @@ using Godot;
 namespace MarlowBay
 {
     /// <summary>Apparence complète d'une personne réaliste : ce qu'elle porte et ses couleurs (0xRRGGBB).</summary>
-    public readonly record struct Look(bool Woman, string Body, string Head, string Hair, string Hat, string Eyes, string Back, string Mask, int Skin, int SkinTone, int HairTint, int Top, int Legs, int Shoes, int HatTint, int BagTint, int Iris, int Beard, int Deco);
+    public readonly record struct Look(bool Woman, string Body, string Head, string Hair, string Hat, string Eyes, string Back, string Mask, int Skin, int SkinTone, int HairTint, int Top, int Legs, int Shoes, int HatTint, int BagTint, int Iris, int Beard, int Deco)
+    {
+        /// <summary>Personnage invité : un modèle complet (tête comprise), avec ses propres images.</summary>
+        public bool Guest => Head == null;
+    }
 
     /// <summary>
     /// Habitants réalistes : corps, têtes, vêtements, coiffures et accessoires (assets/people.bin) et mouvements (assets/motion.bin),
@@ -69,6 +73,12 @@ namespace MarlowBay
         }
         /// <summary>Qualité basse : mêmes personnes, moins de triangles, textures de 256 points et éclairage simple.</summary>
         public static bool Lite => !Art.Rich;
+        static ShaderMaterial guest, guestLite;
+        /// <summary>Même matière, autres images : celles des personnages invités, chargées seulement si l'un d'eux paraît.</summary>
+        static ShaderMaterial Skinned(Look l)
+        {
+            if (!l.Guest) return Mat; var m = Lite ? guestLite : guest; if (m != null) return m; m = (ShaderMaterial)Mat.Duplicate(); m.SetShaderParameter("tex_color", GD.Load<TextureLayered>(Lite ? "res://assets/people_guest_low.jpg" : "res://assets/people_guest.jpg")); if (Lite) return guestLite = m; guest = m; Lit(); return m;
+        }
         static ShaderMaterial Mat
         {
             get
@@ -78,7 +88,7 @@ namespace MarlowBay
             }
         }
         /// <summary>Donne aux personnages les lampadaires de la ville.</summary>
-        public static void Lit() { if (full != null) Art.Lamps(full); }
+        public static void Lit() { if (full != null) Art.Lamps(full); if (guest != null) Art.Lamps(guest); }
         static readonly string[] Wide = { "idle0", "talk0", "phone", "arms", "no", "drink", "yes", "pick", "use", "water", "hit", "hithead", "look" };
         /// <summary>Gestes debout de la bibliothèque : les pieds, écartés de 60 cm comme un héros de dessin animé, sont ramenés sous les hanches. Le bassin remonte d'autant.</summary>
         static void Narrow(Clip c, float kx, float kz)
@@ -115,7 +125,7 @@ namespace MarlowBay
             float len = f.Local[leg + 1].Length() + f.Local[leg + 2].Length(), y = Mathf.Max(at.Y, low), dy = p.Y - y, reach = Mathf.Sqrt(Mathf.Max(.04f, len * len * .56f - dy * dy)); reach = Mathf.Min(reach, Mathf.Max(.12f, far + p.Z)); Leg(q, f, hip, leg, new Vector3(Mathf.Lerp(at.X, p.X, .5f), y, p.Z - reach), new Quaternion(Vector3.Right, .3f), 1);
         }
         public static bool Has(string part) => parts.ContainsKey(part);
-        public static void Forget() { cache.Clear(); if (Lite) full = null; else lite = null; }
+        public static void Forget() { cache.Clear(); if (Lite) full = guest = null; else lite = guestLite = null; }
         static float Lin(float c) => c <= .04045f ? c / 12.92f : Mathf.Pow((c + .055f) / 1.055f, 2.4f);
         static Vector3 Lin(int rgb) => new(Lin((rgb >> 16 & 255) / 255f), Lin((rgb >> 8 & 255) / 255f), Lin((rgb & 255) / 255f));
         /// <summary>Ramène une teinte de la palette d'origine vers les rapports de couleurs mesurés sur de vraies peaux, à luminosité égale.</summary>
@@ -170,7 +180,7 @@ namespace MarlowBay
         }
         static ArrayMesh Merge(Look l, int first, int last, (Clip Clip, float T, Vector3 At, float Hips, Hold Hold)? still = null)
         {
-            string t = l.Woman ? "f_" : "m_"; var frame = l.Woman ? Woman : Man; var use = new List<Part>(); void Take(string n) { if (n == null) return; var p = parts[t + n]; p.Decode(data); use.Add(p); } Take(l.Body); Take("head_" + l.Head); Take(l.Hair); Part hair = l.Hair != null ? use[^1] : null; Take(l.Hat); Take(l.Eyes); Take(l.Back); Take(l.Mask);
+            string t = l.Woman ? "f_" : "m_"; var frame = l.Woman ? Woman : Man; var use = new List<Part>(); void Take(string n) { if (n == null) return; var p = parts[t + n]; p.Decode(data); use.Add(p); } Take(l.Body); if (!l.Guest) Take("head_" + l.Head); Take(l.Hair); Part hair = l.Hair != null ? use[^1] : null; Take(l.Hat); Take(l.Eyes); Take(l.Back); Take(l.Mask);
             float brim = l.Hat != null ? frame.Eye.Y + .042f : 99; var want = Natural(Lin(l.SkinTone)); var tone = l.Skin < 18 ? tones[l.Skin] : Vector3.One; Vector3 skin = l.Skin >= 18 ? (Lin(l.SkinTone) * 1.3f).Clamp(Vector3.One * .05f, Vector3.One * 1.9f) : new(Mathf.Clamp(want.X / tone.X, .3f, 1.9f), Mathf.Clamp(want.Y / tone.Y, .3f, 1.9f), Mathf.Clamp(want.Z / tone.Z, .3f, 1.9f)); var hairC = Lin(l.HairTint);
             Vector3[] tint = { skin, Lin(l.Top), Lin(l.Legs), Vector3.One, Lin(l.Shoes), Vector3.One, hairC, Lin(l.HatTint), Lin(l.BagTint), Vector3.One * .015f, new Vector3(.9f, .62f, .2f) };
             int total = 0; var maps = new int[use.Count][]; var tris = new List<int>[last - first + 1]; var err = new float[tris.Length]; for (int k = 0; k < tris.Length; k++) tris[k] = new List<int>();
@@ -200,7 +210,7 @@ namespace MarlowBay
             }
             var arr = new Godot.Collections.Array(); arr.Resize((int)Godot.Mesh.ArrayType.Max); arr[(int)Godot.Mesh.ArrayType.Vertex] = v; arr[(int)Godot.Mesh.ArrayType.Normal] = nr; arr[(int)Godot.Mesh.ArrayType.TexUV] = uv; arr[(int)Godot.Mesh.ArrayType.Color] = col; arr[(int)Godot.Mesh.ArrayType.Custom0] = c0; arr[(int)Godot.Mesh.ArrayType.Custom1] = c1; if (still == null) { arr[(int)Godot.Mesh.ArrayType.Bones] = bo; arr[(int)Godot.Mesh.ArrayType.Weights] = we; } arr[(int)Godot.Mesh.ArrayType.Index] = tris[0].ToArray();
             var lods = new Godot.Collections.Dictionary(); float prev = err[0]; for (int k = 1; k < tris.Length; k++) if (tris[k].Count < tris[k - 1].Count) { prev = Mathf.Max(err[k], prev + .0005f); lods[prev] = tris[k].ToArray(); }
-            var m = new ArrayMesh(); m.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arr, null, lods, Extra); m.SurfaceSetMaterial(0, Mat); return m;
+            var m = new ArrayMesh(); m.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arr, null, lods, Extra); m.SurfaceSetMaterial(0, Skinned(l)); return m;
         }
     }
 }

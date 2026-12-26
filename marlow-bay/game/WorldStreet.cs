@@ -111,7 +111,7 @@ namespace MarlowBay
                 for (int i = 0; i < n; i++) foreach (int e in new[] { -1, 1 }) { if (!both && (i + r.Seed) % 2 == (e > 0 ? 1 : 0)) continue; float s = a + (i + .5f) * (z - a) / n; float o = fast ? .1f : r.Half + .55f; if (fast) { var c = b.At(s, 0); lamps.Add(new LampPost { Foot = c + Vector3.Up * .85f, Dir = V3(r.At(s, e) - r.At(s), 0).Normalized(), Tall = true }); continue; } var p = b.Side(s, e * o); lamps.Add(new LampPost { Foot = p, Dir = V3(r.At(s) - r.At(s, e), 0).Normalized() }); }
             }
             foreach (var z in fine.Plazas) if (z != null && z.N.Kind == NodeKind.Round) for (int i = 0; i < 4; i++) { float g = i * Mathf.Tau / 4 + .6f; var dir = new Vector3(Mathf.Cos(g), 0, Mathf.Sin(g)); var p = V3(z.N.Pos, 0) + dir * (z.N.Ri - 1.1f); p.Y = Mathf.Lerp(z.Y, Map.Terrain(Flat2(p)), .9f) + .2f; lamps.Add(new LampPost { Foot = p, Dir = dir }); }
-            EbisuLamps(); foreach (var l in lamps) { int t = Net.Tile(Flat2(l.Foot)); if (t >= 0) (lampsAt[t] ??= new()).Add(l); }
+            EbisuLamps(); SpeedwayLamps(); NeonLamps(); foreach (var l in lamps) { int t = Net.Tile(Flat2(l.Foot)); if (t >= 0) (lampsAt[t] ??= new()).Add(l); }
         }
         void Lamps(Draft d)
         {

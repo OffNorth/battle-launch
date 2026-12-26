@@ -28,7 +28,7 @@ namespace MarlowBay
             /// <summary>Cabine de chaque modèle fermé.</summary>
             public static readonly Dictionary<string, House> Cabs = new();
             public VehicleSpec S; public float L, W, H, R; public MeshKit B, C, F; public Hull Hull; public House Cab; public Ink Col;
-            public Kit(VehicleSpec s) { S = s; L = s.Length; W = s.Width; H = s.Height; R = s.WheelRadius; B = New(); C = New(); F = New(); F.Bevel = 0; } static MeshKit New() => new() { Skin = Art.Car, Glaze = Art.CarGlass, Bevel = .012f };
+            public Kit(VehicleSpec s) { S = s; L = s.Length; W = s.Width; H = s.Height; R = s.WheelRadius; B = New(); C = New(); F = New(); F.Bevel = 0; B.OnLamps = (h, t) => Note(s.Id, h, t); } static MeshKit New() => new() { Skin = Art.Car, Glaze = Art.CarGlass, Bevel = .012f };
             /// <summary>Point de la tôle le plus proche d'une position (z, y) du flanc.</summary>
             public Vector3 On(float z, float y, float lift = 0) { float u = Hull.U(z), h = Hull.H(u, y); return Hull.Skin(u, h) + Hull.Normal(u, h) * lift; }
             public static int[] Both = { -1, 1 };

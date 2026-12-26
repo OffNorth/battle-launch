@@ -67,7 +67,7 @@ namespace MarlowBay.Core
             {
                 if (!f.Has(p, 14)) continue; switch (f.Kind)
                 {
-                    case Grounds.Fort: return f.Has(p); case Grounds.Aerodrome: return f.OnRunway(p, 1) || p.X > 728; case Grounds.Harbor: case Grounds.Marina: return f.Has(p, 14); case Grounds.Fair: return f.Has(p);
+                    case Grounds.Fort: return f.Has(p); case Grounds.Aerodrome: return f.OnRunway(p, 1) || p.X > 728; case Grounds.Harbor: case Grounds.Marina: return f.Has(p, 14); case Grounds.Fair: case Grounds.Neon: return f.Has(p);
                     case Grounds.Circuit: return p.Z > -147 && p.Z < -84 && p.X > -400 && p.X < -60 || Lap.Project(p, out _, out _) < LapHalf + 1.1f; case Grounds.Touge: return MinamiEdge(p) < .3f; default: return false;
                 }
             }

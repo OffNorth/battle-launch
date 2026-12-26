@@ -90,7 +90,7 @@ namespace MarlowBay
         void Loose(bool free, float speed = 0) { idle = 0; Freeze = !free; if (free) { LinearVelocity = -GlobalBasis.Z * speed; AngularVelocity = Vector3.Zero; before = LinearVelocity; } }
         public void SetRail(RouteFollower r) { if (Rail == null) railSpeed = 0; Rail = r; Loose(r == null); }
         public void TakeWheel() { if (Fallen) Raise(); float s = Rail != null ? railSpeed : 0; Rail = Lost = null; Loose(righting <= 0, s); PlayerDriven = true; Throttle = Steer = BrakeInput = 0; Crew(-1); Stick = Lift = 0; Trigger = false; if (!IsAir && !IsBoat) { engine ??= Sfx.Loop(this, Motor.Layer(Motor.Of(this), 0).W, Sfx.Engines); growl ??= Sfx.Loop(this, Motor.Layer(Motor.Of(this), 1).W, Sfx.Engines); } else if (IsBoat) engine ??= Sfx.Loop(this, Sfx.Real("boat", () => Sfx.EngineLoop), Sfx.Engines); }
-        public void Release() { PlayerDriven = false; Throttle = Steer = Stick = Lift = 0; Trigger = false; Handbrake = false; BrakeInput = 1; gas = 0; if (engine != null) Sfx.Volume(engine, 0); if (growl != null) Sfx.Volume(growl, 0); push = 0; SetInterior(false); }
+        public void Release() { PlayerDriven = false; Throttle = Steer = Stick = Lift = 0; Trigger = false; Handbrake = false; BrakeInput = 1; gas = 0; foreach (var a in new[] { engine, growl, scream, tyres, gust }) if (a != null) Sfx.Volume(a, 0); push = squeal = 0; /* toutes les couches : le haut régime resterait sinon bloqué */ SetInterior(false); }
         /// <summary>Peur du conducteur (s) : il file. Feu à bord : compte à rebours avant l'explosion.</summary>
         public float Scared, Burn; public bool Charred;
         /// <summary>Touché par une balle ou par un souffle. À bout, il prend feu puis explose.</summary>
@@ -180,7 +180,7 @@ namespace MarlowBay
             Pose4();
             if (rim != null) rim.Basis = painted.Count > 0 ? new Basis(Vector3.Right, -helmTilt) * new Basis(Vector3.Back, -Mathf.DegToRad(steerNow * 4)) : Basis.FromEuler(new Vector3(-.35f, 0, -Mathf.DegToRad(steerNow * 4))); if (!PlayerDriven) { if (lamp != null) lamp.Visible = false; return; }
             if (Tune != Plain) Pops(dt); Voice(dt);
-            bool night = Dark; if (night && lamp == null) { lamp = new SpotLight3D { SpotRange = 48, SpotAngle = 31, LightEnergy = 9, LightColor = new Color(1, .95f, .82f), Position = new Vector3(0, Spec.Height * .5f, -Spec.Length * .5f), RotationDegrees = new Vector3(-6, 0, 0) }; visual.AddChild(lamp); } if (lamp != null) lamp.Visible = night;
+            bool night = Dark; if (night && lamp == null) { lamp = new SpotLight3D { SpotRange = 48, SpotAngle = 31, LightEnergy = 9, LightColor = new Color(1, .95f, .82f), Position = Lamps(Spec).Head is { } at ? new Vector3(0, at.Y - (Fitted != null ? Tune.Drop : 0), at.Z - .12f) : new Vector3(0, Spec.Height * .5f, -Spec.Length * .5f), RotationDegrees = new Vector3(-6, 0, 0) }; visual.AddChild(lamp); } if (lamp != null) lamp.Visible = night;
         }
     }
 }

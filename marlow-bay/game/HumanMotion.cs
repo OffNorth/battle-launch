@@ -33,9 +33,11 @@ namespace MarlowBay
             People.Load(); for (int i = 0; i < 23; i++) { sk.AddBone("b" + i); if (People.Up[i] >= 0) sk.SetBoneParent(i, People.Up[i]); } if (far == null) { far = new MeshInstance3D(); sk.AddChild(far); far.Skeleton = far.GetPathTo(sk); far.VisibilityRangeBegin = 26; far.VisibilityRangeEnd = 150; } mesh.VisibilityRangeEnd = 26; mesh.CustomAabb = far.CustomAabb = new Aabb(new Vector3(-1.1f, -.4f, -1.1f), new Vector3(2.2f, 2.7f, 2.2f)); sexed = false;
         }
         bool sexed;
+        /// <summary>Personnage invité (modèle d'auteur) plutôt qu'habitant assemblé.</summary>
+        public bool Star { get; private set; }
         void Put(Look l, int id, int age, float scale)
         {
-            seed = id * 7919 & 0xFFFF; var f = own ?? (l.Woman ? People.Woman : People.Man); if (!sexed || l.Woman != woman) { woman = l.Woman; sexed = true; for (int i = 0; i < 23; i++) sk.SetBoneRest(i, new Transform3D(Basis.Identity, f.Local[i])); sk.ResetBonePoses(); mesh.Skin = far.Skin = f.Skin; }
+            Star = l.Guest; seed = id * 7919 & 0xFFFF; var f = own ?? (l.Woman ? People.Woman : People.Man); if (!sexed || l.Woman != woman) { woman = l.Woman; sexed = true; for (int i = 0; i < 23; i++) sk.SetBoneRest(i, new Transform3D(Basis.Identity, f.Local[i])); sk.ResetBonePoses(); mesh.Skin = far.Skin = f.Skin; }
             var (n, d) = People.Mesh(l); mesh.Mesh = n; far.Mesh = d; bodyScale = scale; walk = age > 66 ? "old" : (l.Woman ? WalksF : Walks)[seed / 5 % 8]; turn = seed % 97; Gaits();
         }
 

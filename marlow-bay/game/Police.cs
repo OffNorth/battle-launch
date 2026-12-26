@@ -209,6 +209,6 @@ namespace MarlowBay
         public void Fell(Cop o) { if (o.Down) return; o.Down = true; o.U.Crew--; if (!Ok(o.Look)) return; o.Look.Say("Argh!"); o.Look.Arm(null); o.Look.Aiming = false; o.Look.Speed = 0; o.Look.Pose = Pose.Down; if (o.U.Lead is { } mate) mate.Look.Say("Officer down!"); radio = 0; Radio("officer down, all units respond!"); }
         /// <summary>Une voiture de patrouille vient d'être prise : elle ne fait plus partie des patrouilles.</summary>
         public void Lose(Vehicle v) { for (int i = Cars.Count - 1; i >= 0; i--) if (Cars[i].V == v) Drop(i, false); }
-        public void StandDown() { Cuffing = Yielded = false; captor = null; stopper = null; if (Air != null) Leave(0, true); foreach (var s in spikes) s.n.QueueFree(); spikes.Clear(); wall = 12; sky = 0; for (int i = Cars.Count - 1; i >= 0; i--) Drop(i, true); }
+        public void StandDown() { if (Cuffing) { g.Player.Script(false); g.Player.Look.Hands = null; } Cuffing = Yielded = false; captor = null; stopper = null; if (Air != null) Leave(0, true); foreach (var s in spikes) s.n.QueueFree(); spikes.Clear(); wall = 12; sky = 0; for (int i = Cars.Count - 1; i >= 0; i--) Drop(i, true); }
     }
 }

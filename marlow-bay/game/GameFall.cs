@@ -44,10 +44,15 @@ namespace MarlowBay
         /// <summary>Remet le joueur debout quelque part, en pleine forme et oublié de la police.</summary>
         void Move(P2 at, string text)
         {
-            Boarding.Clear(); if (Player.Lift != null) Player.Hopoff(); if (Player.Car != null) Player.Exit(); Ending = Fate.None; Exits.Clear(); lost = null; Player.Out = false; Player.Look.Act = Player.Look.Force = null; Player.Look.Hands = null; Player.Health = 100; Player.Stamina = 1; Cam.Interior = false; Law.ClearAll(); Police.StandDown(); World.LoadAround(at, 150); Player.Teleport(U.V(at, U.GroundY(at) + .1f)); Player.Look.Pose = Pose.Move; Cam.Snap(Player); Hud.Fade(text); Online.Risen(); SaveNow(false);
+            Boarding.Clear(); if (Player.Lift != null) Player.Hopoff(); if (Player.Car != null) Player.Exit(); Ending = Fate.None; Exits.Clear(); lost = null; Player.Out = false; Player.Look.Act = Player.Look.Force = null; Player.Look.Hands = null; Player.Health = 100; Player.Stamina = 1; Cam.Interior = false; Law.ClearAll(); Police.StandDown(); Player.Script(false); World.LoadAround(at, 150); Player.Teleport(U.V(at, U.GroundY(at) + .1f)); Player.Look.Pose = Pose.Move; Cam.Snap(Player); Hud.Fade(text); Online.Risen(); SaveNow(false);
         }
         /// <summary>Le joueur a choisi. Vrai si le choix est pris.</summary>
         public bool Leave(int i) { if (!CanLeave || i < 0 || i >= Exits.Count) return false; Exits[i].Go(); return true; }
+        float idle;
+        /// <summary>Une scène a pris les commandes au joueur et la tient encore.</summary>
+        bool Led => Boarding.Active || Police.Cuffing || Player.Flung || Player.Car != null || Inn.Active || Dresser.Now != null || Online.Seen != null || Ending != Fate.None;
+        /// <summary>Garde-fou : si plus aucune scène ne mène le joueur, ses commandes lui reviennent.</summary>
+        void Free(float dt) { idle = Player.Scripted && !Led ? idle + dt : 0; if (idle < .5f) return; idle = 0; GD.PushWarning("Joueur resté dirigé sans scène : commandes rendues."); Player.Script(false); Player.Look.Hands = null; }
         void TickEnd(float dt) { if (Ending != Fate.None) EndT += dt; }
     }
 }

@@ -64,7 +64,7 @@ namespace MarlowBay
 
         static Model Craft(VehicleSpec s, int paint)
         {
-            if (s.Livery >= 0) paint = s.Livery; var l = whirls[s.Id] = new List<Whirl>(); ArrayMesh Make(bool fine) { var k = NewAir(fine); var a = new Air(k, fine, paint); switch (s.Id) { case "heron": Heron(a); break; case "bulwark": Bulwark(a); break; case "vandal": Vandal(a); break; default: Skylark(a); break; } if (fine) k.Blob(new Vector3(0, .03f, s.Heli ? .4f : 0), s.Width * .9f, s.Length * .4f, .6f); return k.Build(); }
+            if (s.Livery >= 0) paint = s.Livery; var l = whirls[s.Id] = new List<Whirl>(); ArrayMesh Make(bool fine) { var k = NewAir(fine); if (fine) k.OnLamps = (h, t) => Note(s.Id, h, t); var a = new Air(k, fine, paint); switch (s.Id) { case "heron": Heron(a); break; case "bulwark": Bulwark(a); break; case "vandal": Vandal(a); break; default: Skylark(a); break; } if (fine) k.Blob(new Vector3(0, .03f, s.Heli ? .4f : 0), s.Width * .9f, s.Length * .4f, .6f); return k.Build(); }
             switch (s.Id)
             {
                 case "heron": l.Add(Blades(3, 4.7f, .3f, new Vector3(0, 2.86f, 0), 1, 34, .07f, 0x2A2D30)); l.Add(Blades(2, .78f, .15f, new Vector3(.2f, 2.0f, -5.0f), 0, 70, .1f, 0x2A2D30)); break;

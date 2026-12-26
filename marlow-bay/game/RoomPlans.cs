@@ -34,6 +34,7 @@ namespace MarlowBay
 
         void Diner()
         {
+            if (Math.Abs(Lot.Style) % 3 == 1) { BigGull(); return; }
             int style = Math.Abs(Lot.Style) % 3, tone = style == 2 ? 0x9A2F2A : Pick(0x2F5F6F, 0xB8433A, 0x5A7A4A), cloth = style == 0 ? 0xF4F0E6 : -1; Shell(14, 14, 3.5f, style == 1 ? Tiles(0xC9BBA5) : Boards(style == 2 ? 0x6E4A30 : 0x9A7B55), Paint(style == 2 ? 0xE8DCC4 : Pick2(0xE3D4BC, 0xC9D3D0, 0xD9C0A6)), style == 2 ? 0x3A2418 : 0x5A4030); aisle = 0; kitchen = V(0, -5.9f); Waits = true; foreach (int a in new[] { -1, 1 }) foreach (int b in new[] { -1, 1 }) Lamp(a * 3.4f, 2.7f, b * 3f, 9, 1.35f);
             Put(-3.6f, -5f, S, () => { k.Counter(4.6f, .6f, tone, 0xD9D3C6); k.In(V(-1.6f, 0, 1.08f), N, k.Till); k.In(V(.8f, 0, 1.08f), N, k.Coffee); }, 4.6f, 1.1f, .6f); k.In(V(3.6f, -6.95f, 0), S, () => { k.Box(new Vector3(0, 1.75f, 0), new Vector3(4.2f, 1.1f, .06f), new Ink(0xFFE9C4, Surf.Plain, 1, 0, true)); k.Box(new Vector3(0, 1.16f, .15f), new Vector3(4.5f, .06f, .5f), new Ink(0xC9CED1, Surf.Steel, .8f, .85f)); k.Box(new Vector3(0, 2.34f, .05f), new Vector3(4.5f, .1f, .14f), MeshKit.Wood(0x3A2C22)); for (int i = 0; i < 6; i++) k.Tube(new Vector3(-1.6f + i * .64f, 1.19f, .2f), new Vector3(-1.6f + i * .64f, 1.22f, .2f), .07f, .11f, new Ink(0xF4F0E6, Surf.Plain, .35f), 14); });
             k.In(V(0, -6.96f, 0), S, () => { foreach (int a in new[] { -1, 1 }) k.Box(new Vector3(a * .5f, 1.1f, .02f), new Vector3(.94f, 1.9f, .05f), new Ink(0x7A4A30, Surf.WoodPainted, .8f)); });

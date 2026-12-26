@@ -2,7 +2,7 @@ using System;
 
 namespace MarlowBay.Core
 {
-    public enum Grounds { Fort, Aerodrome, Harbor, Marina, Circuit, Cross, Fair, Touge }
+    public enum Grounds { Fort, Aerodrome, Harbor, Marina, Circuit, Cross, Fair, Touge, Neon }
     /// <summary>Grand terrain aplani hors du réseau de rues : aérodrome, base, ports, circuits. Rectangle aligné sur les axes de la carte.</summary>
     public sealed class Field
     {
@@ -37,7 +37,11 @@ namespace MarlowBay.Core
         public static readonly Field Fairground = new Field { Name = "Northcape Fair", Kind = Grounds.Fair, Center = new P2(1960, 1945), W = 170, D = 116, Y = 2.4f, Road = new P2(1960, 1858), Gate = new P2(1960, 1887) };
         /// <summary>Circuit de drift dans la montagne. Son sol n'est pas plat : voir Ebisu.cs.</summary>
         public static readonly Field Touge = new Field { Name = "Ebisu Minami", Kind = Grounds.Touge, Center = new P2(-600, 1650), W = 322, D = 216, Y = 48, Hilly = true, Road = new P2(-692, 1593), Gate = new P2(-678, 1593) };
-        public static readonly Field[] Fields = { Base, Airfield, Harbor, Marina, Speedway, Quarry, Fairground, Touge };
+        /// <summary>Quartier néon, sur la lande du nord : une avenue d'ouest en est et sept rues entre des tours (assets/neon.bin).</summary>
+        public static readonly Field Neon = new Field { Name = "Neon Quarter", Kind = Grounds.Neon, Center = new P2(1330, 1934), W = 300, D = 160, Y = 3, Road = new P2(1150, 1932.6f), Gate = new P2(1180, 1932.6f) };
+        /// <summary>Rues du quartier, dans le repère du plan (x est, z nord, depuis le centre) : axe, demi-largeur ; la première est l'avenue.</summary>
+        public static readonly (P2 A, P2 B, float Half)[] NeonStreets = { (new P2(-149, -1.4f), new P2(149, -1.4f), 5.4f), (new P2(-100.5f, 73), new P2(-100.5f, -76), 5.6f), (new P2(-49.5f, 73), new P2(-49.5f, -76), 3.4f), (new P2(-2, 73), new P2(-2, -76), 3.2f), (new P2(46.5f, 73), new P2(46.5f, -76), 3.4f), (new P2(93.5f, 73), new P2(93.5f, -76), 3.2f), (new P2(141, 73), new P2(141, -76), 3.2f), (new P2(-148, -48), new P2(-106, -36), 5) };
+        public static readonly Field[] Fields = { Base, Airfield, Harbor, Marina, Speedway, Quarry, Fairground, Touge, Neon };
         /// <summary>Terrain aménagé sous un point, s'il y en a un.</summary>
         public static Field FieldAt(P2 p, float margin = 0) { foreach (var f in Fields) if (f.Has(p, margin)) return f; return null; }
         /// <summary>Aplanit les terrains : plat jusqu'à 18 m autour, puis raccord doux au relief.</summary>

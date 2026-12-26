@@ -13,10 +13,10 @@ namespace MarlowBay
     public sealed partial class Dresser : Control
     {
         public enum Place { New, Home, Shop, Barber }
-        Game g; Place place; List<int> was, now; string tab; Trait row; float yaw, pitch = 4, near = 1, spinT = 3; bool drag, scripted; Vector3 eye; Control panel; OmniLight3D key; public static Dresser Now { get; private set; } public List<int> Plan => now; public int Bill => place == Place.New ? 0 : Self.Cost(was, now, g.Save.Wardrobe);
+        Game g; Place place; List<int> was, now; string tab; Trait row; float yaw, pitch = 4, near = 1, spinT = 3; bool drag; Vector3 eye; Control panel; OmniLight3D key; public static Dresser Now { get; private set; } public List<int> Plan => now; public int Bill => place == Place.New ? 0 : Self.Cost(was, now, g.Save.Wardrobe);
         string[] Tabs => place switch { Place.Shop => new[] { "Skins", "Species", "Clothes", "Extras" }, Place.Barber => new[] { "Hair", "Extras" }, _ => new[] { "Skins", "Species", "Body", "Face", "Hair", "Clothes", "Extras" } }; string group = "Army";
         /// <summary>Met une allure complète.</summary>
-        public void Try(Self.Costume c) { now = Self.Suit(now, c); g.Player.Look.WearMe(now); Sfx.Chip(); Lay(); }
+        public void Try(Self.Costume c) { if (Self.Guest(now) && !c.Set.Any(s => s.Id == Trait.Sex)) now[0] = was[0]; /* essayer un personnage invité ne change pas le corps du joueur */ now = Self.Suit(now, c); g.Player.Look.WearMe(now); Sfx.Chip(); Lay(); }
         bool Has(Self.Costume c) { var m = Self.Suit(now, c); if (place is Place.New or Place.Shop) return true; foreach (var r in Self.Rows) if (r.Tones == null && !(m[(int)r.Id] == was[(int)r.Id] || r.Items[m[(int)r.Id]].Price == 0 || Self.Owns(g.Save.Wardrobe, r.Id, m[(int)r.Id]))) return false; return true; }
         public static Dresser Open(Game g, string tab)
         {
@@ -24,13 +24,13 @@ namespace MarlowBay
         }
         public static Dresser Open(Game g, Place place, string tab)
         {
-            Now?.Leave(); if (g.Player.Car != null) { g.Hud.Toast("Get out of the car first."); return null; } var d = new Dresser { g = g, place = place, Name = "Dresser", MouseFilter = MouseFilterEnum.Stop }; d.was = Self.Clean(g.Save.Me); d.now = new List<int>(d.was); d.tab = d.Tabs.Contains(tab) ? tab : d.Tabs[^1]; g.Hud.AddChild(d); d.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect); Now = d; g.Hud.Cover(true); g.Cam.Held = true; g.Guns.PutAway(); d.scripted = g.Player.Scripted; g.Player.Script(true); g.Player.Look.Speed = 0; g.Player.Look.Pose = Pose.Move; g.Player.Look.Act = null; g.Player.Look.Visible = true; d.yaw = g.Player.Heading + 180;
+            Now?.Leave(); if (g.Player.Car != null) { g.Hud.Toast("Get out of the car first."); return null; } var d = new Dresser { g = g, place = place, Name = "Dresser", MouseFilter = MouseFilterEnum.Stop }; d.was = Self.Clean(g.Save.Me); d.now = new List<int>(d.was); d.tab = d.Tabs.Contains(tab) ? tab : d.Tabs[^1]; g.Hud.AddChild(d); d.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect); Now = d; g.Hud.Cover(true); g.Cam.Held = true; g.Guns.PutAway(); g.Player.Script(true); g.Player.Look.Speed = 0; g.Player.Look.Pose = Pose.Move; g.Player.Look.Act = null; g.Player.Look.Visible = true; d.yaw = g.Player.Heading + 180;
             d.key = new OmniLight3D { OmniRange = 5, LightEnergy = .9f, LightColor = new Color(1, .96f, .9f), LightSpecular = .3f }; g.AddChild(d.key); d.Show(d.tab); return d;
         }
         /// <summary>Quitte sans garder les essais.</summary>
         public void Leave()
         {
-            if (Now != this) return; Now = null; if (IsInstanceValid(key)) key.QueueFree(); g.Player.Look.WearMe(g.Save.Me); g.Player.Script(scripted); g.Cam.Held = false; g.Cam.Snap(g.Player); g.Hud.Cover(false); QueueFree();
+            if (Now != this) return; Now = null; if (IsInstanceValid(key)) key.QueueFree(); g.Player.Look.WearMe(g.Save.Me); g.Player.Script(g.Police.Cuffing || g.Boarding.Active || g.Inn.Seated != null); g.Cam.Held = false; g.Cam.Snap(g.Player); g.Hud.Cover(false); QueueFree();
         }
         public bool Offered(Self.Row r, int v)
         {

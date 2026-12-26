@@ -138,6 +138,10 @@ F11 : plein écran ou fenêtre. À la manette, le stick gauche déplace le point
   embrayage (lâcher puis reprendre les gaz) lancent la glisse.
 - Atelier : moteur, turbo, boîte, différentiel, transmission, pneus, freins, poids, suspension, carrosserie, aileron, jantes, peinture, motifs, néons.
   Les pièces changent la conduite, l'allure et le bruit ; banc de puissance.
+- Neon Quarter : quartier de tours et d'écrans lumineux au nord-est, relié par Neon Way ; quatre personnages invités s'y promènent (aussi dans Skins → Guests)
+- Big Gull Burgers : restauration rapide avec bornes de commande, dans un restaurant sur trois
+- Cape Speedway : trois niveaux, grille de huit, coupe en trois manches, réparation aux stands, contresens signalé
+- Voltige : looping manche tenu en arrière ; bouton EASY/STUNT (touche G, bouton Y de la manette) pour tonneaux, vol sur le dos et décrochage. Les hélicoptères restent stables
 - Raven Pass : route de touge en lacets de Rustwater à Ridge Road (1,8 km, de 6 à 95 m). Cinq rivaux à battre en descente ou en montée
   (on gagne en arrivant devant ou en prenant plus de 130 m d'avance), chrono avec fantôme, deux zones de drift.
 - Garages privés : six à vendre, de 2 à 8 places. On y entre en voiture ou à pied, les véhicules y sont vraiment garés ; on les sort, on les change de
@@ -197,6 +201,7 @@ Au niveau Low, les personnages gardent une animation calculée plus simple.
 
 - `core/` : règles du jeu sans moteur (ville, habitants, police, économie, missions).
 - `game/` : partie Godot (monde, véhicules, personnages, interface, tests).
+- `tools/depot.sh` : récupère les modèles lourds déposés dans la publication GitHub « depot ».
 - `tools/` : tests des règles, test automatique, fabrication de l'APK, icône.
 
 Le décor, les véhicules et les sons sont fabriqués par le code. Les matières, les corps et les gestes viennent de sources
@@ -210,6 +215,11 @@ libres, préparées par `tools/assets/` et rangées dans `assets/` :
 | Rangers, tenue d'ombre, casque d'acier, gilet tactique | Mindfront (communauté MakeHuman), modifiés | CC BY 4.0 |
 | Bandana, chapeau colonial | culturalibre, DredNicolson (communauté MakeHuman), modifiés | CC BY |
 | Armures et combinaison spatiales, tenue de cyborg, robe, tunique, smoking, casques, masque à gaz, cagoule, masque chirurgical, bonnet de fête | MatCreator, TheGreatEngineer, joachip, Donitz, RehmanPolanski, MRT, culturalibre, MrGreaterThan, gredal, Joel Palmius (communauté MakeHuman) | CC0 |
+| Personnages invités « Neon detective » et « Red brawler » | [Free - Blonde-Bob Cyber Detective (Rigged)](https://sketchfab.com/3d-models/free-blonde-bob-cyber-detective-rigged-14b7052dad544a529b6a0f6487558fd8) et [Free - Red-Haired Street Brawler (Rigged)](https://sketchfab.com/3d-models/free-red-haired-street-brawler-rigged-2d4d44bdaedb4bc582f71ebf18cc94eb), par NiloJoe, allégés et remis en pose | CC BY 4.0 |
+| Personnage invité « Violet runner » | [anime character](https://sketchfab.com/3d-models/anime-character-d5b84da2ed644e85afe59b19442e4bae), par Matrix Tent, modifié | CC BY 4.0 |
+| Personnage invité « City girl » | [Lowpoly casual girl - Game character](https://sketchfab.com/3d-models/lowpoly-casual-girl-game-character-dca00a109a6a40bf86219c39d48a3a52), par maryssoul24, modifié | CC BY 4.0 |
+| Quartier néon | [Cyberpunk City](https://sketchfab.com/3d-models/cyberpunk-city-3f24e5c5bf924f46b30d9a392afa9624), par mortalityrexotable, allégé ; publicités et enseignes remplacées par des inventées | CC BY 4.0 |
+| Mobilier du restaurant Big Gull | [Vkusno i Tochka asset pack part 2](https://sketchfab.com/3d-models/vkusno-i-tochka-asset-pack-part-2-5fb7dca4f67f42bba94b148371c5326e), par PepeGames, marque retirée, écrans redessinés | CC BY 4.0 |
 | Peaux non humaines, oreilles de félin | Bobby_03, SpreadCore, ReiziBarrientos, Sonntag78, Naim Abbassi, TitleKnown (communauté MakeHuman), modifiées | CC0 |
 | Animations | Quaternius, Universal Animation Library 1 et 2 | CC0 |
 | Bruits de véhicules (détail ci-dessous) | freesound.org, 13 enregistrements | CC0 |

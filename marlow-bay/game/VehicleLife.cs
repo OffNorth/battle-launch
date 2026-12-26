@@ -69,10 +69,10 @@ namespace MarlowBay
         public static bool Dark => Game.I != null && (Art.Night > .45f || Game.I.Weather.Rain > .25f || Game.I.Weather.Current == Weather.Fog);
         void Lights()
         {
-            if (coat == null) return; bool manned = (PlayerDriven || Remote != null || Rail != null || crew >= 0 && aboard) && !IsBoat, on = manned && Dark; float brake = 0, turn = 0;
+            if (coat == null) return; bool manned = (PlayerDriven || Remote != null || Rail != null || crew >= 0 && aboard || Cruising), on = manned && Dark; float brake = 0, turn = 0;
             if (Rail != null) { brake = slowing ? 1 : 0; turn = -Rail.Signal(32); } else if (PlayerDriven) { brake = BrakeInput > .05f || Handbrake ? 1 : 0; turn = Mathf.Abs(Steer) > .55f && Speed is > 1 and < 14 ? Mathf.Sign(Steer) : 0; } else if (Remote != null) { brake = slowing ? 1 : 0; turn = Mathf.Abs(steerNow) > 14 && Speed is > 1 and < 14 ? Mathf.Sign(steerNow) : 0; } else if (Lost != null) turn = 2;
             if (Health <= 0) { brake = turn = 0; on = false; } Signal(brake, turn, on ? 1 : 0, siren != null && siren.Playing ? 1 : 0);
-            if (on && glow == null) { glow = new MeshInstance3D { Mesh = Beam(Spec), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = 240 }; visual.AddChild(glow); } if (glow != null) glow.Visible = on;
+            if (on && glow == null) { glow = new MeshInstance3D { Mesh = Beam(Spec), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = 240, Position = Vector3.Down * (Fitted != null ? Tune.Drop : 0) }; visual.AddChild(glow); } if (glow != null) glow.Visible = on;
         }
         static readonly Dictionary<string, ArrayMesh> beams = new(); static ShaderMaterial beam;
         /// <summary>Nappe de lumière devant les phares et halos, en un seul maillage additif. Couleur des sommets : nature du morceau.</summary>
@@ -80,19 +80,14 @@ namespace MarlowBay
         {
             if (beams.TryGetValue(s.Id, out var m)) return m; beam ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://game/shaders/beam.gdshader") }; var v = new List<Vector3>(); var uv = new List<Vector2>(); var c = new List<Color>(); var ix = new List<int>();
             void Quad(Vector3 a, Vector3 b, Vector3 d, Vector3 e, float kind) { int o = v.Count; v.AddRange(new[] { a, b, d, e }); uv.AddRange(new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1) }); for (int i = 0; i < 4; i++) c.Add(new Color(kind, 0, 0)); ix.AddRange(new[] { o, o + 1, o + 2, o, o + 2, o + 3 }); }
-            float L = s.Length * .5f, w = s.Width * .5f + 2.6f; Quad(new Vector3(-w, .05f, -L + .2f), new Vector3(w, .05f, -L + .2f), new Vector3(w, .05f, -L - 15), new Vector3(-w, .05f, -L - 15), 0);
-            var (h, t) = Lamps(s); foreach (int q in s.Class == VehicleClass.Motorcycle ? new[] { 1 } : Kit.Both) { var a = h * new Vector3(q, 1, 1); Quad(a, a, a, a, .5f); a = t * new Vector3(q, 1, 1); Quad(a, a, a, a, 1); }
+            float L = s.Length * .5f, w = s.Width * .5f + 2.6f; if (!s.Flies && s.Class != VehicleClass.Boat) Quad(new Vector3(-w, .05f, -L + .2f), new Vector3(w, .05f, -L + .2f), new Vector3(w, .05f, -L - 15), new Vector3(-w, .05f, -L - 15), 0);
+            var (h, t) = Lamps(s); void Halo(Vector3? at, float kind) { if (at is not { } p) return; foreach (int q in p.X < .06f ? new[] { 1 } : Kit.Both) { var a = new Vector3(p.X < .06f ? 0 : p.X * q, p.Y, p.Z); Quad(a, a, a, a, kind); } } Halo(h, .5f); Halo(t, 1); if (v.Count == 0) return beams[s.Id] = new ArrayMesh();
             var arr = new Godot.Collections.Array(); arr.Resize((int)Mesh.ArrayType.Max); arr[(int)Mesh.ArrayType.Vertex] = v.ToArray(); arr[(int)Mesh.ArrayType.TexUV] = uv.ToArray(); arr[(int)Mesh.ArrayType.Color] = c.ToArray(); arr[(int)Mesh.ArrayType.Index] = ix.ToArray(); m = new ArrayMesh(); m.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arr); m.SurfaceSetMaterial(0, beam); return beams[s.Id] = m;
         }
-        /// <summary>Place d'un phare et d'un feu arrière droits (repère du moteur).</summary>
-        static (Vector3 head, Vector3 tail) Lamps(VehicleSpec s)
-        {
-            float L = s.Length * .5f, W = s.Width * .5f; return s.Class switch
-            {
-                VehicleClass.Motorcycle => (new Vector3(0, .92f, -.72f), new Vector3(0, .62f, L * .86f)), VehicleClass.Truck => (new Vector3(W * .8f, .76f, -L), new Vector3(W * .8f, .60f, L * .97f)), VehicleClass.Bus => (new Vector3(W * .8f, .70f, -L), new Vector3(W * .86f, .95f, L)), VehicleClass.Buggy => (new Vector3(.30f, .74f, -L * .76f), new Vector3(.6f, .62f, L * .74f)),
-                _ => (new Vector3(W * .72f, s.Height * (s.Class == VehicleClass.Van ? .38f : .46f), -L * .95f), new Vector3(W * .78f, s.Height * (s.Class == VehicleClass.Van ? .40f : .50f), L * .97f))
-            };
-        }
+        /// <summary>Place du phare et du feu arrière droits de chaque modèle, mesurée sur ses optiques dessinées (repère du moteur).</summary>
+        static readonly Dictionary<string, (Vector3? Head, Vector3? Tail)> spots = new();
+        static void Note(string id, Vector3? head, Vector3? tail) { spots.TryGetValue(id, out var was); spots[id] = (head ?? was.Head, tail ?? was.Tail); }
+        internal static (Vector3? Head, Vector3? Tail) Lamps(VehicleSpec s) => spots.TryGetValue(s.Id, out var x) ? x : (null, null);
 
         // ---- Caisse et volant --------------------------------------------------
         float dive, before2; Vector3 helmAt; float helmTilt;
