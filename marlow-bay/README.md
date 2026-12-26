@@ -291,7 +291,7 @@ tools/online.sh /tmp/essai wifi      # deux jeux complets jouent ensemble (net :
 tools/apk.sh                         # APK signé dans build/
 tools/pc.sh                          # version Windows dans build/MarlowBay-PC.zip
 tools/launcher.sh                    # launcher Windows (installe, met à jour, lance le jeu) et ses essais
-tools/release.sh 0.13.0              # fichiers à publier + version.json dans build/release, sans rien mettre en ligne
+tools/release.sh 0.14.0              # fichiers à publier + version.json dans build/release, sans rien mettre en ligne
 tools/server.sh                      # serveur Windows à double-cliquer, dans build/MarlowBay-Server.zip
 tools/ipa.sh                         # IPA non signé dans build/ (sur un Mac avec Xcode)
 ```
