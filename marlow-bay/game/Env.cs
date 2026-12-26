@@ -8,15 +8,17 @@ namespace MarlowBay
     /// <summary>Soleil, ciel, brouillard, pluie, éclairs.</summary>
     public sealed partial class Env : Node3D
     {
-        public DirectionalLight3D Sun; public Godot.Environment E; ProceduralSkyMaterial sky; ShaderMaterial heaven; float wait; bool rich; Vector2 drift; CpuParticles3D rain; AudioStreamPlayer rainSound, sea; float flash, flashWait = 9; readonly Random rnd = new();
+        public DirectionalLight3D Sun; public Godot.Environment E; ProceduralSkyMaterial sky; ShaderMaterial heaven; float wait; bool rich; Vector2 drift; CpuParticles3D rain; float flash, flashWait = 9; readonly Random rnd = new();
         public static Env Create(Node parent)
         {
             var e = new Env { Name = "Environment", PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off }; parent.AddChild(e); e.Sun = new DirectionalLight3D { ShadowEnabled = true, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits, ShadowBias = .1f, ShadowNormalBias = 2.2f }; e.AddChild(e.Sun);
             e.sky = new ProceduralSkyMaterial { SunAngleMax = 6, SunCurve = .12f }; e.E = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Sky, Sky = new Sky { SkyMaterial = e.sky, RadianceSize = Sky.RadianceSizeEnum.Size64 }, AmbientLightSource = Godot.Environment.AmbientSource.Color, TonemapMode = Godot.Environment.ToneMapper.Aces, TonemapWhite = 6, TonemapExposure = .66f, FogEnabled = true, FogMode = Godot.Environment.FogModeEnum.Exponential, FogSkyAffect = 0, ReflectedLightSource = Godot.Environment.ReflectionSource.Sky }; e.AddChild(new WorldEnvironment { Environment = e.E });
             e.rain = new CpuParticles3D { Emitting = false, Amount = 500, Lifetime = .7, LocalCoords = false, EmissionShape = CpuParticles3D.EmissionShapeEnum.Box, EmissionBoxExtents = new Vector3(14, 1, 14), Direction = Vector3.Down, Spread = 2, InitialVelocityMin = 22, InitialVelocityMax = 26, Gravity = Vector3.Zero, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Mesh = new BoxMesh { Size = new Vector3(.012f, .7f, .012f), Material = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, AlbedoColor = new Color(.8f, .88f, .95f, .35f) } } }; e.AddChild(e.rain);
-            e.rainSound = Sfx.Loop(e, Sfx.Rain, Sfx.Ambience); e.sea = Sfx.Loop(e, Sfx.Noise(.04f), Sfx.Ambience); return e;
+            return e;
         }
         Room indoor;
+        /// <summary>Éclair en cours, de 1 à 0.</summary>
+        public float Flash => flash;
         /// <summary>À l'intérieur : plus de soleil ni de pluie, la lumière de la pièce ; null rend le ciel.</summary>
         public void Inside(Room r) { indoor = r; if (r == null) { E.AmbientLightEnergy = 1; E.FogEnabled = true; Sun.Visible = true; E.BackgroundMode = Godot.Environment.BGMode.Sky; Dress(); return; } Sun.Visible = false; E.FogEnabled = false; E.AmbientLightSource = Godot.Environment.AmbientSource.Color; E.AmbientLightSkyContribution = 0; E.BackgroundEnergyMultiplier = 1; var warm = r.Fill3; E.Sky = new Sky { RadianceSize = Sky.RadianceSizeEnum.Size64, SkyMaterial = new ProceduralSkyMaterial { SkyTopColor = warm * (.5f * r.Bright), SkyHorizonColor = warm * (1.05f * r.Bright), GroundHorizonColor = warm * (.6f * r.Bright), GroundBottomColor = warm * (.22f * r.Bright), SunAngleMax = .1f } }; }
         /// <summary>Ciel réaliste ou ciel d'origine, selon le jeu de matériaux.</summary>
@@ -59,8 +61,8 @@ namespace MarlowBay
             var top = new Color(.07f, .12f, .26f).Lerp(new Color(.16f, .4f, .74f), day).Lerp(new Color(.36f, .4f, .45f) * (day + .1f), gloom); var hor = new Color(.2f, .28f, .44f).Lerp(new Color(.62f, .76f, .86f), day).Lerp(new Color(.98f, .6f, .38f), dusk * .7f).Lerp(new Color(.5f, .54f, .58f) * (day + .12f), gloom); top.A = hor.A = 1;
             if (!rich) { sky.SkyTopColor = top; sky.SkyHorizonColor = hor; sky.GroundHorizonColor = hor; sky.GroundBottomColor = hor * .5f; E.AmbientLightColor = new Color(.5f, .6f, .85f).Lerp(new Color(.86f, .9f, .95f), day).Lerp(new Color(.95f, .78f, .72f), dusk * .8f); E.AmbientLightEnergy = Mathf.Lerp(.75f, .8f, day) + dusk * .1f + flash * .5f; E.FogLightColor = hor; E.FogDensity = w.Current == Weather.Fog ? .013f : Mathf.Lerp(.0011f, .004f, w.Rain); }
             if (rich) Daylight(up, day, dusk, moon, gloom, w, dt);
-            if (indoor != null && GodotObject.IsInstanceValid(indoor)) { Sun.LightEnergy = 0; E.AmbientLightColor = indoor.Fill3; E.AmbientLightEnergy = indoor.Bright; E.TonemapExposure = 1; E.FogDensity = 0; Art.SetNight(indoor.Dim); Art.SetWet(0); rain.Emitting = false; Sfx.Volume(rainSound, w.Rain * .06f); Sfx.Volume(sea, 0); return; }
-            Art.SetNight(Mathf.Clamp(1.15f - day * 1.2f, 0, 1)); Art.SetWet(w.Wetness); rain.Position = cam + Vector3.Up * 9; rain.Emitting = w.Rain > .05f; Sfx.Volume(rainSound, w.Rain * (Game.I?.Player?.Car != null ? .17f : .26f)); Sfx.Volume(sea, Mathf.Clamp((100 - (float)Map.Shore(cam.X, -cam.Z)) / 90, 0, 1) * .35f);
+            if (indoor != null && GodotObject.IsInstanceValid(indoor)) { Sun.LightEnergy = 0; E.AmbientLightColor = indoor.Fill3; E.AmbientLightEnergy = indoor.Bright; E.TonemapExposure = 1; E.FogDensity = 0; Art.SetNight(indoor.Dim); Art.SetWet(0); rain.Emitting = false; return; }
+            Art.SetNight(Mathf.Clamp(1.15f - day * 1.2f, 0, 1)); Art.SetWet(w.Wetness); rain.Position = cam + Vector3.Up * 9; rain.Emitting = w.Rain > .05f;
         }
     }
 
@@ -102,7 +104,7 @@ namespace MarlowBay
     /// <summary>Sons synthétisés : aucun fichier audio.</summary>
     public static partial class Sfx
     {
-        const int Rate = 22050; static AudioStreamWav hit, coin, engine, siren;
+        const int Rate = 22050; static AudioStreamWav coin, engine, siren;
         static AudioStreamWav Wav(float[] d, bool loop) { var b = new byte[d.Length * 2]; for (int i = 0; i < d.Length; i++) { short s = (short)(Mathf.Clamp(d[i], -1, 1) * 32000); b[i * 2] = (byte)s; b[i * 2 + 1] = (byte)(s >> 8); } return new AudioStreamWav { Format = AudioStreamWav.FormatEnum.Format16Bits, MixRate = Rate, Data = b, LoopMode = loop ? AudioStreamWav.LoopModeEnum.Forward : AudioStreamWav.LoopModeEnum.Disabled, LoopEnd = d.Length }; }
         static AudioStreamWav Make(float sec, bool loop, Func<float, float> f) { var d = new float[(int)(sec * Rate)]; for (int i = 0; i < d.Length; i++) d[i] = f(i / (float)Rate); return Wav(d, loop); }
         public static AudioStreamWav Noise(float cut)
@@ -115,12 +117,11 @@ namespace MarlowBay
         public static AudioStreamWav RotorLoop => rotor ??= Make(.4f, true, t => { float b = Mathf.PosMod(t, .1f), n = Hiss(t, 5000); return (Mathf.Sin(b * 330) * .8f + n * .3f) * Mathf.Exp(-b * 30) * .8f + .08f * Mathf.Sin(Mathf.Tau * 220 * t); });
         public static AudioStreamWav JetLoop { get { if (jet != null) return jet; float y = 0; return jet = Make(1, true, t => { y += (Hiss(t, 16000) - y) * .16f; return y * .9f * Mathf.Min(1, Mathf.Min(t, 1 - t) * 40 + .6f) + .07f * Mathf.Sin(Mathf.Tau * 1400 * t); }); } }
         public static AudioStreamWav Siren => siren ??= Make(1.2f, true, t => { bool hi = t < .6f; float s = hi ? t : t - .6f; return .3f * Mathf.Sin(Mathf.Tau * (hi ? 700 : 520) * s) * Mathf.Clamp(s * 80, 0, 1) * Mathf.Clamp((.6f - s) * 80, 0, 1); });
-        static AudioStreamWav Hit => hit ??= Make(.35f, false, t => (Mathf.PosMod(Mathf.Sin(Mathf.Floor(t * 9000) * 12.9898f) * 437.5f, 2) - 1) * Mathf.Exp(-t * 16) * .8f + Mathf.Sin(t * 420) * Mathf.Exp(-t * 11) * .6f);
         static AudioStreamWav Coin => coin ??= Make(.3f, false, t => Mathf.Sin(Mathf.Tau * (t < .08f ? 784 : 1175) * t) * Mathf.Exp(-t * 9) * .4f);
         public static AudioStreamPlayer Loop(Node p, AudioStream s, string bus = Effects) { var a = new AudioStreamPlayer { Stream = s, Bus = bus, VolumeDb = -80 }; p.AddChild(a); a.Play(); return a; }
         public static void Volume(AudioStreamPlayer a, float v) => a.VolumeDb = v < .001f ? -80 : Mathf.LinearToDb(v);
         static void Once(AudioStream s, float v) { var g = Game.I; if (g == null || v <= .02f) return; var a = new AudioStreamPlayer { Stream = s, Bus = Effects, VolumeDb = Mathf.LinearToDb(Mathf.Min(1, v)) }; g.AddChild(a); a.Finished += a.QueueFree; a.Play(); }
-        public static void Crash(Vector3 at, float v) { if (Game.I != null) Once(Hit, v * Mathf.Clamp(1 - at.DistanceTo(Game.I.Player.GlobalPosition) / 80, 0, 1)); }
+        public static void Crash(Vector3 at, float v) => TakeNear(v >= .55f ? "crash" : "bump", at, v, 80, (float)GD.RandRange(.9, 1.1));
         static AudioStreamWav thud; static AudioStreamWav Slam => thud ??= Make(.22f, false, t => (Mathf.Sin(t * 520) * Mathf.Exp(-t * 26) + (Mathf.PosMod(Mathf.Sin(Mathf.Floor(t * 5000) * 78.233f) * 437.5f, 2) - 1) * Mathf.Exp(-t * 60) * .5f) * .8f);
         static void Near(AudioStream s, Vector3 at, float v, float reach) { if (Game.I != null) Once(s, v * Mathf.Clamp(1 - at.DistanceTo(Game.I.Player.GlobalPosition) / reach, 0, 1)); }
         public static void Thud(Vector3 at, float v) => Near(Slam, at, v, 45);

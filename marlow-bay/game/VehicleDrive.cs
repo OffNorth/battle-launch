@@ -98,7 +98,13 @@ namespace MarlowBay
             if (t.Origin.Y < Map.WaterLevel(U.P(t.Origin)) - .8f) { Damage(dt * 25); s.ApplyCentralForce(-vel * 1.5f * Mass); }
             float ease = U.Exp(9, dt); acrossG = Mathf.Lerp(acrossG, grounded > 0 ? fwd * -s.AngularVelocity.Dot(up) : 0, ease); alongG = Mathf.Lerp(alongG, Mathf.Clamp((fwd - lastFwd) / dt, -14, 14), ease); lastFwd = fwd;
         }
-        float lastFwd;
+        float lastFwd; AudioStreamPlayer road; static AudioStreamWav rolling;
+
+        /// <summary>Le roulement des pneus sur la chaussée, qui monte avec la vitesse.</summary>
+        void Roll()
+        {
+            float v = PlayerDriven && !IsAir && !IsBoat && (compress[0] > 0 || compress[1] > 0 || compress[2] > 0 || compress[3] > 0) ? Mathf.Clamp((Speed - 2) / 32, 0, 1) : 0; if (v > 0 && road == null) road = Sfx.Loop(this, rolling ??= Sfx.Noise(.03f), Sfx.Engines); if (road != null) { Sfx.Volume(road, v * (Bike ? .08f : .15f)); road.PitchScale = .7f + v * .8f; }
+        }
 
         /// <summary>Ce que l'on voit et entend d'un pneu qui glisse : traces, fumée ou poussière, crissement.</summary>
         void Rubber(float dt)
@@ -107,7 +113,7 @@ namespace MarlowBay
             {
                 float v = Speed; for (int i = Bike ? 1 : 0; i < 4; i += Bike ? 2 : 1) { bool on = compress[i] > 0; float a = on ? slide[i] : 0; int id = Id * 4 + i; if (a > .22f && hard[i]) { fx.Skid(id, contact[i], Bike ? .12f : .2f, a); if (i > 1) fx.Smoke(contact[i], Mathf.Min(1, a * Tune.Smoke), true, LinearVelocity); } else fx.Lift(id); if (on && !hard[i] && v > 6 && i > 1) fx.Smoke(contact[i], Mathf.Clamp(v / 26 + slide[i] * .5f, 0, 1), false, LinearVelocity); if (hard[i]) loud = Mathf.Max(loud, a); }
             }
-            if (!PlayerDriven) { if (tyres != null) Sfx.Volume(tyres, 0); if (gust != null) Sfx.Volume(gust, 0); return; } float air = IsAir ? 0 : Mathf.Clamp((Speed - 14) / 50, 0, 1); if (air > 0 && gust == null) gust = Sfx.Loop(this, Sfx.Wind, Sfx.Ambience); if (gust != null) { Sfx.Volume(gust, air * (Bike ? .3f : .2f)); gust.PitchScale = .8f + air * .7f; } squeal = Mathf.Lerp(squeal, loud > .2f ? loud : 0, U.Exp(10, dt)); if (squeal > .02f && tyres == null) tyres = Sfx.Loop(this, Sfx.Real("tyres", () => Sfx.SquealLoop)); if (tyres != null) { Sfx.Volume(tyres, squeal * .3f); tyres.PitchScale = .85f + Mathf.Clamp(Speed / 60, 0, .35f) + squeal * .1f; }
+            Roll(); if (!PlayerDriven) { if (tyres != null) Sfx.Volume(tyres, 0); if (gust != null) Sfx.Volume(gust, 0); return; } float air = IsAir ? 0 : Mathf.Clamp((Speed - 14) / 50, 0, 1); if (air > 0 && gust == null) gust = Sfx.Loop(this, Sfx.Wind, Sfx.Ambience); if (gust != null) { Sfx.Volume(gust, air * (Bike ? .3f : .2f)); gust.PitchScale = .8f + air * .7f; } squeal = Mathf.Lerp(squeal, loud > .2f ? loud : 0, U.Exp(10, dt)); if (squeal > .02f && tyres == null) tyres = Sfx.Loop(this, Sfx.Real("tyres", () => Sfx.SquealLoop)); if (tyres != null) { Sfx.Volume(tyres, squeal * .3f); tyres.PitchScale = .85f + Mathf.Clamp(Speed / 60, 0, .35f) + squeal * .1f; }
         }
     }
 

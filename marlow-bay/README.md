@@ -216,6 +216,7 @@ libres, préparées par `tools/assets/` et rangées dans `assets/` :
 | Peaux non humaines, oreilles de félin | Bobby_03, SpreadCore, ReiziBarrientos, Sonntag78, Naim Abbassi, TitleKnown (communauté MakeHuman), modifiées | CC0 |
 | Animations | Quaternius, Universal Animation Library 1 et 2 | CC0 |
 | Bruits de véhicules (détail ci-dessous) | freesound.org, 13 enregistrements | CC0 |
+| Ambiances, portières, chocs et pas (détail ci-dessous) | freesound.org, 19 enregistrements | CC0 |
 | Musique des radios | composée par le programme du jeu (`game/Composer.cs`) | originale |
 | Police de l'interface | Barlow Semi Condensed (Fontsource) | OFL 1.1, texte dans `assets/fonts/OFL.txt` |
 | Police des panneaux japonais | Noto Sans JP (extrait) | OFL 1.1 |
@@ -238,6 +239,28 @@ Enregistrements de vrais véhicules, tous placés dans le domaine public (CC0) p
 [Nissan Maxima burnout](https://freesound.org/s/71740/) par audible-edge (crissement des pneus),
 [Car Horn Honk](https://freesound.org/s/349922/) par DeVern (klaxon).
 Le moteur rotatif, l'avion de chasse et la sirène restent des sons fabriqués, faute d'enregistrement libre convenable.
+
+Ambiances et bruits, CC0 eux aussi ; `tools/assets/ambience.py` en tire `assets/ambience/` :
+[Ambience - European city park - morning - birds - light wind.wav](https://freesound.org/s/563547/) par ValentinPetiteau (oiseaux du parc),
+[EXT Park urban with birds morning.WAV](https://freesound.org/s/330285/) par deleted_user_2104797 (aube),
+[Night ambience with crickets](https://freesound.org/s/436528/) par KikeVilaplana (grillons la nuit),
+[Cayenne City Ambience from Mont Cépérou - French Guiana](https://freesound.org/s/868876/) par felix.blume (rumeur de la ville),
+[Street Ambience, Geneva, Switzerland](https://freesound.org/s/795464/) par watkinsonic (rue passante),
+[Outdoor crowd noise](https://freesound.org/s/129344/) par Awesoman (foule),
+[Calm ocean waves](https://freesound.org/s/578524/) par SamsterBirdies (vagues),
+[Harbour_Seagulls_Day.WAV](https://freesound.org/s/328808/) par ivolipa (mouettes),
+[mountain wind heavy strong gusts Swiss Alps.flac](https://freesound.org/s/454092/) par kyles (vent),
+[Soft Rain Loop](https://freesound.org/s/595717/) par _lynks (pluie),
+[Thunder Clap2](https://freesound.org/s/436794/) par roboroo (tonnerre proche),
+[thunder 2](https://freesound.org/s/476736/) par elmoustachio (tonnerre lointain),
+[Thuir Distant dog bark - 2025 03 14 00h01 - XY H2N](https://freesound.org/s/792440/) par Sadiquecat (chien),
+[Car Crash (with Glass)](https://freesound.org/s/592388/) par magnuswaker (gros choc),
+[Collision](https://freesound.org/s/332058/) par qubodup (petit choc),
+[11_start engine.wav](https://freesound.org/s/498217/) par 16GPanskasSoun_David (démarreur),
+[Car Door open and close 2.wav](https://freesound.org/s/556691/) par NachtmahrTV (portières),
+[ConcreteFootsteps.wav](https://freesound.org/s/554380/) par JamGrif (pas sur sol dur),
+[Hiking Boot Footsteps on Grass](https://freesound.org/s/521587/) par Fission9 (pas dans l'herbe).
+Le jeu les dose selon le quartier, l'heure, la météo, la côte et l'altitude (`game/Soundscape.cs`).
 
 ## Niveaux de graphismes
 
