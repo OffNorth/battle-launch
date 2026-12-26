@@ -130,7 +130,7 @@ namespace MarlowBay
         /// <summary>Coup de feu : claquement sec, corps grave et queue de réverbération, dosés selon l'arme.</summary>
         static AudioStreamWav Bang(string id)
         {
-            if (shots.TryGetValue(id, out var w)) return w; var (len, low, body, tail, bright) = id switch { "shotgun" => (.75f, 70f, 13f, 5f, 9000f), "rifle" => (.6f, 95f, 20f, 7f, 16000f), "smg" => (.32f, 150f, 30f, 13f, 14000f), _ => (.42f, 130f, 24f, 9f, 15000f) }; float y = 0;
+            if (shots.TryGetValue(id, out var w)) return w; if (id == "plasma") return shots[id] = Make(.34f, false, t => (Mathf.Sin(Mathf.Tau * (1500 * Mathf.Exp(-t * 9) + 180) * t) * .7f + Hiss(t, 9000) * .15f) * Mathf.Exp(-t * 11) * .6f); var (len, low, body, tail, bright) = id switch { "shotgun" => (.75f, 70f, 13f, 5f, 9000f), "rifle" => (.6f, 95f, 20f, 7f, 16000f), "smg" => (.32f, 150f, 30f, 13f, 14000f), _ => (.42f, 130f, 24f, 9f, 15000f) }; float y = 0;
             return shots[id] = Make(len, false, t => { float n = Hiss(t, bright); y += (n - y) * .22f; return Mathf.Clamp(n * Mathf.Exp(-t * body * 3.2f) * .95f + y * Mathf.Exp(-t * tail) * 1.1f + Mathf.Sin(Mathf.Tau * low * t * (1 - t * .6f)) * Mathf.Exp(-t * body) * .9f, -1, 1) * Mathf.Clamp((len - t) * 20, 0, 1); });
         }
         public static void Shot(string id, Vector3 at) => Near(Bang(id), at, .8f, 260);

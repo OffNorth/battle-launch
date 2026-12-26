@@ -24,8 +24,8 @@ Une seule livraison (APK, IPA, PC, serveur) à la fin de chaque lot.
 - [x] Touge entre joueurs : duel à deux en ligne sur Raven Pass, montée puis descente, de nuit.
 - [x] Garage décoré : sol, murs, néons, affiches (DECORATE, au fond du garage) ; un ami présent dans son garage peut être visité en ligne (VISIT, à la porte).
 - [x] Neige en montagne et saisons : trois jours de jeu par saison, neige l'hiver au-dessus de 28 m, routes glissantes, pneus d'hiver à l'atelier, feuillages d'automne ; même saison pour tous en ligne. En qualité basse, la route glisse et les flocons tombent, mais la couche de neige n'est pas dessinée.
-- [ ] Invasion alien : nuit rare, soucoupe, missions, skins à gagner.
-- [ ] Missions de l'armée au fort : convoi, hélicoptère, entraînement, grades.
+- [x] Nuit d'invasion alien (rare : la troisième nuit, puis environ une sur six) : soucoupe, trois vagues de visiteurs armés, réacteur à abattre, primes, armures à gagner ; s'éloigner suffit pour l'éviter. Hors ligne seulement.
+- [x] Missions de l'armée au fort : recruteur à l'entrée, stand de tir chronométré, camion de ravitaillement attaqué par des pillards, patrouille en hélicoptère ; six grades (laissez-passer, tenues, véhicules du fort). Hors ligne seulement.
 - [ ] Pêche, plongée et trésors dans la baie (le joueur a écrit « 20 », compris comme 10 : à confirmer).
 
 ## Lot B : combat à mains nues et animations (22 et 30)

@@ -39,15 +39,16 @@ namespace MarlowBay
         public void Cannon(Vehicle v)
         {
             if (wait > 0 || v.Health <= 0) return; wait = Gatling.Delay; var x = v.GlobalTransform; var f = -x.Basis.Z; var muzzle = x * new Vector3(0, v.Spec.Heli ? .92f : 1.55f, -v.Spec.Length * .5f - .9f); var cam = g.Cam.GlobalTransform; var look = -cam.Basis.Z; var q = PhysicsRayQueryParameters3D.Create(cam.Origin, cam.Origin + look * Gatling.Range, U.World | U.Vehicles, new Godot.Collections.Array<Rid> { v.GetRid() }); var r = g.GetWorld3D().DirectSpaceState.IntersectRay(q); var to = r.Count > 0 ? (Vector3)r["position"] : cam.Origin + look * Gatling.Range; var dir = (to - muzzle).Normalized(); if (dir.AngleTo(f) > Mathf.DegToRad(38)) dir = f;
-            marks.Clear(); dir = Scatter(Assist(muzzle, dir, Gatling), Gatling.Spread); bool person = false; if (Trace(muzzle, dir, Gatling.Range, Gatling.Damage, out var end, ref person)) { HitMark = .16f; Hits++; } g.Online.Shot(Arsenal.All.Length, end); g.Fx.Tracer(muzzle, end); g.Fx.Muzzle(muzzle, dir, 1.5f); Sfx.Shot("rifle", muzzle); if (person) Hot = 60; if (alarm > 0) return; alarm = 7; g.Population.Panic(end, 60, 9); if (g.Garrison.Inside) g.Garrison.Provoke(); if (g.Population.Crowd(end, 90) > 0 || g.Police.Nearest < 160) g.Report(Crime.Shooting, "Shots fired");
+            marks.Clear(); dir = Scatter(Assist(muzzle, dir, Gatling), Gatling.Spread); bool person = false; if (Trace(muzzle, dir, Gatling.Range, Gatling.Damage, out var end, ref person)) { HitMark = .16f; Hits++; } g.Online.Shot(Arsenal.All.Length, end); g.Fx.Tracer(muzzle, end); g.Fx.Muzzle(muzzle, dir, 1.5f); Sfx.Shot("rifle", muzzle); if (person) Hot = 60; if (alarm > 0) return; alarm = 7; g.Population.Panic(end, 60, 9); if (g.Garrison.Inside && !g.Army.Pass) g.Garrison.Provoke(); if (g.Population.Crowd(end, 90) > 0 || g.Police.Nearest < 160) g.Report(Crime.Shooting, "Shots fired");
         }
         Vector3 Scatter(Vector3 d, float deg) { float r = Mathf.DegToRad(deg) * Mathf.Sqrt(rng.Value()), a = rng.Value() * Mathf.Tau; var x = d.Cross(Vector3.Up).Normalized(); var y = x.Cross(d); return (d + (x * Mathf.Cos(a) + y * Mathf.Sin(a)) * r).Normalized(); }
 
         // ---- Personnes visées ------------------------------------------------------------
         /// <summary>Quelqu'un qu'une balle peut atteindre.</summary>
-        public readonly struct Mark { public readonly Vector3 Foot; public readonly float Tall; public readonly bool Foe; public readonly object Who; public Mark(Vector3 foot, float tall, bool foe, object who) { Foot = foot; Tall = tall; Foe = foe; Who = who; } }
+        public readonly struct Mark { public readonly Vector3 Foot; public readonly float Tall; public readonly bool Foe; public readonly object Who; /// <summary>Épaisseur : 30 cm pour une personne.</summary>
+            public readonly float Wide; public Mark(Vector3 foot, float tall, bool foe, object who, float wide = .3f) { Wide = wide; Foot = foot; Tall = tall; Foe = foe; Who = who; } }
         readonly List<Mark> marks = new();
-        List<Mark> Marks() { marks.Clear(); g.Population.Marks(marks); g.Police.Marks(marks); g.Online.Marks(marks); return marks; }
+        List<Mark> Marks() { marks.Clear(); g.Population.Marks(marks); g.Police.Marks(marks); g.Online.Marks(marks); g.Visitors.Marks(marks); g.Army.Aimed(marks); return marks; }
         /// <summary>Aide à la visée : à l'écran tactile, un tir presque juste devient juste.</summary>
         Vector3 Assist(Vector3 eye, Vector3 dir, WeaponSpec s)
         {
@@ -56,8 +57,8 @@ namespace MarlowBay
         /// <summary>Suit une balle du joueur. Vrai si elle touche quelqu'un ou un véhicule.</summary>
         bool Trace(Vector3 eye, Vector3 dir, float range, float damage, out Vector3 end, ref bool person)
         {
-            var q = PhysicsRayQueryParameters3D.Create(eye, eye + dir * range, U.World | U.Vehicles); var r = g.GetWorld3D().DirectSpaceState.IntersectRay(q); float reach = r.Count > 0 ? eye.DistanceTo((Vector3)r["position"]) : range; Mark? who = null; foreach (var m in marks.Count > 0 ? marks : Marks()) { if (Meets(eye, dir, reach, m.Foot + Vector3.Up * .25f, m.Foot + Vector3.Up * (m.Tall - .12f), .3f, out float at)) { reach = at; who = m; } }
-            end = eye + dir * reach; float force = damage * Mathf.Lerp(1, .55f, reach / range); if (who is { } hit) { g.Fx.Puff(end, -dir, new Color(.55f, .5f, .45f)); person = hit.Who is not Friend; Strike(hit.Who, force); return true; }
+            var q = PhysicsRayQueryParameters3D.Create(eye, eye + dir * range, U.World | U.Vehicles); var r = g.GetWorld3D().DirectSpaceState.IntersectRay(q); float reach = r.Count > 0 ? eye.DistanceTo((Vector3)r["position"]) : range; Mark? who = null; foreach (var m in marks.Count > 0 ? marks : Marks()) { if (Meets(eye, dir, reach, m.Foot + Vector3.Up * .25f, m.Foot + Vector3.Up * (m.Tall - .12f), m.Wide, out float at)) { reach = at; who = m; } }
+            end = eye + dir * reach; float force = damage * Mathf.Lerp(1, .55f, reach / range); if (who is { } hit) { g.Fx.Puff(end, -dir, new Color(.55f, .5f, .45f)); person |= hit.Who is not Friend and not Invasion and not Army.Mark and not Actor { Raider: true }; Strike(hit.Who, force); return true; }
             if (r.Count == 0) return false; var n = (Vector3)r["normal"]; if (r["collider"].AsGodotObject() is Vehicle v) { g.Fx.Puff(end, n, new Color(1, .8f, .4f)); Sfx.Ping(end); if (v.Remote != null) { g.Online.Hit(v.Remote, force, true); return true; } v.Shot(force); if (v.Driver != null) v.Driver.Remember(MemoryKind.Hurt, Citizen.PlayerId, g.Clock.Total); return true; } g.Fx.Puff(end, n, new Color(.62f, .58f, .5f)); return false;
         }
         /// <summary>Distance le long du rayon où il passe à moins de `r` d'un segment vertical.</summary>
@@ -72,6 +73,9 @@ namespace MarlowBay
             {
                 case Friend f: g.Online.Hit(f, dmg, false); break;
                 case Body b: if (b.IsDown) return; b.Who.Remember(MemoryKind.Hurt, Citizen.PlayerId, g.Clock.Total); b.KnockDown("Got shot", 14); Hot = 60; g.Report(b.Who.Job == Job.Officer ? Crime.RammedPolice : Crime.ArmedAssault, b.Who.Name + " was shot"); break;
+                case Invasion ship: ship.Struck(dmg); break;
+                case Army.Mark m: g.Army.Struck(m, dmg); break;
+                case Actor { Raider: true } x: x.Hit(dmg); break;
                 case Actor a: { bool foe = a.Hostile; if (a.Guard) g.Garrison.Provoke(); if (a.Hit(dmg)) { Hot = 60; g.Report(a.Law ? Crime.RammedPolice : Crime.ArmedAssault, a.Guard ? "A guard is down" : "Someone was shot"); } else if (!foe) a.Scare(g.Player.GlobalPosition, 8); break; }
                 case Police.Cop u: u.Life -= dmg; Hot = 60; if (u.Life <= 0 && !u.Down) { g.Police.Fell(u); g.Report(Crime.ArmedAssault, "A constable is down"); } break;
             }
@@ -81,8 +85,8 @@ namespace MarlowBay
         /// <summary>Quelqu'un tire sur le joueur : la balle part vraiment de son arme, et touche d'autant plus qu'il est proche et que l'on bouge peu.</summary>
         public void Against(Human who, WeaponSpec s, float skill)
         {
-            var from = who.Muzzle; var me = g.Player; var chest = me.GlobalPosition + Vector3.Up * (me.Car != null ? .9f : 1.2f); float d = from.DistanceTo(chest), odds = skill * Mathf.Clamp(1.15f - d / s.Range, .12f, 1) * (me.Speed > 4.5f ? .55f : me.Speed > 1.5f ? .8f : 1); bool hit = rng.Chance(odds); var aim = hit ? chest : chest + new Vector3(rng.Range(-1f, 1f), rng.Range(-.6f, .9f), rng.Range(-1f, 1f)) * 1.1f; var dir = (aim - from).Normalized(); who.Recoil(s.Kick); g.Fx.Muzzle(from, dir); Sfx.Shot(s.Id, from);
-            var q = PhysicsRayQueryParameters3D.Create(from, from + dir * (hit ? d : s.Range), U.World | U.Vehicles); if (me.Car != null) q.Exclude = new Godot.Collections.Array<Rid> { me.Car.GetRid() }; var r = g.GetWorld3D().DirectSpaceState.IntersectRay(q); var end = r.Count > 0 ? (Vector3)r["position"] : from + dir * (hit ? d : 60); g.Fx.Tracer(from, end); if (r.Count > 0) { g.Fx.Puff(end, (Vector3)r["normal"], new Color(.62f, .58f, .5f)); if (r["collider"].AsGodotObject() is Vehicle v) v.Shot(s.Damage * .5f); return; } if (!hit) return;
+            var from = who.Muzzle; var me = g.Player; var chest = me.GlobalPosition + Vector3.Up * (me.Car != null ? .9f : 1.2f); float d = from.DistanceTo(chest), odds = skill * Mathf.Clamp(1.15f - d / s.Range, .12f, 1) * (me.Speed > 4.5f ? .55f : me.Speed > 1.5f ? .8f : 1); bool hit = rng.Chance(odds); var aim = hit ? chest : chest + new Vector3(rng.Range(-1f, 1f), rng.Range(-.6f, .9f), rng.Range(-1f, 1f)) * 1.1f; var dir = (aim - from).Normalized(); who.Recoil(s.Kick); g.Fx.Muzzle(from, dir); Sfx.Shot(s.Id, from); bool ray = s == Invaders.Ray;
+            var q = PhysicsRayQueryParameters3D.Create(from, from + dir * (hit ? d : s.Range), U.World | U.Vehicles); if (me.Car != null) q.Exclude = new Godot.Collections.Array<Rid> { me.Car.GetRid() }; var r = g.GetWorld3D().DirectSpaceState.IntersectRay(q); var end = r.Count > 0 ? (Vector3)r["position"] : from + dir * (hit ? d : 60); g.Fx.Tracer(from, end, ray); if (r.Count > 0) { g.Fx.Puff(end, (Vector3)r["normal"], new Color(.62f, .58f, .5f)); if (r["collider"].AsGodotObject() is Vehicle v) v.Shot(s.Damage * .5f); return; } if (!hit) return;
             if (me.Car != null) { me.Car.Shot(s.Damage * .8f); me.Hurt(s.Damage * .12f); Sfx.Ping(chest); } else { me.Hurt(s.Damage * .3f); me.Look.Flinch(dir, Mathf.Clamp(s.Damage * .03f, .6f, 1.5f)); g.Fx.Puff(chest, -dir, new Color(.55f, .5f, .45f)); }
         }
 

@@ -26,7 +26,7 @@ namespace MarlowBay
             float d = Map.Base.Edge(g.Player.Pos); guards.RemoveAll(a => !GodotObject.IsInstanceValid(a) || a.Finished); if (d > 230) { foreach (var a in guards) a.Finished = true; if (guards.Count > 0) guards.Clear(); Calm(); return; } if (d > 160) return;
             if (guards.Count == 0) for (int i = 0; i < Posts.Length; i++) { if (g.Save.Quality == 0 && i is 5 or 7) continue; var (a, b, perch) = Posts[i]; var m = g.Population.Cast(Actor.Create(g, 60 + i * 7, false, null)); m.Post(a, b, perch); guards.Add(m); }
             if (State == Mood.Hostile) { away = d > 45 || g.Player.GlobalPosition.Y > 140 ? away + dt : 0; if (away > 14) Calm(); return; }
-            if (!Inside) { if (State == Mood.Warning && (away += dt) > 2.5f) Calm(); return; } away = 0; if (State == Mood.Calm) { State = Mood.Warning; left = 8; g.Hud.Toast("Restricted area. Leave now or the guards will shoot."); Closest()?.Say("Halt! This is a restricted area!"); return; }
+            if (!Inside || g.Army.Pass) { if (State == Mood.Warning && (away += dt) > 2.5f) Calm(); return; } away = 0; if (State == Mood.Calm) { State = Mood.Warning; left = 8; g.Hud.Toast("Restricted area. Leave now or the guards will shoot."); Closest()?.Say("Halt! This is a restricted area!"); return; }
             if ((left -= dt) > 0) return; Provoke(); g.Report(Crime.Trespass, "Trespassing at Fort Petrel", true);
         }
         Actor Closest() { Actor best = null; float d = 1e9f; foreach (var a in guards) { float q = a.GlobalPosition.DistanceTo(g.Player.GlobalPosition); if (a.Upright && q < d) { d = q; best = a; } } return best; }
@@ -54,7 +54,7 @@ namespace MarlowBay
         void Step(Vector3 goal, float v, float dt)
         {
             var dir = goal - GlobalPosition; dir.Y = 0; if (dir.LengthSquared() < 1) return; dir = dir.Normalized(); if ((probe -= dt) <= 0) { probe = .2f; var e = GlobalPosition + Vector3.Up; wall = U.Ray(this, e, e + dir * 1.8f, U.World | U.Vehicles, out _); if (wall) stuck = 1.1f; } if ((stuck -= dt) > 0) dir = dir.Rotated(Vector3.Up, seed % 2 == 0 ? 1.4f : -1.4f);
-            var p = GlobalPosition + dir * v * dt; p.Y = Mathf.Lerp(p.Y, U.GroundY(p), Mathf.Min(1, dt * 12)); if (!Map.Base.Has(U.P(p), 14)) return; GlobalPosition = p; Face(dir, dt); Look.Speed = v;
+            var p = GlobalPosition + dir * v * dt; p.Y = Mathf.Lerp(p.Y, U.GroundY(p), Mathf.Min(1, dt * 12)); if (Raider ? U.GroundY(U.P(p), GlobalPosition.Y + 1) < GlobalPosition.Y - 2 : !Map.Base.Has(U.P(p), 14)) return; GlobalPosition = p; Face(dir, dt); Look.Speed = v;
         }
     }
     public sealed partial class Human

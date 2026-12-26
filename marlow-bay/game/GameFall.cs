@@ -18,7 +18,7 @@ namespace MarlowBay
         /// <summary>Les boutons n'apparaissent qu'après un court instant, pour qu'un doigt resté sur l'écran ne choisisse pas à la place du joueur.</summary>
         public bool CanLeave => Ending != Fate.None && EndT > 1.1f;
 
-        void End(Fate f, string title, string text) { Ending = f; EndT = 0; EndTitle = title; EndText = text; Exits.Clear(); Input.Clear(); Boarding.Clear(); lost = Runner.Active != null && Runner.Active != RandomEvent ? Runner.Active : null; if (Player.Lift != null) Player.Hopoff(); if (Player.Car != null) { Player.Car.Throttle = Player.Car.Steer = 0; Player.Car.BrakeInput = 1; Player.Car.Handbrake = false; if (Player.Car.IsBike && f == Fate.Down) Player.Exit(); } Cam.Interior = false; Player.Car?.SetInterior(false); Law.ClearAll(); }
+        void End(Fate f, string title, string text) { Ending = f; EndT = 0; EndTitle = title; EndText = text; Exits.Clear(); Input.Clear(); Boarding.Clear(); lost = Runner.Active != null && Runner.Active != RandomEvent && Runner.Active != Army.Errand ? Runner.Active : null; if (Player.Lift != null) Player.Hopoff(); if (Player.Car != null) { Player.Car.Throttle = Player.Car.Steer = 0; Player.Car.BrakeInput = 1; Player.Car.Handbrake = false; if (Player.Car.IsBike && f == Fate.Down) Player.Exit(); } Cam.Interior = false; Player.Car?.SetInterior(false); Law.ClearAll(); }
 
         /// <summary>Le joueur est à terre.</summary>
         void Collapse()

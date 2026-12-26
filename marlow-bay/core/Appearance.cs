@@ -81,6 +81,8 @@ namespace MarlowBay.Core
         public static List<int> Suit(List<int> m, Costume c) { var r = new List<int>(m); foreach (var t in new[] { Trait.Hat, Trait.Mask, Trait.Glasses, Trait.Bag, Trait.Breed, Trait.Print }) r[(int)t] = 0; foreach (var (t, v) in c.Set) r[(int)t] = v; return Clean(r); }
         /// <summary>Prix des changements : ce que l'on a déjà acheté, et les couleurs, sont gratuits.</summary>
         public static int Cost(List<int> was, List<int> now, List<int> owned) { int t = 0; foreach (var r in Rows) if (r.Tones == null) { int v = now[(int)r.Id]; if (v != was[(int)r.Id] && !Owns(owned, r.Id, v)) t += r.Items[v].Price; } return t; }
+        /// <summary>Offre un vêtement ; faux si le joueur l'avait déjà.</summary>
+        public static bool Gift(SaveData s, Trait t, int v) { s.Wardrobe ??= new List<int>(); if (Owns(s.Wardrobe, t, v)) return false; s.Wardrobe.Add((int)t * 100 + v); return true; }
         public static bool Owns(List<int> owned, Trait t, int v) => owned != null && owned.Contains((int)t * 100 + v);
         /// <summary>Ce qui se garde dans une armoire ; une coupe de cheveux, elle, se repaie.</summary>
         public static bool Keeps(Trait t) => t is Trait.Wear or Trait.Print or Trait.Hat or Trait.Glasses or Trait.Bag or Trait.Watch or Trait.Tattoo or Trait.Mask;

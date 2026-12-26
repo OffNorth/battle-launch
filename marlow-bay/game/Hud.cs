@@ -229,7 +229,7 @@ namespace MarlowBay
             { var x = g.City.Terminal; l.Add(($"{x.Name}  ${20 + (int)(P2.Distance(x.Curb, g.Player.Pos) * .04f)}", () => { Close(); g.CabTo(x); })); }
             l.Add(("Back", Close)); Open("Call a cab", "Where to?", l.ToArray());
         }
-        public void News() { var t = new List<string>(); if (g.Around.News is { } hot) t.Add("Now: " + hot); for (int i = g.Society.Wire.Count - 1; i >= 0 && t.Count < 9; i--) { var n = g.Society.Wire[i]; int ago = (int)(g.Clock.Total - n.At); t.Add($"{(ago < 1 ? "Just now" : ago < 24 ? ago + " h ago" : ago / 24 + " d ago")}: {n.Text}"); } Open("Town news", t.Count == 0 ? "A quiet day so far." : string.Join("\n", t), ("Back", Close)); }
+        public void News() { var t = new List<string>(); if (g.Visitors.News is { } odd) t.Add("Now: " + odd); if (g.Around.News is { } hot) t.Add("Now: " + hot); for (int i = g.Society.Wire.Count - 1; i >= 0 && t.Count < 9; i--) { var n = g.Society.Wire[i]; int ago = (int)(g.Clock.Total - n.At); t.Add($"{(ago < 1 ? "Just now" : ago < 24 ? ago + " h ago" : ago / 24 + " d ago")}: {n.Text}"); } Open("Town news", t.Count == 0 ? "A quiet day so far." : string.Join("\n", t), ("Back", Close)); }
         public void Life(Citizen c)
         {
             var p = g.Society.People; Citizen friend = null; foreach (var kv in c.Relations) if (kv.Key >= 0 && kv.Key != c.Partner && (friend == null || kv.Value > c.OpinionOf(friend.Id))) friend = p[kv.Key]; string need = c.Hunger > .7f ? "hungry" : c.Fatigue > .7f ? "tired" : c.Injury > .3f ? "hurt" : c.Loneliness > .7f ? "lonely" : c.Boredom > .7f ? "bored" : "doing fine";

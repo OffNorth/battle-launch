@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace MarlowBay.Core
 {
     public enum MissionKind { Main, Side, Vehicle, Event }
-    public enum StepKind { Go, Drive, GoIn, LoseHeat, Race, Talk }
+    public enum StepKind { Go, Drive, GoIn, LoseHeat, Race, Talk, Clear }
 
     public sealed class Step
     {
@@ -14,7 +14,8 @@ namespace MarlowBay.Core
         public float TimeLimit;
         public bool KeepIntact;
         public P2[] Gates;
-        public bool RaisesHeat;
+        public bool RaisesHeat; /// <summary>L'appareil doit être posé.</summary>
+        public bool Land;
     }
 
     public sealed class Mission
@@ -24,7 +25,8 @@ namespace MarlowBay.Core
         public readonly List<Step> Steps = new List<Step>();
     }
 
-    public struct PlayerState { public P2 Pos; public bool InVehicle; public VehicleClass Class; public float VehicleHealth; public int Heat; public bool Down; }
+    public struct PlayerState { public P2 Pos; public bool InVehicle; public VehicleClass Class; public float VehicleHealth; public int Heat; public bool Down; /// <summary>Adversaires ou cibles restants ; appareil en vol.</summary>
+        public int Foes; public bool Aloft; }
     public enum MissionEvent { None, StepDone, Gate, Completed, Failed }
 
     /// <summary>Déroulement d'une mission, sans aucun lien avec l'affichage.</summary>
@@ -57,12 +59,13 @@ namespace MarlowBay.Core
             switch (s.Kind)
             {
                 case StepKind.Go: done = vehicleOk && P2.Distance(p.Pos, s.At) < s.Radius; break;
-                case StepKind.Drive: done = p.InVehicle && vehicleOk && P2.Distance(p.Pos, s.At) < s.Radius; break;
+                case StepKind.Clear: done = p.Foes == 0; break;
+                case StepKind.Drive: done = p.InVehicle && vehicleOk && !(s.Land && p.Aloft) && P2.Distance(p.Pos, s.At) < s.Radius; break;
                 case StepKind.GoIn: done = !p.InVehicle && P2.Distance(p.Pos, s.At) < s.Radius; break;
                 case StepKind.Talk: done = !p.InVehicle && TalkRequested && P2.Distance(p.Pos, s.At) < s.Radius; TalkRequested = false; break;
                 case StepKind.LoseHeat: done = p.Heat == 0; break;
                 case StepKind.Race:
-                    if (p.InVehicle && vehicleOk && P2.Distance(p.Pos, s.Gates[GateIndex]) < 11f)
+                    if (p.InVehicle && vehicleOk && P2.Distance(p.Pos, s.Gates[GateIndex]) < Math.Max(11, s.Radius))
                     {
                         if (GateIndex + 1 < s.Gates.Length) { GateIndex++; return MissionEvent.Gate; }
                         done = true;

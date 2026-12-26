@@ -17,7 +17,7 @@ namespace MarlowBay
         // ---- Blessures -----------------------------------------------------------------------
         public float Life = 60; public bool Guard, Hostile; public bool Upright => mode is not (Mode.Wait or Mode.Out or Mode.Lying or Mode.Rising); 
         /// <summary>Touché : vrai s'il tombe.</summary>
-        public bool Hit(float dmg) { if (!Upright) return false; Life -= dmg; if (Life > 0) return false; mode = Mode.Lying; t = Who != null ? -8 : -30; age = 0; Look.Act = Look.Force = null; Look.Arm(null); Look.Aiming = false; Look.Pose = Pose.Down; Hostile = false; Say("Argh!"); Life = 40; return true; }
+        public bool Hit(float dmg) { if (!Upright) return false; Life -= dmg; if (Life > 0) return false; mode = Mode.Lying; t = Who != null ? -8 : -30; age = 0; Look.Act = Look.Force = null; Look.Arm(null); Look.Aiming = false; Look.Pose = Pose.Down; Hostile = false; if (Raider) { Gone = true; t = 0; if (Alien) g.Visitors.Down(); } else Say("Argh!"); Life = 40; return true; }
         public static Actor Create(Game g, int seed, bool law, Citizen who)
         {
             var a = new Actor { g = g, Name = "Actor", seed = seed, Law = law, Who = who, Brave = who != null ? who.Traits.Courage > .62f : seed % 5 < 2 }; g.Population.AddChild(a); a.Look = Human.Create(a); a.Dress(); return a;
@@ -64,14 +64,14 @@ namespace MarlowBay
             {
                 case Mode.Wait: Place(dt); if (t < clear) break; mode = Mode.Out; t = 0; Look.Pose = Pose.Move; if (thrown) Look.Play("standup", 1.5f, .16f); else Look.Play("standup", 1.25f, .18f); break;
                 case Mode.Out: Place(dt); break;
-                case Mode.Lying: if (t > 1.1f + seed % 5 * .2f) { mode = Mode.Rising; t = 0; Look.Pose = Pose.Move; Look.Play("getup", 1, .3f); } break;
-                case Mode.Rising: if (Look.Force == null) Look.Play("getup", 1, .3f); if (t > 1.5f) { Look.Force = null; danger = g.Player.GlobalPosition; if (Who != null) { Drop(); return; } if (soldier) { mode = Mode.Guard; Life = 90; Look.Arm("rifle"); return; } mode = Brave ? Mode.Protest : Mode.Flee; t = 0; Say(Pick(crashed ? Dazed3 : Brave ? Angry : Afraid)); } break;
+                case Mode.Lying when Gone: if (t > (Alien ? 2.4f : 9)) { if (Alien) g.Fx.Puff(GlobalPosition + Vector3.Up * .3f, Vector3.Up, new Color(.4f, 1, .6f)); Finished = true; } break; case Mode.Lying: if (t > 1.1f + seed % 5 * .2f) { mode = Mode.Rising; t = 0; Look.Pose = Pose.Move; Look.Play("getup", 1, .3f); } break;
+                case Mode.Rising: if (Look.Force == null) Look.Play("getup", 1, .3f); if (t > 1.5f) { Look.Force = null; danger = g.Player.GlobalPosition; if (Who != null) { Drop(); return; } if (Raider) { mode = Mode.Guard; Look.Arm(chief ? "rifle" : Alien ? "smg" : arm.Id); return; } if (soldier) { mode = Mode.Guard; Life = 90; Look.Arm("rifle"); return; } mode = Brave ? Mode.Protest : Mode.Flee; t = 0; Say(Pick(crashed ? Dazed3 : Brave ? Angry : Afraid)); } break;
                 case Mode.Protest: Look.Act = "no"; Look.Watch = g.Player.GlobalPosition + Vector3.Up; Face(g.Player.GlobalPosition - GlobalPosition, dt); if (t > 3.5f) { Look.Act = null; mode = Mode.Call; t = 0; Say(crashed ? "Hello? There's been a crash, send somebody!" : "Constables? Someone just stole a car!"); } break;
                 case Mode.Call: Look.Pose = Pose.Phone; if (t > 5) { mode = Mode.Flee; t = 3; Look.Pose = Pose.Move; } break;
                 case Mode.Flee: Run(dt); break;
-                case Mode.Guard: Watch(dt); break; case Mode.Stay: Stay(dt); break;
+                case Mode.Guard: if (Raider) Raid(dt); else Watch(dt); break; case Mode.Stay: Stay(dt); break;
             }
-            float far = P2.Distance(Pos, g.Player.Pos); if (!soldier && Landed && mode != Mode.Stay && (far > 95 || age > 14 && far > 45)) Finished = true;
+            float far = P2.Distance(Pos, g.Player.Pos); if (!soldier && !Raider && Landed && mode != Mode.Stay && (far > 95 || age > 14 && far > 45)) Finished = true;
         }
         void Face(Vector3 d, float dt) { d.Y = 0; if (d.LengthSquared() > .001f) GlobalBasis = GlobalBasis.Orthonormalized().Slerp(new Basis(Vector3.Up, -Mathf.DegToRad(U.Yaw(U.P(d)))), Mathf.Min(1, dt * 7)).Orthonormalized(); }
         void Run(float dt)
