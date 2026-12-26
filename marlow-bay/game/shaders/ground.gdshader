@@ -1,6 +1,7 @@
 shader_type spatial;
 #include "res://game/shaders/color.gdshaderinc"
 #include "res://game/shaders/street.gdshaderinc"
+#include "res://game/shaders/season.gdshaderinc"
 // Terrain naturel. COLOR = parts de roche, sable, terre et dallage (le reste : herbe) ; CUSTOM0.x = matière du dallage + 32 si campagne.
 // Les deux matières les plus présentes se mélangent selon leur relief : le sable entre dans les creux de l'herbe, la roche dépasse.
 global uniform float wet;
@@ -30,6 +31,7 @@ void fragment() {
 	// Bord de mer et de rivière : sol mouillé, plus sombre.
 	float damp = (1.0 - smoothstep(-0.95, -0.35, v_world.y)) * (1.0 - wet); col *= 1.0 - damp * 0.42; vec3 up = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	float rough = mix(re.b, max(re.b, 0.85), soft); rough = mix(rough, 0.35, damp); float pool = smoothstep(0.92, 1.12, macro) * smoothstep(0.985, 1.0, up.y) * wet * (1.0 - soft * 0.6); col *= mix(1.0, 0.6, wet); rough = mix(rough * mix(1.0, 0.6, wet), 0.05, pool); n *= 1.0 - pool;
+	col = mix(col, col * vec3(1.35, 0.98, 0.62), autumn * 0.55 * soft * w[0]); float snow = snow_at(v_world.y, up.y, macro); col = mix(col, snow_tone(macro, re.b), snow * (0.9 + 0.1 * smoothstep(0.9, 1.1, macro))); rough = mix(rough, 0.72, snow); n *= 1.0 - 0.45 * snow;
 	NORMAL = bump(normalize(NORMAL), VERTEX, p, vec2(n.x, n.y)); ALBEDO = to_srgb(min(col, vec3(0.9))); ROUGHNESS = clamp(rough, 0.05, 1.0); SPECULAR = mix(0.5, 0.18, soft * (1.0 - damp)); METALLIC = 0.0;
 	vec3 gloss = vec3(0.0), lamp = vec3(0.0); if (night > 0.02) lamp = street_light(v_world, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), normalize(CAMERA_POSITION_WORLD - v_world), ROUGHNESS, night, gloss); EMISSION = to_srgb(col * lamp + gloss);
 }

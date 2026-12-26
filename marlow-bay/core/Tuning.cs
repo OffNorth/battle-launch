@@ -9,7 +9,7 @@ namespace MarlowBay.Core
     public sealed class PartSpec { public Part Id; public string Group, Name, Note; public (string name, int price)[] Options; }
 
     /// <summary>Ce qu'une préparation change : des facteurs sur la fiche d'origine, plus ce que la conduite lit directement.</summary>
-    public sealed class TuneSheet { public float Power = 1, Top = 1, Grip = 1, Brake = 1, Mass = 1, Extra, Turbo, LockAngle = 54, Diff = 1, Smoke = 1, Drop, Camber, Track, Wet = 1; public bool Rear; }
+    public sealed class TuneSheet { public float Power = 1, Top = 1, Grip = 1, Brake = 1, Mass = 1, Extra, Turbo, LockAngle = 54, Diff = 1, Smoke = 1, Drop, Camber, Track, Wet = 1, Snow = .56f; public bool Rear; }
 
     public static class Tuning
     {
@@ -25,7 +25,7 @@ namespace MarlowBay.Core
             P(Part.Diff, "Drivetrain", "Differential", "Locks the rear wheels together so slides hold.", ("Open", 0), ("Limited slip", 1800), ("Two-way", 3200)),
             P(Part.Drive, "Drivetrain", "Driven wheels", "Sends everything to the back axle.", ("Stock", 0), ("Rear-wheel conversion", 4200)),
             P(Part.Weight, "Drivetrain", "Weight reduction", "Less trim, less glass, less car.", ("Full trim", 0), ("Street strip", 1500), ("Bare shell", 4000)),
-            P(Part.Tyres, "Chassis", "Tyre compound", "Semi-slicks hate rain. Drift tyres smoke.", ("Street", 0), ("Sport", 800), ("Semi-slick", 2200), ("Drift", 1200)),
+            P(Part.Tyres, "Chassis", "Tyre compound", "Semi-slicks hate rain. Drift tyres smoke. Winter tyres hold on snow.", ("Street", 0), ("Sport", 800), ("Semi-slick", 2200), ("Drift", 1200), ("Winter", 900)),
             P(Part.Brakes, "Chassis", "Brakes", "Shorter stops.", ("Stock", 0), ("Vented discs", 1100), ("Six-piston kit", 3000)),
             P(Part.Springs, "Chassis", "Suspension", "Flatter through bends.", ("Stock", 0), ("Street springs", 900), ("Coilovers", 2400)),
             P(Part.Height, "Chassis", "Ride height", "How close to the road.", ("Stock", 0), ("-2 cm", 0), ("-4 cm", 0), ("-6 cm", 0), ("-8 cm", 0)),
@@ -56,7 +56,7 @@ namespace MarlowBay.Core
         public static TuneSheet Sheet(List<int> k)
         {
             var t = new TuneSheet(); int G(Part p) => Math.Max(0, Get(k, p)); t.Power = At(new[] { 1, 1.24f, 1.32f, 1.46f }, G(Part.Swap)); t.Top = At(new[] { 1, 1.05f, 1.07f, 1.1f }, G(Part.Swap)); t.Extra = At(new[] { 0f, 35, -25, 95 }, G(Part.Swap)); int f = G(Part.Turbo); t.Turbo = At(new[] { 0, .14f, .3f, 0 }, f); if (f == 3) t.Power *= 1.18f; if (f > 0) t.Top *= 1.03f + .02f * (f == 2 ? 1 : 0);
-            int g = G(Part.Gears); if (g == 1) { t.Power *= 1.08f; t.Top *= .92f; } else if (g == 2) { t.Power *= .94f; t.Top *= 1.09f; } t.Diff = At(new[] { 1, 1.12f, 1.25f }, G(Part.Diff)); t.Rear = G(Part.Drive) == 1; t.Mass = At(new[] { 1, .94f, .87f }, G(Part.Weight)); int y = G(Part.Tyres); t.Grip = At(new[] { 1, 1.06f, 1.13f, .97f }, y); t.Wet = y == 2 ? .8f : 1; t.Smoke = y == 3 ? 1.5f : 1; t.Brake = At(new[] { 1, 1.12f, 1.26f }, G(Part.Brakes)); t.Grip *= At(new[] { 1, 1.02f, 1.05f }, G(Part.Springs));
+            int g = G(Part.Gears); if (g == 1) { t.Power *= 1.08f; t.Top *= .92f; } else if (g == 2) { t.Power *= .94f; t.Top *= 1.09f; } t.Diff = At(new[] { 1, 1.12f, 1.25f }, G(Part.Diff)); t.Rear = G(Part.Drive) == 1; t.Mass = At(new[] { 1, .94f, .87f }, G(Part.Weight)); int y = G(Part.Tyres); t.Grip = At(new[] { 1, 1.06f, 1.13f, .97f, .96f }, y); t.Wet = y == 2 ? .8f : y == 4 ? 1.08f : 1; t.Snow = At(new[] { .56f, .54f, .42f, .46f, .88f }, y); t.Smoke = y == 3 ? 1.5f : 1; t.Brake = At(new[] { 1, 1.12f, 1.26f }, G(Part.Brakes)); t.Grip *= At(new[] { 1, 1.02f, 1.05f }, G(Part.Springs));
             t.Drop = At(new[] { 0, .02f, .04f, .06f, .08f }, G(Part.Height)); t.Camber = At(new[] { 0f, 2, 4, 7, 10 }, G(Part.Camber)); t.Grip *= At(new[] { 1, 1.015f, 1.01f, .985f, .95f }, G(Part.Camber)) * At(new[] { 1, 1.005f, 1.01f, 1.01f, 1 }, G(Part.Height)); if (G(Part.Lock) == 1) t.LockAngle = 63; int b = G(Part.Body); t.Track = b == 3 ? .055f : 0; if (b == 3) t.Grip *= 1.02f; if (G(Part.Wing) == 3) t.Grip *= 1.015f; return t;
         }
         /// <summary>Fiche du véhicule préparé. L'original n'est jamais modifié.</summary>

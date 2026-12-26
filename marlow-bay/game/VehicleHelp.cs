@@ -25,7 +25,7 @@ namespace MarlowBay
         /// <summary>Compare la vitesse à ce que permet la courbe, à plusieurs distances devant.</summary>
         float TooFast(Road r, float s, bool up, float fwd)
         {
-            float grip = Spec.Grip * 10.4f * (Game.I != null ? 1 - .28f * Game.I.Weather.Wetness : 1), over = 0; for (float x = 3; x < fwd * 2.2f; x += 7)
+            float grip = Spec.Grip * 10.4f * Hold(1), over = 0; for (float x = 3; x < fwd * 2.2f; x += 7)
             {
                 float a = up ? s + x : s - x, b = up ? a + 9 : a - 9; if (Mathf.Min(a, b) < 0 || Mathf.Max(a, b) > r.Length) break; float bend = Mathf.DegToRad(Mathf.Abs(U.Delta(U.Yaw(r.Along(a)), U.Yaw(r.Along(b))))); if (bend < .02f) continue; float most = Mathf.Sqrt(grip * 9 / bend + 2 * Spec.Brake * .55f * Mathf.Max(0, x - 4)); over = Mathf.Max(over, fwd - most);
             }

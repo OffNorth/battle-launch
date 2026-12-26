@@ -23,7 +23,7 @@ Une seule livraison (APK, IPA, PC, serveur) à la fin de chaque lot.
 ## Lot J : idées choisies par le joueur, à faire juste après la 0.13.0
 - [x] Touge entre joueurs : duel à deux en ligne sur Raven Pass, montée puis descente, de nuit.
 - [x] Garage décoré : sol, murs, néons, affiches (DECORATE, au fond du garage) ; un ami présent dans son garage peut être visité en ligne (VISIT, à la porte).
-- [ ] Neige en montagne et saisons : routes glissantes, pneus hiver.
+- [x] Neige en montagne et saisons : trois jours de jeu par saison, neige l'hiver au-dessus de 28 m, routes glissantes, pneus d'hiver à l'atelier, feuillages d'automne ; même saison pour tous en ligne. En qualité basse, la route glisse et les flocons tombent, mais la couche de neige n'est pas dessinée.
 - [ ] Invasion alien : nuit rare, soucoupe, missions, skins à gagner.
 - [ ] Missions de l'armée au fort : convoi, hélicoptère, entraînement, grades.
 - [ ] Pêche, plongée et trésors dans la baie (le joueur a écrit « 20 », compris comme 10 : à confirmer).

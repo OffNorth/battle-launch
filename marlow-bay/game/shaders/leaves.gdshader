@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled;
 #include "res://game/shaders/color.gdshaderinc"
 #include "res://game/shaders/street.gdshaderinc"
+#include "res://game/shaders/season.gdshaderinc"
 // Feuillages : palmes, ramures, haies, herbe, fleurs. Les feuilles laissent passer un peu de soleil et bougent avec le vent.
 // COLOR = teinte / 2 (rgb) + occlusion (a) ; CUSTOM0.x = souplesse (0-255) + 256 × décalage (0-255).
 global uniform float wet;
@@ -24,6 +25,9 @@ void fragment() {
 	// La découpe s'amincit dans les images réduites : on la renforce avec la distance pour garder des arbres pleins.
 	float a = t.a * (1.0 + clamp(log2(max(max(d.x, d.y), 1.0)), 0.0, 5.0) * 0.28); if (a < 0.45) discard;
 	vec3 c = to_lin(t.rgb) * COLOR.rgb * (0.55 + 0.45 * v_shade); vec3 n = normalize(NORMAL);
+	// Automne : les feuillus (milieu de la planche) virent au jaune, à l'orange ou au rouge d'un arbre à l'autre. Neige : elle tient sur le dessus des branches.
+	float broad = step(0.25, UV.y) * step(UV.y, 0.75), hue = 0.5 + 0.5 * sin(v_world.x * 0.31 + sin(v_world.z * 0.23) * 2.0), l = dot(c, vec3(0.3, 0.6, 0.1)); c = mix(c, l * mix(vec3(2.6, 1.25, 0.22), vec3(2.5, 0.62, 0.14), hue), autumn * broad * 0.88);
+	float snow = snow_at(v_world.y, 0.35 + 0.65 * smoothstep(0.35, 0.95, v_shade) * smoothstep(-0.2, 0.5, (INV_VIEW_MATRIX * vec4(n, 0.0)).y), 1.0); c = mix(c, vec3(0.29, 0.32, 0.36), snow * 0.85);
 	NORMAL = n; ALBEDO = to_srgb(min(c * (1.0 - 0.25 * wet), vec3(0.9))); BACKLIGHT = c * vec3(0.55, 0.62, 0.22) * v_shade; ROUGHNESS = mix(0.62, 0.3, wet); SPECULAR = 0.28; AO = 0.25 + 0.75 * v_shade; AO_LIGHT_AFFECT = 0.45;
 	vec3 gloss, lamp = street_light(v_world, vec3(0.0, 1.0, 0.0), vec3(0.0, 1.0, 0.0), 0.8, night, gloss); EMISSION = to_srgb(c * lamp * (0.4 + 0.6 * v_shade));
 }

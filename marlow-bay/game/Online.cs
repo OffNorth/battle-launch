@@ -39,7 +39,7 @@ namespace MarlowBay
         /// <summary>Quitte la partie ; `why` : message à l'écran, null pour rien dire.</summary>
         public void Leave(string why)
         {
-            bool was = phase != Phase.Off; phase = Phase.Off; guests.Clear(); knocked = -1; Empty(); if (g.Player?.Lift != null) g.Player.Hopoff(); foreach (var f in Friends) f.Vanish(); Friends.Clear(); pipe?.Close(); if (pipe is SockPipe s) s.Poll(); pipe = null; door?.Close(); door = null; Me = HostId = Score = 0; code = ""; tries = 0; if (was && why != null) g.Hud.Toast(why); if (was) { g.Swap(false); g.Hud.Linked(why); }
+            bool was = phase != Phase.Off; phase = Phase.Off; guests.Clear(); knocked = -1; Seasons.Share(null); Empty(); if (g.Player?.Lift != null) g.Player.Hopoff(); foreach (var f in Friends) f.Vanish(); Friends.Clear(); pipe?.Close(); if (pipe is SockPipe s) s.Poll(); pipe = null; door?.Close(); door = null; Me = HostId = Score = 0; code = ""; tries = 0; if (was && why != null) g.Hud.Toast(why); if (was) { g.Swap(false); g.Hud.Linked(why); }
         }
         void Drop(string why) { bool open = phase == Phase.Lost || phase == Phase.In && door == null; if (!open) { Leave(why); return; } pipe?.Close(); pipe = null; if (phase == Phase.In) { phase = Phase.Lost; tries = 0; g.Hud.Toast("Connection lost. Trying to get back in..."); } if (++tries > 6) { Leave("The game is over: no connection."); return; } retry = now + (tries == 1 ? .5 : 3); create = false; asked = code; }
         public override void _ExitTree() { pipe?.Close(); door?.Close(); }
@@ -60,7 +60,7 @@ namespace MarlowBay
                 case Wire.Welcome: Enter(ref u); break; case Wire.Refused: { int why = u.U8(); phase = Phase.Linking; Leave(why == Wire.Unknown && tries > 0 ? "The game is over." : Wire.Why(why)); break; }
                 case Wire.Joined: { int id = u.U8(), n = u.U16(); uint tag = u.U32(), crew = u.U32(); if (!u.Bad) { var f = Add(id, n, tag, crew); styled = -99; g.Hud.Toast(f.Title + " joined the game."); Sfx.Chime(); sent = 0; world = -9; } break; }
                 case Wire.Left: { var f = Find(u.U8()); if (f != null) { g.Hud.Toast(f.Title + " left the game."); Friends.Remove(f); f.Vanish(); } break; }
-                case Wire.Host: HostId = u.U8(); if (HostId == Me) g.Hud.Toast("You are the host now."); break; case Wire.Ping: Delay = Math.Max(1, (int)(now * 1000 - u.U32())); break;
+                case Wire.Host: HostId = u.U8(); if (HostId == Me) Seasons.Share(null); if (HostId == Me) g.Hud.Toast("You are the host now."); break; case Wire.Ping: Delay = Math.Max(1, (int)(now * 1000 - u.U32())); break;
                 case Wire.All: { var f = Find(u.U8()); if (f != null && !u.Bad && u.Left > 0) Hear(f, u.Rest); break; }
                 default: if (!g.Busy) Desk(d[0], ref u); break;
             }
@@ -81,7 +81,7 @@ namespace MarlowBay
                 case Talk.Boom when f.Often(ref f.BoomT, .25f): { var at = V(ref u); float r = u.U8(); if (u.Bad || at.DistanceTo(f.GlobalPosition) > 600 || r > 12) break; g.Fx.Fire(at, r); Sfx.Boom(at); if (f.Car != null && IsInstanceValid(f.Car) && f.Car.GlobalPosition.DistanceTo(at) < 5) f.Car.Char(); float far = g.Player.GlobalPosition.DistanceTo(at); if (Fire && now > safe && far < r) { Blame(f); g.Player.Hurt(f.Allow(85 * (1 - far / r))); } g.Population.Panic(at, 90, 10); break; }
                 case Talk.Down when f.Often(ref f.DownT, 3): { int by = u.U8(); var k = Find(by); if (by == Me) { Score++; f.Beaten++; g.Hud.Toast("You took out " + f.Title + "."); Sfx.Chime(); } else g.Hud.Toast(k != null && k != f ? $"{k.Title} took out {f.Title}." : f.Title + " is down."); break; }
                 case Talk.Say when f.Often(ref f.SayT, .8f): f.Say(u.U8()); break;
-                case Talk.World when f.Id == HostId: { float hour = u.F32(), light = u.F32(); int w = u.U8(); if (!u.Bad && hour >= 0 && hour < 24 && light >= 0 && w < 5) Align(hour, light, (Weather)w); break; }
+                case Talk.World when f.Id == HostId: { float hour = u.F32(), light = u.F32(); int w = u.U8(); if (!u.Bad && hour >= 0 && hour < 24 && light >= 0 && w < 5) { Align(hour, light, (Weather)w); if (u.Left >= 2) Seasons.Share(u.U16() / 1000f); } break; }
                 case Talk.Knock or Talk.Garage: Answer(f, kind, ref u); break;
                 case Talk.Style or Talk.Cops: Hear2(f, kind, ref u); break;
                 case Talk.Took: { int who = u.U8(), id = u.U16(); if (!u.Bad) Taken(f, who, id); break; }
@@ -96,7 +96,7 @@ namespace MarlowBay
         public void Tick(float dt)
         {
             tick += dt; if (Math.Abs(tick - now) > .12) tick = now; if (!On) return; foreach (var f in Friends) f.Show(dt, tick); if (phase != Phase.In) return; var s = Shown(); bool busy = s.Speed > .05f || s.Has(Mark3.Aiming | Mark3.Falling) || s.Car > 0 && Mathf.Abs(s.Steer) > .02f; moving = busy ? .7f : moving - dt; if (now - sent >= (moving > 0 ? 1 / 15.0 : .3) - .002) { sent = now; Tell(s.Pack()); } Dress(); Pack3();
-            if (HostId == Me && now - world > 3) { world = now; Tell(new Packer().U8(Talk.World).F32(g.Clock.Hour).F32((float)(g.LightTime % 100000)).U8((int)g.Weather.Current).Done()); }
+            if (HostId == Me && now - world > 3) { world = now; Tell(new Packer().U8(Talk.World).F32(g.Clock.Hour).F32((float)(g.LightTime % 100000)).U8((int)g.Weather.Current).U16((int)(Seasons.Phase * 1000)).Done()); }
         }
         public Snap Shown()
         {

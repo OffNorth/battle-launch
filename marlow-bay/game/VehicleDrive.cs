@@ -21,6 +21,8 @@ namespace MarlowBay
         float Reach(int gear) => Spec.TopSpeed * Boost * Mathf.Pow(gear / (float)Gears, .85f);
 
         /// <summary>Braquage maximal à cette vitesse : ce qu'il faut pour atteindre la limite des pneus, et un peu plus pour la sentir.</summary>
+        /// <summary>Adhérence laissée par la pluie et la neige ; la circulation a des pneus d'hiver.</summary>
+        float Hold(float rain) { if (Game.I == null) return 1; float w = Game.I.Weather.Wetness; return Seasons.Grip(GlobalPosition.Y, (1 - .28f * w) * Mathf.Lerp(1, rain, w), PlayerDriven ? Tune.Snow : .92f); }
         float Lock(float speed, float wet) => Mathf.Min(Spec.Steer, Mathf.RadToDeg(Mathf.Atan(Spec.Length * .62f * Spec.Grip * 11.6f * wet / Mathf.Max(1, speed * speed))) + (Bike ? 3 : 4.2f));
 
         /// <summary>Boîte automatique : un creux de couple à chaque passage, et le régime qui va avec.</summary>
@@ -51,7 +53,7 @@ namespace MarlowBay
             var t = s.Transform; Vector3 up = t.Basis.Y, fwd3 = -t.Basis.Z, right3 = t.Basis.X, vel = s.LinearVelocity; float fwd = vel.Dot(fwd3), speed = Mathf.Abs(fwd), max = Spec.TopSpeed * Boost, k = Mass * 9.81f / 4 / .11f, damp = 2 * .48f * Mathf.Sqrt(k * Mass / 4), rest = .3f; bool alive = Health > 0;
             // Garé et immobile : on coupe la physique jusqu'au prochain choc ou conducteur.
             if (!PlayerDriven && Spec.Class != VehicleClass.Police && Throttle == 0 && vel.Length() < .2f && up.Y > .9f) idle += dt; else idle = 0;
-            float wet = Game.I != null ? (1 - .28f * Game.I.Weather.Wetness) * Mathf.Lerp(1, Tune.Wet, Game.I.Weather.Wetness) : 1, torque = Drivetrain(fwd, dt), lockNow = Lock(speed, wet), drift = speed > 4 ? Mathf.RadToDeg(Mathf.Atan2(vel.Dot(right3), Mathf.Max(1, fwd))) : 0, help = PlayerDriven && !Bike && fwd > 5 ? Mathf.Sign(drift) * Mathf.Max(0, Mathf.Abs(drift) - 4) * .62f : 0; if (PlayerDriven || Pro) Slide(vel, fwd, new Vector2(vel.X, vel.Z).Length() > 3 ? Mathf.RadToDeg(Mathf.Atan2(vel.Dot(right3), fwd)) : 0, dt); else Skate = 0; float loose = Skate;
+            float wet = Hold(Tune.Wet), torque = Drivetrain(fwd, dt), lockNow = Lock(speed, wet), drift = speed > 4 ? Mathf.RadToDeg(Mathf.Atan2(vel.Dot(right3), Mathf.Max(1, fwd))) : 0, help = PlayerDriven && !Bike && fwd > 5 ? Mathf.Sign(drift) * Mathf.Max(0, Mathf.Abs(drift) - 4) * .62f : 0; if (PlayerDriven || Pro) Slide(vel, fwd, new Vector2(vel.X, vel.Z).Length() > 3 ? Mathf.RadToDeg(Mathf.Atan2(vel.Dot(right3), fwd)) : 0, dt); else Skate = 0; float loose = Skate;
             float wheel = Follow(fwd, drift, lockNow, dt), aim = Mathf.Clamp(wheel + help, -Spec.Steer - 6, Spec.Steer + 6); if (loose > 0) aim = Mathf.Lerp(aim, Mathf.Clamp(SlipAngle + Steer * 11, -FullLock, FullLock), loose); float quick = loose > .3f ? 260 : !PlayerDriven ? 130 : Mathf.Abs(aim) < Mathf.Abs(steerNow) || aim * steerNow < 0 ? Mathf.Lerp(190, 110, Mathf.Clamp(speed / 34, 0, 1)) : Mathf.Lerp(125, 36, Mathf.Clamp(speed / 34, 0, 1)); steerNow = Mathf.MoveToward(steerNow, aim, dt * quick);
             grounded = 0; int solid = 0; float puff = Blow(dt); var com = t * CenterOfMass; float rear = SlideMode && (PlayerDriven || Pro) && CanSlide ? 1 : RearShare, push = alive ? gas > 0 ? gas * (1 + .45f * loose) * (1 - Ease) * Spec.Accel * Boost * torque * puff * Mathf.Clamp(1 - Mathf.Pow(Mathf.Max(0, fwd) / max, 3), 0, 1) : gas < 0 && fwd > -9 ? gas * Spec.Accel * .6f : 0 : 0;
             for (int i = 0; i < 4; i++)

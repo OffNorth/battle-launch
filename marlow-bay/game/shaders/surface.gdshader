@@ -1,6 +1,7 @@
 shader_type spatial;
 #include "res://game/shaders/color.gdshaderinc"
 #include "res://game/shaders/street.gdshaderinc"
+#include "res://game/shaders/season.gdshaderinc"
 // Toutes les surfaces solides du jeu. Couleur, matière, brillance et métal viennent des sommets : un seul matériau, donc peu d'appels de dessin.
 // COLOR = teinte (rgb) + occlusion (a) ; CUSTOM0.x = couche + 32 × lueur + 64 × rugosité + 8192 × métal ; UV = mètres / côté du carreau.
 global uniform float wet;
@@ -55,6 +56,9 @@ void fragment() {
 	float pool = smoothstep(0.92, 1.12, macro) * smoothstep(0.985, 1.0, up) * wet;
 	col *= mix(1.0, 0.58, porous * smoothstep(0.1, 0.7, rough) * (0.35 + 0.65 * up));
 	rough = mix(rough, rough * 0.45, wet * (0.3 + 0.7 * up)); rough = mix(rough, 0.04, pool); t *= 1.0 - pool * 0.95;
+	if (v_layer == 30.0) col = mix(col, vec3(0.42, 0.17, 0.035) * (0.5 + 0.5 * macro), autumn * 0.8 * step(0.135, COLOR.g) * step(COLOR.g, 0.18));
+	// Neige : épaisse sur les toits, rochers et talus ; tassée et tachée sur la chaussée.
+	float road = step(0.5, v_layer) * step(v_layer, 2.5), snow = snow_at(v_world.y, up, macro) * (1.0 - glow) * mix(1.0, 0.34 + 0.42 * smoothstep(0.8, 1.15, macro + r.b * 0.2), road); col = mix(col, mix(snow_tone(macro, r.b), vec3(0.105, 0.11, 0.12), road), snow); rough = mix(rough, 0.62, snow); metal *= 1.0 - snow; t *= 1.0 - 0.6 * snow;
 	NORMAL = bump(normalize(NORMAL), VERTEX, UV, t);
 	ALBEDO = to_srgb(min(col, vec3(0.92)));
 	ROUGHNESS = clamp(rough, 0.045, 1.0);

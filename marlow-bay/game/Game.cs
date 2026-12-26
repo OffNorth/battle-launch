@@ -158,7 +158,7 @@ namespace MarlowBay
 
         public override void _PhysicsProcess(double d)
         {
-            if (!ready) return; long began = System.Diagnostics.Stopwatch.GetTimestamp(); float dt = (float)d; { long m0 = Meter.Go(); Hud.ReadInput(Input); Meter.End(Meter.Of.Input, m0); } int nights = Online.Hold && Online.On ? 0 : Clock.Advance(dt * GameClock.HoursPerSecond); LightTime += d; Weather.Tick(dt * GameClock.HoursPerSecond); if (nights > 0) Economy.CollectIncome(nights); Society.Raining = Weather.Current is MarlowBay.Core.Weather.Rain or MarlowBay.Core.Weather.Storm; { long m0 = Meter.Go(); Society.Tick(Clock.Total, 24); Meter.End(Meter.Of.Society, m0); }
+            if (!ready) return; long began = System.Diagnostics.Stopwatch.GetTimestamp(); float dt = (float)d; { long m0 = Meter.Go(); Hud.ReadInput(Input); Meter.End(Meter.Of.Input, m0); } int nights = Online.Hold && Online.On ? 0 : Clock.Advance(dt * GameClock.HoursPerSecond); LightTime += d; Seasons.Tick(Clock.Total); Slippery(dt); Weather.Tick(dt * GameClock.HoursPerSecond); if (nights > 0) Economy.CollectIncome(nights); Society.Raining = Weather.Current is MarlowBay.Core.Weather.Rain or MarlowBay.Core.Weather.Storm; { long m0 = Meter.Go(); Society.Tick(Clock.Total, 24); Meter.End(Meter.Of.Society, m0); }
             var v = Player.Car; if (Input.TakeCam() && v != null) { Cam.Interior = !Cam.Interior; v.SetInterior(Cam.Interior); Cam.Yaw = Player.Heading; if (Cam.Interior) Cam.Pitch = 4; }
             if (v != null)
             {

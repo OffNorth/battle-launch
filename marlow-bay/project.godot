@@ -53,6 +53,14 @@ wet={
 "type": "float",
 "value": 0.0
 }
+snow_line={
+"type": "float",
+"value": 999.0
+}
+autumn={
+"type": "float",
+"value": 0.0
+}
 night={
 "type": "float",
 "value": 0.0

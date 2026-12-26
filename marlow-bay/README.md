@@ -147,6 +147,8 @@ F11 : plein écran ou fenêtre. À la manette, le stick gauche déplace le point
 - Tide Beach : baigneurs en maillot de jour et par beau temps ; les clubs se remplissent d'une foule en tenue de soirée
 - Raven Pass : route de touge en lacets de Rustwater à Ridge Road (1,8 km, de 6 à 95 m). Cinq rivaux à battre en descente ou en montée
   (on gagne en arrivant devant ou en prenant plus de 130 m d'avance), chrono avec fantôme, deux zones de drift.
+- Saisons : été, automne, hiver, printemps, trois jours de jeu chacun. L'hiver, la neige couvre la montagne et ses routes glissent ; l'atelier vend des pneus d'hiver.
+- Garage décoré : sol, murs, néons et affiches ; en ligne, on frappe à la porte d'un ami présent dans son garage et on le visite.
 - Garages privés : six à vendre, de 2 à 8 places. On y entre en voiture ou à pied, les véhicules y sont vraiment garés ; on les sort, on les change de
   garage. Une voiture trouvée dans la rue se garde contre des papiers payants. Le téléphone dit où est chaque véhicule.
 - Intérieurs : cafés, restaurants, épiceries, banque, vêtements, coiffeur, commissariat, salle de sport, garage, concession, armurerie, boîte de nuit,
