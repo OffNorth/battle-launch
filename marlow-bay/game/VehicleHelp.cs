@@ -42,7 +42,7 @@ namespace MarlowBay
             float head = U.Yaw(Dir), along = U.Yaw(r.Dir(s)); bool up = Mathf.Abs(U.Delta(head, along)) < 90; float turn = Mathf.Abs(U.Delta(head, up ? along : along + 180)), share = Mathf.Clamp((42 - turn) / 18, 0, 1); if (share <= 0) { way = null; return 0; }
             // Place gardée sur la chaussée, comptée vers la droite dans le sens de la marche : celle que le joueur a choisie, ramenée doucement au milieu de la file.
             float right = up ? d : -d, edge = Mathf.Max(0, r.Half - Spec.Width * .5f - .45f); if (way != r || wayUp != up || Mathf.Abs(Steer) > .12f) { if (way == null || wayUp != up || Mathf.Abs(Steer) > .12f || Mathf.Abs(keep - right) > 1.5f) keep = right; way = r; wayUp = up; }
-            else { float file = 9; for (int k = 0; k < r.Lanes; k++) foreach (int q in Kit.Both) if (Mathf.Abs(q * r.Lane(k) - keep) < Mathf.Abs(file - keep)) file = q * r.Lane(k); if (Mathf.Abs(file - keep) < 1.9f) keep = Mathf.MoveToward(keep, file, .035f); }
+            else { /* Au milieu de la rue, on revient à droite : la file d'en face ne compte que si l'on y est vraiment. */ float file = 9, gap = 99; for (int k = 0; k < r.Lanes; k++) foreach (int q in Kit.Both) { float c = Mathf.Abs(q * r.Lane(k) - keep) + (q < 0 ? .9f : 0); if (c < gap) { gap = c; file = q * r.Lane(k); } } if (Mathf.Abs(file - keep) < 2.3f) keep = Mathf.MoveToward(keep, file, .035f); }
             keep = Mathf.Clamp(keep, -edge, edge); float look = 5 + fwd * .55f, to = up ? s + look : s - look; P2 aim; if (to >= 0 && to <= r.Length) aim = r.At(to, up ? keep : -keep);
             else
             {
