@@ -116,7 +116,9 @@ namespace MarlowBay.Core
         /// <summary>Volant : 0 au pouce, 1 flèches, 2 inclinaison du téléphone. Aide qui suit la route.</summary>
         public int Wheel; public bool SteerHelp = true;
         public int Quality = -1;
-        public bool Fps60;
+        public bool Fps60; /// <summary>Images par seconde visées sur téléphone (30, 45, 60, 90) ; 0 : ancien réglage Fps60.</summary>
+        public int Rate; public bool Gauge; /// <summary>Commandes tactiles : taille, visibilité, mains inversées, et boutons déplacés (numéro, x, y, taille en %).</summary>
+        public float PadSize = 1, PadInk = 1; public bool Lefty; public List<int> Pads;
         /// <summary>Graphismes réglés tout seuls, et plus haut niveau que le téléphone a tenu.</summary>
         /// <summary>Faim et forme (0 à 100), dernier jour où la roue du casino a tourné, total misé.</summary>
         public float Food = 80, Rest = 80; public int WheelDay, Staked, LostDay, LostToday, LossLimit;
@@ -146,7 +148,7 @@ namespace MarlowBay.Core
             if (Version < 1 || Version > CurrentVersion) return false;
             Money = Math.Max(0, Money); Health = F(Health, 1, 100, 100); Hour = F(Hour, 0, 23.99f, 9); Day = Math.Max(1, Day);
             X = F(X, Map.MinX, Map.MaxX, City.Start.X); Z = F(Z, Map.MinZ, Map.MaxZ, City.Start.Z);
-            LookSensitivity = F(LookSensitivity, 0.2f, 3, 1); SteerSensitivity = F(SteerSensitivity, 0.3f, 2, 1); Volume = F(Volume, 0, 1, 0.8f); VolMusic = F(VolMusic, 0, 1, .8f); VolEngine = F(VolEngine, 0, 1, .9f); VolRain = F(VolRain, 0, 1, .7f); VolFx = F(VolFx, 0, 1, .9f); People = F(People, 0, 1, 1); Traffic = F(Traffic, 0, 1, 1);
+            LookSensitivity = F(LookSensitivity, 0.2f, 3, 1); SteerSensitivity = F(SteerSensitivity, 0.3f, 2, 1); Volume = F(Volume, 0, 1, 0.8f); VolMusic = F(VolMusic, 0, 1, .8f); VolEngine = F(VolEngine, 0, 1, .9f); VolRain = F(VolRain, 0, 1, .7f); VolFx = F(VolFx, 0, 1, .9f); People = F(People, 0, 1, 1); Rate = Rate is 30 or 45 or 60 or 90 ? Rate : 0; PadSize = F(PadSize, .8f, 1.2f, 1); PadInk = F(PadInk, .3f, 1, 1); if (Pads != null && (Pads.Count > 200 || Pads.Count % 4 != 0)) Pads = null; Traffic = F(Traffic, 0, 1, 1);
             if (Version == 3) { Version = CurrentVersion; KnownIds = null; KnownOpinions = null; } // nouveaux quartiers : les habitants ont changé, tout le reste est gardé
             if (Version < CurrentVersion) { Version = CurrentVersion; X = City.Start.X; Z = City.Start.Z; KnownIds = null; KnownOpinions = null; Markers = null; } // la ville a été redessinée : on garde argent, véhicules et missions
             Quality = Math.Max(-1, Math.Min(3, Quality)); GfxTop = Math.Max(1, Math.Min(3, GfxTop)); Extra = AutoGfx ? 0 : Extra < 0 && Quality == 0 ? -1 : Extra > 0 && Quality == 3 ? 1 : 0; Wheel = Math.Max(0, Math.Min(2, Wheel)); Persona = Math.Max(0, Math.Min(7, Persona)); Server ??= ""; if (Server.Length > 120) Server = ""; if (Keys != null && Keys.Count > 400) Keys = null;

@@ -150,6 +150,8 @@ F11 : plein écran ou fenêtre. À la manette, le stick gauche déplace le point
   selon le nombre de places, moto comprise.
 - Radios : bouton **RADIO** au volant (touche modifiable sur PC), six stations de musique originale. **Settings → Sound** règle séparément la musique, les moteurs,
   la pluie et le vent, les voix et les effets.
+- **Settings → Touch controls** (téléphone) : déplacer et redimensionner chaque bouton, taille générale, visibilité, boutons à gauche ou à droite.
+- **Settings → Performance** : images par seconde, creux, à-coups, mémoire et chargement, mesurés pendant le jeu ; affichage permanent possible.
 - **Settings → People and traffic** : moins de piétons ou de voitures, ce qui allège aussi le jeu.
 - Carte : pincer, molette ou boutons + et - pour zoomer ; familles de lieux (boutiques, banques, sorties, repas, voitures, armes, services) ; toucher un
   lieu ou un point donne l'itinéraire et le prix du taxi (**Cab here**).

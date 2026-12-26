@@ -13,10 +13,11 @@ Une seule livraison (APK, IPA, PC, serveur) à la fin de chaque lot.
 - Serveur qui valide les missions en ligne, sauvegardes séparées.
 
 ## Lot A : optimisation et confort (parties 29 et 31), en premier car tout le reste en dépend
-- [ ] Six niveaux de qualité, dont « Potato » : mêmes contenus, rendu et simulation allégés.
-- [ ] Choix automatique selon la puce, la mémoire et l'écran ; résolution et effets qui baissent quand l'appareil chauffe ; 30, 45, 60 ou 90 images par seconde.
-- [ ] Mesure intégrée : images par seconde, régularité, mémoire, temps de chargement.
-- [ ] Commandes tactiles déplaçables et redimensionnables, sensibilité, dispositions.
+- [x] Six niveaux de qualité, dont « Potato » : mêmes contenus, rendu et simulation allégés.
+- [x] Choix automatique selon la mémoire et les cœurs, puis selon la fluidité mesurée ; 30, 45, 60 ou 90 images par seconde.
+- [x] Quand l'appareil peine : résolution, puis nombre de passants et de voitures, puis niveau en mode automatique. La température elle-même n'est pas lue : seul le ralentissement compte.
+- [x] Mesure intégrée : images par seconde, régularité, mémoire, temps de chargement.
+- [x] Commandes tactiles déplaçables et redimensionnables, taille générale, visibilité, disposition pour gaucher.
 - À vérifier sur de vrais téléphones Android : impossible depuis l'atelier, les mesures de l'utilisateur sont nécessaires.
 
 ## Lot B : combat à mains nues et animations (22 et 30)

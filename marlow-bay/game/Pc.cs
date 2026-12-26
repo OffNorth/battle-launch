@@ -100,7 +100,11 @@ namespace MarlowBay
         /// <summary>Fenêtre ou plein écran, retenu dans la sauvegarde.</summary>
         public static void Window(SaveData s) { if (On && DisplayServer.GetName() != "headless") DisplayServer.WindowSetMode(s.Full ? DisplayServer.WindowMode.Fullscreen : DisplayServer.WindowMode.Windowed); }
         /// <summary>Images par seconde : au rythme de l'écran sur ordinateur.</summary>
-        public static int Rate(bool fast) => !fast ? 30 : !On ? 60 : Mathf.Clamp(Mathf.RoundToInt(DisplayServer.ScreenGetRefreshRate()), 60, 240);
+        public static int Rate(SaveData s) => !On ? s.Rate > 0 ? Math.Min(s.Rate, Fastest) : s.Fps60 ? 60 : 30 : !s.Fps60 ? 30 : Mathf.Clamp(Mathf.RoundToInt(DisplayServer.ScreenGetRefreshRate()), 60, 240);
+        /// <summary>Le plus rapide que l'écran du téléphone montre : 60 ou 90.</summary>
+        static int Fastest => DisplayServer.ScreenGetRefreshRate() > 85 ? 90 : 60;
+        /// <summary>Choix suivant : 30, 45, 60, puis 90 si l'écran suit.</summary>
+        public static void Faster(SaveData s) { if (On) { s.Fps60 = !s.Fps60; return; } s.Rate = Rate(s) switch { 30 => 45, 45 => 60, 60 when Fastest > 60 => 90, _ => 30 }; s.Fps60 = s.Rate >= 60; }
         /// <summary>Nom de la touche d'une action, pour l'appareil utilisé en dernier.</summary>
         public string Cap(Act a) { int from = Stick ? 2 : 0, c = Keys[a, from] != 0 ? Keys[a, from] : Keys[a, from + 1]; return c == 0 ? "?" : Binds.Label(c, Stick); }
     }
