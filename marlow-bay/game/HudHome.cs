@@ -51,14 +51,6 @@ namespace MarlowBay
         void Bag() { var s = g.Save; var l = new List<(string, Action)>(); foreach (var w in s.Weapons) { var o = w; var a = Arsenal.Of(o.Id); l.Add(($"{a.Name}  {(s.Weapon == o.Id ? "in hand, " : "")}{o.Loaded + o.Ammo} rounds", () => { if (g.InOnlineLife || g.Player.Car == null) g.Guns.Equip(s.Weapon == o.Id ? "" : o.Id); Bag(); })); } l.Add(("Back", Phone)); badge = "cart"; Open("Bag", $"Food {s.Food:0}%, rest {s.Rest:0}%, health {g.Player.Health:0}%.\n{(s.Weapons.Count == 0 ? "No weapons on you." : "Choose what you hold.")} {s.Wardrobe.Count + s.Outfits.Count} clothes at home.", l.ToArray()); }
         void StoryPage() { if (g.InOnlineLife) { ProfilePage(); return; } var s = g.Save; string Lap(float t) => t <= 0 ? "none yet" : $"{(int)t / 60}:{t % 60:00.00}"; badge = "people"; Open("Me", $"Jobs done: {s.MissionsDone.Count} of {g.Missions.Count}. Heists pulled off: {s.HeistsDone}.\nTide markers: {s.Markers.Count} of {g.City.TideMarkers.Count}. Races won: {s.RacesWon}.\nBest lap on the circuit: {Lap(s.BestLap)}. Best lap at Minami: {Lap(s.LapMinami)}.\nBest drift: {s.BestDrift:N0}. Best run at Minami: {s.BestMinami:N0}. Championships won: {s.DriftCups}.", ("People I know", Contacts), ("Back", Phone)); }
     }
-    public sealed partial class MiniMap
-    {
-        /// <summary>Un appui sur la grande carte y pose un repère, un second au même endroit l'enlève.</summary>
-        public override void _GuiInput(InputEvent e)
-        {
-            if (Wide <= 0 || e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } b) return; float k = Size.X / Wide; var d = (b.Position - Size / 2) / k; var p = new P2((Map.MinX + Map.MaxX) * .5f + d.X, (Map.MinZ + Map.MaxZ) * .5f - d.Y); G.Pin = G.Pin is { } old && P2.Distance(old, p) < 60 ? null : p; Sfx.Tick(); QueueRedraw();
-        }
-    }
     public sealed partial class Game
     {
         /// <summary>Repère posé sur la carte ou depuis le téléphone ; il s'efface à l'arrivée.</summary>

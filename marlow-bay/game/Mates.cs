@@ -87,7 +87,7 @@ namespace MarlowBay
             {
                 m.Board = Mathf.Min(1, m.Board + dt / .6f); float k = Mathf.SmoothStep(0, 1, m.Board); m.GlobalTransform = new Transform3D(new Basis(m.GlobalBasis.GetRotationQuaternion().Slerp(seat.Basis.GetRotationQuaternion(), Mathf.Min(1, dt * 8))), m.From.Lerp(seat.Origin, k) + Vector3.Up * Mathf.Sin(k * Mathf.Pi) * .2f); if (m.Board >= 1) { v.Swing(Side(m.Seat), 0); o.Settle(.05f); } else return;
             }
-            m.GlobalTransform = seat; o.Pose = Pose.Sit; o.Grip = v.IsBike ? Waist : null; o.Watch = null; if (v.Charred) { Throw(m, Vector3.Up * 5 + v.GlobalBasis.X * Side(m.Seat) * 5, Vector3.One * 3); return; }
+            m.GlobalTransform = seat; o.Pose = Pose.Sit; o.Grip = v.Legs(m.Seat); o.Watch = null; if (v.Charred) { Throw(m, Vector3.Up * 5 + v.GlobalBasis.X * Side(m.Seat) * 5, Vector3.One * 3); return; }
             if (mine == v || v.Speed > 1.4f || g.Boarding.Active && g.Boarding.Car == v) { m.Idle = 0; return; } if ((m.Idle += dt) < .25f) return;
             // Le joueur est descendu : on descend aussi.
             v.Swing(Side(m.Seat), 1); var at = v.GlobalTransform * Step(v, m.Seat); at.Y = U.GroundY(U.P(at), v.GlobalPosition.Y + 1.2f); int s = Side(m.Seat); m.Car = null; m.Seat = -1; m.Board = 0; m.Idle = 0; o.Grip = null; o.Pose = Pose.Move; m.GlobalTransform = new Transform3D(new Basis(Vector3.Up, -Mathf.DegToRad(U.Yaw(v.GlobalBasis) + s * 90)), at); m.ResetPhysicsInterpolation(); o.Play("standup", 1.6f, .12f); var free = m.GetTree().CreateTimer(.55); free.Timeout += () => { if (GodotObject.IsInstanceValid(m)) o.Force = null; if (Ok(v)) v.Swing(s, 0); };

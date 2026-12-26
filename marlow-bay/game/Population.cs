@@ -69,7 +69,7 @@ namespace MarlowBay
             var me = g.Player.Pos; near.Clear(); foreach (var v in All) { v.Note(); if (P2.Distance(v.Spot, me) < 220 && !(v.IsAir && v.Alt > 3)) near.Add(v); } Sky(dt); bool high = g.Player.Aboard is { IsAir: true } craft && craft.Alt > 70;
             long mt = Meter.Go(); if ((scan -= dt) <= 0)
             {
-                scan = .4f; Keepers(); for (int i = Bodies.Count - 1; i >= 0; i--) { var b = Bodies[i]; if (P2.Distance(b.Pos, me) < 112 && (b.Busy || Seen(b.Who))) continue; b.Unbind(); Bodies.RemoveAt(i); pool.Push(b); }
+                scan = .4f; Keepers(); Bathers(); for (int i = Bodies.Count - 1; i >= 0; i--) { var b = Bodies[i]; if (P2.Distance(b.Pos, me) < 112 && (b.Busy || Seen(b.Who))) continue; b.Unbind(); Bodies.RemoveAt(i); pool.Push(b); }
                 // Les plus proches d'abord, quatre corps au plus par passage.
                 queue.Clear(); if (!high) foreach (var c in g.Society.People) { if (c.Embodied || !Seen(c)) continue; float d = P2.Distance(c.Travelling || !c.At.Open ? c.Position : c.At.Center, me); if (d < 95 && d > 3) queue.Add((d, c)); } queue.Sort((a, b) => a.d.CompareTo(b.d)); for (int i = 0; i < queue.Count && i < 4 && Bodies.Count < g.Quality.MaxPeople; i++) { var b = pool.Count > 0 ? pool.Pop() : Body.Create(this); b.Bind(queue[i].c, g); Bodies.Add(b); }
                 // Une rue trop vide pour l'heure et le quartier fait sortir les voisins, un ou deux à la fois.
@@ -81,13 +81,25 @@ namespace MarlowBay
                     else if (!v.PlayerDriven && v.Owned == null && !v.Job && P2.Distance(v.Pos, me) > 170) { v.QueueFree(); Loose.RemoveAt(i); } }
             }
             Meter.End(Meter.Of.Scan, mt); mt = Meter.Go(); Vehicle.Brace(near, dt); fast.Clear(); foreach (var v in near) if (v.Rail == null && v.Brisk > 3) fast.Add(v); foreach (var b in Bodies) { b.Tick(dt, g); b.Note(); if (b.IsDown) continue; foreach (var v in fast) if (Touches(v, b.Pos, .35f)) { if (v.PlayerDriven) g.PedestrianHit(b, v); else { b.KnockDown(); b.Strike(v); } Body kind = null; float bd = 20; foreach (var o in Bodies) { float d = P2.Distance(o.Pos, b.Pos); if (d < bd && !o.Busy && o != b && o.Who.Traits.Warmth + o.Who.Traits.Courage > .9f) { bd = d; kind = o; } } kind?.Help(b); break; } }
-            Meter.End(Meter.Of.Bodies, mt); mt = Meter.Go(); if ((spawn -= dt) <= 0) { spawn = .35f; if (Traffic.Count < g.Quality.MaxCars && !(high && Traffic.Count > g.Quality.MaxCars / 2)) { long m1 = Meter.Go(); SpawnCar(me); Meter.End(Meter.Of.Spawn, m1); } }
+            Fewer(me, dt); Meter.End(Meter.Of.Bodies, mt); mt = Meter.Go(); if ((spawn -= dt) <= 0) { spawn = .35f; if (Traffic.Count < g.Quality.MaxCars && !(high && Traffic.Count > g.Quality.MaxCars / 2)) { long m1 = Meter.Go(); SpawnCar(me); Meter.End(Meter.Of.Spawn, m1); } }
             for (int i = Traffic.Count - 1; i >= 0; i--)
             {
-                var v = Traffic[i]; if (!Ok(v)) { Traffic.RemoveAt(i); continue; } if (v.Rail == null) { Adopt(v); continue; } if (v.Rail.Done || P2.Distance(v.Pos, me) > 240) { if (v.Driver != null) v.Driver.Embodied = false; Traffic.RemoveAt(i); v.QueueFree(); continue; } Roll(v, v.Scared > 0, dt);
+                var v = Traffic[i]; if (!Ok(v)) { Traffic.RemoveAt(i); continue; } if (v.Rail == null) { Adopt(v); continue; } if (v.Rail.Done || P2.Distance(v.Pos, me) > 240) { if (v.Driver != null) v.Driver.Embodied = false; Traffic.RemoveAt(i); v.QueueFree(); continue; } Roll(v, v.Scared > 0, dt); Beep(v, me, dt);
             }
             Meter.End(Meter.Of.Traffic, mt);
         }
+        float thin;
+        /// <summary>Densité baissée dans les réglages : le surplus s'en va hors de vue, un à la fois.</summary>
+        void Fewer(P2 me, float dt)
+        {
+            if (!Thins) return; if ((thin -= dt) > 0) return; thin = .25f; bool Hidden(Vector3 at) { float d = P2.Distance(U.P(at), me); return d > 100 || d > 14 && !g.Cam.IsPositionInFrustum(at + Vector3.Up); }
+            if (Bodies.Count > g.Quality.MaxPeople) for (int i = Bodies.Count - 1; i >= 0; i--) { var b = Bodies[i]; if (b.Busy || b.IsDown || !Hidden(b.GlobalPosition)) continue; b.Unbind(); Bodies.RemoveAt(i); pool.Push(b); break; }
+            if (Traffic.Count > g.Quality.MaxCars) for (int i = Traffic.Count - 1; i >= 0; i--) { var v = Traffic[i]; if (!Ok(v) || v.Job || v.Pro || !Hidden(v.GlobalPosition)) continue; if (v.Driver != null) v.Driver.Embodied = false; Traffic.RemoveAt(i); v.QueueFree(); break; }
+        }
+        public bool Thins = true; /* coupé par les essais qui posent eux-mêmes leurs voitures */ float quiet; /// <summary>Pour les essais : coups de klaxon donnés.</summary>
+        public int Beeps;
+        /// <summary>Un conducteur bloqué derrière le véhicule du joueur s'impatiente et klaxonne.</summary>
+        void Beep(Vehicle v, P2 me, float dt) { if (v.Speed > .6f || v.Scared > 0 || v.Job || g.Player.Car is not { } mine || mine.Speed > 1.5f || P2.Distance(v.Spot, me) > 12 || Mathf.Abs(U.Delta(U.Yaw(v.Nose), U.Yaw(me - v.Spot))) > 22) { v.Fume = Mathf.Max(0, v.Fume - dt); return; } quiet -= dt; if ((v.Fume += dt) < 3.2f || quiet > 0) return; v.Fume = -rng.Range(1f, 6f); quiet = 1.2f; Beeps++; Sfx.Honk(v.GlobalPosition + Vector3.Up, v.Spec.Class is VehicleClass.Truck or VehicleClass.Bus ? .72f : rng.Range(.9f, 1.12f)); }
         // ---- Trafic aérien ----------------------------------------------------------------
         readonly List<Vehicle> sky = new(); readonly float[] orbit = { .4f, 3.6f }, absent = new float[2]; P2 hub; float roof = 190;
         /// <summary>Un avion et un hélicoptère tournent au loin au-dessus de la ville. Abattus, ils tombent pour de bon et reviennent plus tard.</summary>

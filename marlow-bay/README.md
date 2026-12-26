@@ -190,11 +190,29 @@ libres, préparées par `tools/assets/` et rangées dans `assets/` :
 | Matières (murs, sols, feuillages) | ambientCG | CC0 |
 | Corps, visages, cheveux, vêtements | MakeHuman (éléments système) et données MPFB | CC0 |
 | Animations | Quaternius, Universal Animation Library 1 et 2 | CC0 |
+| Bruits de véhicules (détail ci-dessous) | freesound.org, 13 enregistrements | CC0 |
+| Musique des radios | composée par le programme du jeu (`game/Composer.cs`) | originale |
 | Police de l'interface | Barlow Semi Condensed (Fontsource) | OFL 1.1, texte dans `assets/fonts/OFL.txt` |
 | Police des panneaux japonais | Noto Sans JP (extrait) | OFL 1.1 |
 | Tracé d'Ebisu Minami | © les contributeurs d'OpenStreetMap | ODbL |
 | Relief autour du circuit | 国土地理院 (Autorité japonaise de l'information géospatiale) | conditions du site GSI |
 | Gestes et démarches | Carnegie Mellon, base de capture de mouvement (mocap.cs.cmu.edu) | usage libre |
+
+Enregistrements de vrais véhicules, tous placés dans le domaine public (CC0) par leurs auteurs. `tools/assets/motors.py` en tire `assets/sounds.bin` :
+[WRX Exhaust](https://freesound.org/s/273334/) par ulose2piranha (quatre cylindres),
+[auto3](https://freesound.org/s/141267/) par escortmarius (quatre cylindres, hauts régimes),
+[BMW M6](https://freesound.org/s/478597/) par Kinoton (six cylindres),
+[mustang 10](https://freesound.org/s/205503/) par VacekH (hauts régimes six et huit cylindres),
+[Ford Mustang Engine 1985](https://freesound.org/s/119449/) par lmbubec (V8 au ralenti),
+[v8 engine rev](https://freesound.org/s/651534/) par overmedium (V8 en charge),
+[Harley Davidson Sportster](https://freesound.org/s/502690/) par demodave (motos),
+[Diesel Truck Idling](https://freesound.org/s/128160/) par ibirdfilm (camions et bus),
+[outboard motor boat](https://freesound.org/s/637744/) par kyles (bateaux),
+[PLANE_CESSNA152_FLIGHT](https://freesound.org/s/444940/) par keng-wai-chane-chick-te (avion à hélice),
+[Bell 407](https://freesound.org/s/348991/) par bzamecnik (hélicoptères),
+[Nissan Maxima burnout](https://freesound.org/s/71740/) par audible-edge (crissement des pneus),
+[Car Horn Honk](https://freesound.org/s/349922/) par DeVern (klaxon).
+Le moteur rotatif, l'avion de chasse et la sirène restent des sons fabriqués, faute d'enregistrement libre convenable.
 
 ## Niveaux de graphismes
 

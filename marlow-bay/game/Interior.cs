@@ -9,7 +9,7 @@ namespace MarlowBay
     /// Intérieurs que l'on parcourt à pied. La pièce est montée très haut au-dessus de son immeuble, avec ses propres murs et sa lumière ;
     /// pendant la visite la ville continue de vivre mais n'est plus dessinée. Les clients et le personnel sont les habitants qui s'y trouvent vraiment.
     /// </summary>
-    public sealed class Interior
+    public sealed partial class Interior
     {
         public const float Up = 300; readonly Game g; public Room Now { get; private set; } public Lot Lot { get; private set; } public int Floor { get; private set; } public bool Active => Now != null; IEnumerator<bool> run; float dt, nudge; P2 door;
         /// <summary>Siège occupé par le joueur, ce qu'il a dans les mains ou devant lui.</summary>
@@ -37,10 +37,10 @@ namespace MarlowBay
         /// <summary>Redescend par l'ascenseur : au hall, ou droit dans la rue si la police est à nos trousses.</summary>
         public void Down(Lot l) { if (g.Law.State == LawState.Pursuit) { Me.Teleport(U.V(l.Door, U.GroundY(l.Door) + .05f)); Face(U.V(l.Front)); g.Cam.Snap(Me); g.Hud.Blink(); } else Enter(l); g.Mates.Lift(U.V(l.Door, U.GroundY(l.Door))); }
         /// <summary>Rend la ville, sans déplacer le joueur.</summary>
-        public void Clear() { if (!Active) return; run = null; Drop(); if (Seated != null) { Seated = null; Me.Script(false); } Look.Hands = null; Look.Force = Look.Act = null; Now.QueueFree(); Now = null; Hide(false); }
+        public void Clear() { if (!Active) return; run = null; eating = false; Drop(); if (Seated != null) { Seated = null; Me.Script(false); } Look.Hands = null; Look.Force = Look.Act = null; Now.QueueFree(); Now = null; Hide(false); }
         void Hide(bool on) { g.World.Visible = g.Population.Visible = g.Birds.Visible = !on; g.Env.Inside(on ? Now : null); }
         void Face(Vector3 dir) { dir.Y = 0; if (dir.LengthSquared() > 1e-4f) Me.GlobalBasis = Basis.LookingAt(dir.Normalized(), Vector3.Up); }
-        void Drop() { dish?.QueueFree(); dish = null; Held = null; served = false; Look.Hands = null; }
+        void Drop() { eating = false; dish?.QueueFree(); dish = null; Held = null; served = false; Look.Hands = null; }
 
         public void Tick(float d)
         {
@@ -76,14 +76,14 @@ namespace MarlowBay
         /// <summary>Quatre bouchées ou gorgées : la main va jusqu'à la bouche, la part diminue, la faim aussi.</summary>
         IEnumerator<bool> Eat()
         {
-            var d = Held; bool sit = Seated != null; var home = sit ? Me.GlobalTransform.AffineInverse() * (Now.GlobalTransform * lap) : new Vector3(.05f, 1.09f, -.36f); var mouth = new Vector3(.03f, sit ? 1.17f : 1.6f, -.17f); while (Left > .01f)
+            eating = true; var d = Held; bool sit = Seated != null; var home = sit ? Me.GlobalTransform.AffineInverse() * (Now.GlobalTransform * lap) : new Vector3(.05f, 1.09f, -.36f); var mouth = new Vector3(.03f, sit ? 1.17f : 1.6f, -.17f); while (Left > .01f)
             {
                 bool bit = false; for (float t = 0; t < 1; t += dt / 1.5f)
                 {
                     float k = Mathf.SmoothStep(0, 1, Mathf.Clamp(t < .45f ? t / .35f : (1 - t) / .4f, 0, 1)); var hand = home.Lerp(mouth, k); Look.Hands = new People.Hold { R = hand + new Vector3(.05f, .03f, .02f), Lean = sit ? .1f : 0 }; if (d.Drink) Show(Me.GlobalTransform * (hand - new Vector3(0, .07f * k, 0))); else Show(Me.GlobalTransform * home); if (!bit && t > .45f) { bit = true; Left -= .25f; Needs.Take(g.Save, d, .25f); Me.Health = Mathf.Min(100, Me.Health + d.Health * .25f); if (d.Drink) Sfx.Gulp(); else Sfx.Munch(); } yield return true;
                 }
             }
-            bool drink = d.Drink; Drop(); served = true; if (!sit) Look.Hands = null; g.Hud.Toast($"{d.Name}: food {Percent(g.Save.Food)}, energy {Percent(g.Save.Rest)}");
+            eating = false; Drop(); served = true; if (!sit) Look.Hands = null; g.Hud.Toast($"{d.Name}: food {Percent(g.Save.Food)}, energy {Percent(g.Save.Rest)}");
         }
         public static string Percent(float v) => Mathf.RoundToInt(v) + "%";
         /// <summary>À table : quelqu'un vient prendre la commande, repart en cuisine et revient avec l'assiette.</summary>
@@ -96,7 +96,7 @@ namespace MarlowBay
         /// <summary>Remet un plat au joueur : dans les mains, ou devant lui s'il est assis.</summary>
         public void Give(Dish d) { Drop(); Held = d; Left = 1; shown = -1; }
         /// <summary>Commande au comptoir.</summary>
-        public void Counter(Patron by) => g.Hud.DishMenu(Lot, d => { by?.Say(d.Name + ", there you go."); by?.Act("use", 1.5f); Give(d); if (Menus.ToGo(Lot.Kind)) run = Eat(); else g.Hud.Toast("Find a seat to enjoy it."); });
+        public void Counter(Patron by) => g.Hud.DishMenu(Lot, d => { by?.Say(d.Name + ", there you go."); by?.Act("use", 1.5f); Give(d); if (Menus.ToGo(Lot.Kind)) run = Eat(); else g.Hud.Toast("Have it standing, or find a seat."); });
         public bool Rented(Lot l) => g.Save.RoomAt == l.Id && g.Clock.Day <= g.Save.RoomDay;
         /// <summary>Joue une scène dans la pièce (exercice, danse, braquage).</summary>
         public void Play(IEnumerator<bool> scene) => run = scene;

@@ -17,7 +17,7 @@ namespace MarlowBay
         public bool Club; public Citizen Driver; public RouteFollower Rail, Lost; public float Wait, Pause, Rest; public bool Held; public int Id, Paint; public float Throttle, Steer, BrakeInput, Health = 100; public bool Handbrake, PlayerDriven, Wrecked; public Action<Vehicle, Vehicle, float> Crashed;
         Node3D visual, parts, cabin, dash, rim; readonly Node3D[] wheels = new Node3D[4]; MeshInstance3D body; ArrayMesh own; SpotLight3D lamp; OmniLight3D red, blue; AudioStreamPlayer engine, growl; AudioStreamPlayer3D siren; CpuParticles3D smoke;
         float idle, steerNow, spin, railSpeed, lean, cool; readonly float[] compress = new float[4]; int grounded; Vector3 before; (Vehicle other, Vector3 at, Vector3 normal, float hit)? pending; Vehicle nudge;
-        public float Speed => Rail != null ? railSpeed : Remote != null ? pace.Length() : LinearVelocity.Length(); public float Forward => Rail != null ? railSpeed : (Remote != null ? pace : LinearVelocity).Dot(-GlobalBasis.Z);
+        public float Fume; public float Speed => Rail != null ? railSpeed : Remote != null ? pace.Length() : LinearVelocity.Length(); public float Forward => Rail != null ? railSpeed : (Remote != null ? pace : LinearVelocity).Dot(-GlobalBasis.Z);
         public bool IsBoat => Spec.Class == VehicleClass.Boat; public bool IsBike => Bike; bool Bike => Spec.Class == VehicleClass.Motorcycle; float Boost => 1 + (Owned?.Engine ?? 0) * .1f; public P2 Pos => U.P(GlobalPosition); public P2 Dir => U.P(-GlobalBasis.Z);
 
         /// <summary>Position, cap et vitesse relevés une fois par pas : les relire dans le moteur à chaque comparaison coûtait l'essentiel du trafic.</summary>
@@ -87,7 +87,7 @@ namespace MarlowBay
         public void Rouse() { idle = 0; if (Freeze && Remote == null && Rail == null) Loose(true); }
         void Loose(bool free, float speed = 0) { idle = 0; Freeze = !free; if (free) { LinearVelocity = -GlobalBasis.Z * speed; AngularVelocity = Vector3.Zero; before = LinearVelocity; } }
         public void SetRail(RouteFollower r) { if (Rail == null) railSpeed = 0; Rail = r; Loose(r == null); }
-        public void TakeWheel() { if (Fallen) Raise(); float s = Rail != null ? railSpeed : 0; Rail = Lost = null; Loose(righting <= 0, s); PlayerDriven = true; Throttle = Steer = BrakeInput = 0; Crew(-1); Stick = Lift = 0; Trigger = false; if (!IsAir && !IsBoat) { engine ??= Sfx.Loop(this, Motor.Loop(Motor.Of(this), false)); growl ??= Sfx.Loop(this, Motor.Loop(Motor.Of(this), true)); } else if (IsBoat) engine ??= Sfx.Loop(this, Sfx.EngineLoop); }
+        public void TakeWheel() { if (Fallen) Raise(); float s = Rail != null ? railSpeed : 0; Rail = Lost = null; Loose(righting <= 0, s); PlayerDriven = true; Throttle = Steer = BrakeInput = 0; Crew(-1); Stick = Lift = 0; Trigger = false; if (!IsAir && !IsBoat) { engine ??= Sfx.Loop(this, Motor.Layer(Motor.Of(this), 0).W, Sfx.Engines); growl ??= Sfx.Loop(this, Motor.Layer(Motor.Of(this), 1).W, Sfx.Engines); } else if (IsBoat) engine ??= Sfx.Loop(this, Sfx.Real("boat", () => Sfx.EngineLoop), Sfx.Engines); }
         public void Release() { PlayerDriven = false; Throttle = Steer = Stick = Lift = 0; Trigger = false; Handbrake = false; BrakeInput = 1; gas = 0; if (engine != null) Sfx.Volume(engine, 0); if (growl != null) Sfx.Volume(growl, 0); push = 0; SetInterior(false); }
         /// <summary>Peur du conducteur (s) : il file. Feu à bord : compte à rebours avant l'explosion.</summary>
         public float Scared, Burn; public bool Charred;
@@ -161,7 +161,7 @@ namespace MarlowBay
         }
         public void SetSiren(bool on, bool loud = true)
         {
-            if (on && siren == null) { siren = new AudioStreamPlayer3D { Stream = Sfx.Siren, MaxDistance = 140, UnitSize = 14, VolumeDb = -6 }; AddChild(siren); OmniLight3D L(float x, Color c) { var l = new OmniLight3D { LightColor = c, OmniRange = 11, LightEnergy = 4, Position = new Vector3(x, Spec.Height + .5f, 0) }; visual.AddChild(l); return l; } red = L(-.4f, Colors.Red); blue = L(.4f, new Color(.2f, .4f, 1)); }
+            if (on && siren == null) { siren = new AudioStreamPlayer3D { Bus = Sfx.Effects, Stream = Sfx.Siren, MaxDistance = 140, UnitSize = 14, VolumeDb = -6 }; AddChild(siren); OmniLight3D L(float x, Color c) { var l = new OmniLight3D { LightColor = c, OmniRange = 11, LightEnergy = 4, Position = new Vector3(x, Spec.Height + .5f, 0) }; visual.AddChild(l); return l; } red = L(-.4f, Colors.Red); blue = L(.4f, new Color(.2f, .4f, 1)); }
             if (siren == null) return; if ((on && loud) != siren.Playing) { if (on && loud) siren.Play(); else siren.Stop(); } bool f = Time.GetTicksMsec() / 166 % 2 == 0; red.Visible = on && f; blue.Visible = on && !f;
         }
         /// <summary>Les jantes ne sont décorées que d'un côté : celles de gauche sont retournées.</summary>

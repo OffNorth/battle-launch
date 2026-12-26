@@ -7,7 +7,7 @@ using MarlowBay.Core;
 namespace MarlowBay
 {
     /// <summary>Ce que le joueur peut faire sur ordinateur. L'ordre est enregistré : ajouter seulement à la fin.</summary>
-    public enum Act { Forward, Back, Left, Right, Run, Jump, Fire, Aim, Swap, Reload, Gas, Brake, SteerLeft, SteerRight, Handbrake, Slide, Up, Down, Cannon, Use, View, Map, Phone, Say }
+    public enum Act { Forward, Back, Left, Right, Run, Jump, Fire, Aim, Swap, Reload, Gas, Brake, SteerLeft, SteerRight, Handbrake, Slide, Up, Down, Cannon, Use, View, Map, Phone, Say, Bite, Lay, Radio }
 
     /// <summary>Touches choisies par le joueur : deux au clavier ou à la souris, deux à la manette, par action.
     /// Codes : touche physique (positif), bouton de souris (négatif, molette = -4) ; manette : 1 + bouton, ou 100 + axe d'une gâchette ; 0 : rien.</summary>
@@ -23,7 +23,8 @@ namespace MarlowBay
             new(Act.Gas, When.Car, "Gas", true, K(Key.W), K(Key.Up), RT, 0), new(Act.Brake, When.Car, "Brake, reverse", true, K(Key.S), K(Key.Down), LT, 0), new(Act.SteerLeft, When.Car, "Steer left", true, K(Key.A), K(Key.Left), 0, 0), new(Act.SteerRight, When.Car, "Steer right", true, K(Key.D), K(Key.Right), 0, 0),
             new(Act.Handbrake, When.Car, "Handbrake, drift", true, K(Key.Space), 0, J(JoyButton.A), J(JoyButton.RightShoulder)), new(Act.Slide, When.Car, "Slide or grip", false, K(Key.G), 0, J(JoyButton.Y), 0),
             new(Act.Up, When.Air, "Climb, power", true, K(Key.Space), 0, RT, 0), new(Act.Down, When.Air, "Descend, slow", true, K(Key.Shift), 0, LT, 0), new(Act.Cannon, When.Air, "Cannon", true, -1, K(Key.F), J(JoyButton.RightShoulder), 0),
-            new(Act.Use, When.Always, "Use, get in, talk", false, K(Key.E), 0, J(JoyButton.X), 0), new(Act.View, When.Always, "Change view", false, K(Key.V), 0, J(JoyButton.RightStick), 0), new(Act.Map, When.Always, "Map", false, K(Key.M), 0, J(JoyButton.Back), 0), new(Act.Phone, When.Always, "Phone", false, K(Key.Tab), 0, J(JoyButton.DpadDown), 0), new(Act.Say, When.Always, "Talk to players", false, K(Key.T), 0, J(JoyButton.DpadUp), 0) };
+            new(Act.Use, When.Always, "Use, get in, talk", false, K(Key.E), 0, J(JoyButton.X), 0), new(Act.View, When.Always, "Change view", false, K(Key.V), 0, J(JoyButton.RightStick), 0), new(Act.Map, When.Always, "Map", false, K(Key.M), 0, J(JoyButton.Back), 0), new(Act.Phone, When.Always, "Phone", false, K(Key.Tab), 0, J(JoyButton.DpadDown), 0), new(Act.Say, When.Always, "Talk to players", false, K(Key.T), 0, J(JoyButton.DpadUp), 0),
+            new(Act.Bite, When.Foot, "Eat or drink", false, K(Key.C), 0, J(JoyButton.DpadLeft), 0), new(Act.Lay, When.Foot, "Put down", false, K(Key.X), 0, J(JoyButton.DpadRight), 0), new(Act.Radio, When.Car, "Radio station", false, K(Key.N), 0, J(JoyButton.DpadRight), 0) };
         readonly int[] v = All.SelectMany(i => new[] { i.K1, i.K2, i.P1, i.P2 }).ToArray(); public int this[Act a, int slot] => v[(int)a * Slots + slot];
 
         /// <summary>Relit la sauvegarde ; une valeur absurde laisse la touche d'origine.</summary>

@@ -38,15 +38,20 @@ namespace MarlowBay
         ArrayMesh Seated(int look, bool wheel, bool law)
         {
             int car = Array.IndexOf(Catalog.Vehicles, Spec), key = look + (wheel ? 2000 + car * 20 : 100) + (law ? 200 : 0); if (crews.TryGetValue(key, out var m)) return m;
-            return crews[key] = People.Statue(Human.Stranger(wheel ? look * 7 + car : look, law), wheel ? "drive" : look % 3 == 0 ? "sittalk" : "sit", .4f + look * .37f, 2, Vector3.Zero, Hips, wheel ? Hands : LowSeat ? new People.Hold { Stretch = .55f } : null);
+            return crews[key] = People.Statue(Human.Stranger(wheel ? look * 7 + car : look, law), wheel ? "drive" : look % 3 == 0 ? "sittalk" : "sit", .4f + look * .37f, 2, Vector3.Zero, Hips, wheel ? Hands : new People.Hold { Stretch = LowSeat ? .55f : 0, Deck = Legroom.y, Front = Legroom.z });
         }
+        /// <summary>Hauteur du plancher et distance de la cloison avant, depuis le siège avant.</summary>
+        (float y, float z) Legroom { get { var s = Seat.Position; var (y, z) = Spec.Class switch { VehicleClass.Helicopter => Spec.Armed ? (1.03f, 4.4f) : (.75f, 1.8f), VehicleClass.Plane => Spec.Armed ? (1.45f, 4.1f) : (.93f, 1.7f), VehicleClass.Bus => (.92f, Spec.Length * .5f - .3f), _ => decks.TryGetValue(Spec.Id, out var d) ? d : (-9f, 9f) }; return y < -8 ? (-9, 9) : (y - s.Y, z + s.Z); } }
+        readonly People.Hold[] rests = new People.Hold[8]; internal Mesh Skin3 => body?.Mesh;
+        /// <summary>Tenue d'un passager : assis à l'arrière (`back`), les pieds restent derrière le siège avant.</summary>
+        public People.Hold Legs(int k) { if (IsBike) return Mates.Waist; var rest = rests[k & 7] ??= new(); var (y, z) = Legroom; bool back = k > 0 || Spec.Class == VehicleClass.Bus; rest.Deck = y; rest.Front = back ? .62f : z; rest.Stretch = LowSeat && !back ? .55f : 0; return y > -9 || LowSeat ? rest : null; }
         readonly People.Hold hands = new(); bool LowSeat => Spec.Class is VehicleClass.Buggy or VehicleClass.Boat or VehicleClass.Classic or VehicleClass.Super;
         /// <summary>Où sont les mains du conducteur, dans le repère du siège ; suit le volant ou le guidon.</summary>
         public People.Hold Hands
         {
             get
             {
-                if (!Art.Rich) return null; var s = Seat.Position; if (Bike) { float q = Spec.Length / 2.1f, e = Spec.Id == "wasp" ? .985f : .983f; hands.Lean = Spec.Id == "wasp" ? .42f : .12f; foreach (int i in Kit.Both) { var g = new Vector3(i * .31f, e + .035f, -.305f * q + .07f).Rotated(Vector3.Up, -Mathf.DegToRad(steerNow * .5f)) - s; if (i < 0) hands.L = g; else hands.R = g; } return hands; }
+                var s = Seat.Position; if (!Bike) (hands.Deck, hands.Front) = Legroom; if (IsAir) { bool yoke = Spec.Class == VehicleClass.Plane && !Spec.Armed; hands.R = yoke ? new Vector3(.13f, 1.38f, -.56f) : new Vector3(.05f, 1.22f, -.36f); hands.L = yoke ? new Vector3(-.13f, 1.38f, -.56f) : new Vector3(-.26f, 1.08f, -.26f); return hands; } if (!Art.Rich) return null; if (Bike) { float q = Spec.Length / 2.1f, e = Spec.Id == "wasp" ? .985f : .983f; hands.Lean = Spec.Id == "wasp" ? .42f : .12f; foreach (int i in Kit.Both) { var g = new Vector3(i * .31f, e + .035f, -.305f * q + .07f).Rotated(Vector3.Up, -Mathf.DegToRad(steerNow * .5f)) - s; if (i < 0) hands.L = g; else hands.R = g; } return hands; }
                 if (!helms.TryGetValue(Spec.Id, out var h)) return null; hands.Stretch = LowSeat ? .55f : 0; var b = new Basis(Vector3.Right, -h.Tilt) * new Basis(Vector3.Back, -Mathf.DegToRad(Mathf.Clamp(steerNow * 4, -50, 50))); float r = h.Mesh.GetAabb().Size.X * .5f; foreach (int i in Kit.Both) { var g = h.At + b * new Vector3(i * r * .97f, r * .22f, .01f) + new Vector3(-i * .01f, -.02f, .075f) - s; if (i < 0) hands.L = g; else hands.R = g; } return hands;
             }
         }

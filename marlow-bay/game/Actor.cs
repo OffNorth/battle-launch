@@ -21,7 +21,7 @@ namespace MarlowBay
         {
             var a = new Actor { g = g, Name = "Actor", seed = seed, Law = law, Who = who, Brave = who != null ? who.Traits.Courage > .62f : seed % 5 < 2 }; g.Population.AddChild(a); a.Look = Human.Create(a); a.Dress(); return a;
         }
-        public void Dress() { if (Who != null) Look.Wear(Who); else if (soldier) Look.WearSoldier(seed); else if (spot?.Work is { } job && job != Job.Officer) Look.WearJob(seed, job); else if (spot?.Work == Job.Officer) Look.WearRandom(seed, true); else Look.WearRandom(seed, Law); }
+        public bool Bather; MeshInstance3D towel; public void Dress() { if (Bather) Look.WearBather(seed); else if (Who != null) Look.Wear(Who); else if (soldier) Look.WearSoldier(seed); else if (spot?.Work is { } job && job != Job.Officer) Look.WearJob(seed, job); else if (spot?.Work == Job.Officer) Look.WearRandom(seed, true); else Look.WearRandom(seed, Law); }
         static readonly string[] Shouts = { "Hey! What are you doing?!", "Let go of me!", "Whoa! Hey!", "Get off!" }, Angry = { "That's my car! Come back here!", "I'm calling the constables!", "You won't get far with it!" }, Afraid = { "Take it! Just take it!", "Please don't hurt me!", "Help! Somebody!" };
         public void Say(string s)
         {
@@ -55,7 +55,7 @@ namespace MarlowBay
         string Pick(string[] l) => l[(seed + (int)(age * 3)) % l.Length];
         /// <summary>Un habitant suivi par Society reprend sa vie à l'endroit où il se trouve.</summary>
         void Drop() { if (Who == null) return; var c = Who; Who = null; g.Population.Resume(c, GlobalTransform, danger, 0); Finished = true; }
-        public void Scare(Vector3 at, float time) { if (mode is Mode.Protest or Mode.Call or Mode.Stay) { Look.Act = null; Look.Watch = null; age = 0; mode = Mode.Flee; t = 0; danger = at; Say(Pick(Afraid)); } }
+        public void Scare(Vector3 at, float time) { if (mode is Mode.Protest or Mode.Call or Mode.Stay) { Look.Act = null; Look.Watch = null; Look.Pose = Pose.Move; towel?.QueueFree(); towel = null; age = 0; mode = Mode.Flee; t = 0; danger = at; Say(Pick(Afraid)); } }
         public void Tick(float dt)
         {
             if (Finished) return; if (Look.Limp) { Look.Tumble(this, dt); t = age = 0; if (P2.Distance(Pos, g.Player.Pos) > 160) Finished = true; return; } age += dt; t += dt; if (sayT > 0 && (sayT -= dt) <= 0) bubble.Visible = false; Look.Speaking = sayT > .4f; Look.Speed = 0;

@@ -21,7 +21,7 @@ namespace MarlowBay
         }
         public void Bind(Citizen c, Game g)
         {
-            Who = c; c.Embodied = true; flee = down = talk = call = sayT = 0; helping = null; greeted = false; patience = 0; murmur = 1 + c.Id % 7; reply = c.MetBy >= 0; heard = c.SayId; bubble.Visible = false; Reset2(); look.Wear(c); look.Pose = Pose.Move; var p = Stand(c, g, out _, out _); GlobalPosition = U.V(p, U.GroundY(p)); Note(); bubble.Position = Vector3.Up * (1.98f * look.Scale.Y + c.Id % 4 * .2f); ResetPhysicsInterpolation(); Visible = true;
+            Who = c; c.Embodied = true; flee = down = talk = call = sayT = 0; helping = null; greeted = false; patience = 0; murmur = 1 + c.Id % 7; reply = c.MetBy >= 0; heard = c.SayId; bubble.Visible = false; Reset2(); sunning = Human.Sunning(c); look.Wear(c); look.Pose = Pose.Move; var p = Stand(c, g, out _, out _); GlobalPosition = U.V(p, U.GroundY(p)); Note(); bubble.Position = Vector3.Up * (1.98f * look.Scale.Y + c.Id % 4 * .2f); ResetPhysicsInterpolation(); Visible = true;
             bool pet = c.Id % 8 == 3 && c.Now != Activity.Work; if (pet && dog == null) { dog = new MeshInstance3D { TopLevel = true, VisibilityRangeEnd = 90 }; AddChild(dog); } if (dog != null) { dog.Visible = pet; if (pet) { dogs ??= new[] { Dog(0x8A5A34), Dog(0x2A2522), Dog(0xD8C7A0) }; dog.Mesh = dogs[c.Id / 8 % 3]; dog.GlobalPosition = GlobalPosition; dog.ResetPhysicsInterpolation(); } }
         }
         public static void Forget() => dogs = brollies = null;
@@ -82,8 +82,10 @@ namespace MarlowBay
         {
             var r = Who.Route; if (r.Next is not { Foot: true } m || r.Gap(m) is < 0 or > 1.1f || m.Index + 1 >= r.Points.Count) return false; if (m.Node.Kind == NodeKind.Lights) return Routes.Light(m.Node, m.Arm, g.LightTime) != 0; return g.Population.Coming((r.Points[m.Index] + r.Points[m.Index + 1]) * .5f);
         }
+        bool sunning;
         public void Tick(float dt, Game g)
         {
+            if (Who != null && sunning != Human.Sunning(Who) && (GlobalPosition.DistanceTo(g.Player.GlobalPosition) > 9 || !g.Cam.IsPositionInFrustum(GlobalPosition + Vector3.Up))) { sunning = !sunning; look.Wear(Who); } /* il se change en s'installant sur le sable, ou en repartant */
             if (sayT > 0 && (sayT -= dt) <= 0) bubble.Visible = false; if (heard != Who.SayId) { heard = Who.SayId; if (sayT <= 0 && down <= 0) Say(Who.Say); }
             if ((murmur -= dt) <= 0) { bool pair = look.Pose == Pose.Talk; murmur = pair ? 5.5f + Who.Id % 4 : 16 + Who.Id % 13; reply = !reply; if (!Busy && sayT <= 0 && Who.Hold == 0 && GlobalPosition.DistanceTo(g.Player.GlobalPosition) < 14) Say(g.Society.Line(Who, pair && reply)); }
             Vector3 pos = GlobalPosition, dir = Vector3.Zero, me = g.Player.GlobalPosition; float speed = 0; if (look.Limp) { look.Tumble(this, dt); down = Mathf.Max(down, 3); return; } if (down > 0) { down -= dt; look.Pose = Pose.Down; look.Speed = 0; if (down <= 0) { Say("I need a doctor..."); Who.Doing = null; if (!Who.Travelling) g.Society.Think(Who); } return; }

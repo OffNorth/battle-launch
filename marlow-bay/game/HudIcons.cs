@@ -71,6 +71,13 @@ namespace MarlowBay
                 case "phone": Line(-.45f, -.85f, .45f, -.85f, .45f, .85f, -.45f, .85f, -.45f, -.85f); Line(-.12f, .62f, .12f, .62f); break;
                 case "home": Line(-.8f, .05f, 0, -.7f, .8f, .05f); Line(-.55f, -.1f, -.55f, .7f, .55f, .7f, .55f, -.1f); break;
                 case "sound": Fill(-.75f, -.25f, -.4f, -.25f, 0, -.6f, 0, .6f, -.4f, .25f, -.75f, .25f); Ring(.05f, 0, .4f, -50, 50); Ring(.05f, 0, .72f, -50, 50); break;
+                case "drink": Line(-.5f, -.55f, -.36f, .75f, .36f, .75f, .5f, -.55f, -.5f, -.55f); Line(-.44f, -.1f, .44f, -.1f); Line(.1f, -.55f, .3f, -.95f); break;
+                case "eat": Line(-.45f, -.8f, -.45f, .85f); Line(-.72f, -.8f, -.72f, -.3f, -.18f, -.3f, -.18f, -.8f); Line(.45f, .85f, .45f, -.8f, .22f, -.5f, .22f, .05f, .45f, .1f); break;
+                case "put down": Line(-.8f, .75f, .8f, .75f); Line(0, -.8f, 0, .4f); Line(-.38f, .05f, 0, .42f, .38f, .05f); break;
+                case "stop": Fill(-.55f, -.55f, .55f, -.55f, .55f, .55f, -.55f, .55f); break;
+                case "music": Dot(-.45f, .5f, .28f); Dot(.45f, .35f, .28f); Line(-.2f, .5f, -.2f, -.65f, .7f, -.8f, .7f, .35f); break;
+                case "radio": Box(-.8f, -.3f, .8f, .7f); Line(-.5f, -.3f, .55f, -.85f); Ring(-.35f, .2f, .27f); Line(.15f, 0, .6f, 0); Line(.15f, .38f, .6f, .38f); break;
+                case "shirt": Line(-.3f, -.7f, -.85f, -.35f, -.65f, .05f, -.45f, -.05f, -.45f, .75f, .45f, .75f, .45f, -.05f, .65f, .05f, .85f, -.35f, .3f, -.7f, 0, -.45f, -.3f, -.7f); break;
                 case "gun": Fill(-.85f, -.45f, .85f, -.45f, .85f, -.08f, -.85f, -.08f); Fill(-.8f, -.1f, -.3f, -.1f, -.48f, .72f, -.92f, .72f); Ring(-.12f, -.02f, .26f, 0, 150); break;
                 case "fire": Fill(-.32f, -.2f, .32f, -.2f, .32f, .8f, -.32f, .8f); Fill(-.32f, -.3f, -.22f, -.66f, 0, -.9f, .22f, -.66f, .32f, -.3f); break;
                 case "aim": Ring(0, 0, .58f); foreach (var (x, y) in new[] { (0f, -1f), (0f, 1f), (-1f, 0f), (1f, 0f) }) Line(x * .35f, y * .35f, x * .88f, y * .88f); Dot(0, 0, .08f); break;

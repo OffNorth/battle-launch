@@ -5,7 +5,7 @@
 Jeu 3D en monde ouvert pour **Android**, **iOS** et **PC Windows**, qui jouent ensemble en ligne : une ville en bord de mer où l'on se promène, conduit, vole,
 travaille et s'attire des ennuis. Tout est original : ville, personnages, véhicules, marques, histoire et sons.
 
-Version 0.11.0 · Godot 4.5 .NET (C#) · seul hors ligne ou jusqu'à 8 joueurs, sans compte, sans publicité.
+Version 0.12.0 · Godot 4.5 .NET (C#) · seul hors ligne ou jusqu'à 8 joueurs, sans compte, sans publicité.
 
 ![Jet sur la piste de Fort Petrel](docs/jet.jpg)
 
@@ -31,6 +31,13 @@ Version 0.11.0 · Godot 4.5 .NET (C#) · seul hors ligne ou jusqu'à 8 joueurs, 
 - **Un circuit et un terrain de motocross** : courses contre cinq pilotes ou contre la montre, avec sortie d'autoroute dédiée. Un port à conteneurs, une marina et une fête foraine.
 - **Une conduite pensée pour le doigt** : une aide, que l'on peut couper, suit la route et ralentit avant les virages trop serrés.
 - **Des passants qui réagissent** : ils sautent de côté, lèvent les mains, s'attroupent, sortent leur parapluie.
+- **De vrais bruits de véhicules**, enregistrés sur de vraies machines, six radios de musique originale et un réglage pour chaque famille de sons.
+- **Des chocs qui poussent** : voitures et motos se déplacent, les pilotes tombent ; on peut sauter en marche et rouler à plusieurs, à deux sur une moto.
+- **Pearl Cay**, l'île riche à l'est, avec ses villas à piscine, et **Rustwater**, la ville pauvre derrière la montagne.
+- **Des immeubles à ascenseur** : hall, toit et hélicoptère sur l'aire.
+- **Une carte qui se zoome**, avec banques, boutiques, casino et armureries, et un taxi vers n'importe quel point.
+- **Plage et piscines** : maillots de bain pour les baigneurs et pour le joueur.
+- **Densité des piétons et des voitures réglable**, touches du PC entièrement modifiables.
 - **Des gestes issus de vraies captures de mouvement** : on saute, on roule après une grande chute, on se penche dans les virages, les pieds suivent la pente.
 - **Missions, petits boulots, magasins, logements, jour, nuit et météo.**
 - **Six niveaux de graphismes**, de Potato à Cinematic, et un réglage automatique qui cherche le plus beau niveau que l'appareil tient.
@@ -57,7 +64,7 @@ Sideloadly ou AltStore (gratuit, à refaire tous les 7 jours). Les étapes sont 
 | Face à la police | S'arrêter et attendre pour un contrôle ; GIVE UP pour se rendre. |
 | En voiture | Volant au pouce, flèches ou inclinaison (Menu > Settings > Steering). GAS, BRAKE, DRIFT, VIEW, EXIT. |
 | En hélicoptère | UP et DOWN pour l'altitude, rond de gauche pour avancer et tourner. |
-| Sur PC | Clavier et souris, ou manette : tout est écrit dans Settings > Controls. |
+| Sur PC | Clavier et souris, ou manette : tout se lit et se change dans Settings > Controls. |
 | En avion | GAS, puis rond vers l'arrière pour décoller. Vers l'avant pour piquer, sur les côtés pour virer. |
 
 ## Jouer à plusieurs

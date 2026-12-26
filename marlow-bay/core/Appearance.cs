@@ -18,13 +18,13 @@ namespace MarlowBay.Core
         static Item[] L(params object[] a) { var r = new Item[a.Length / 2]; for (int i = 0; i < r.Length; i++) r[i] = new Item((string)a[i * 2], (int)a[i * 2 + 1]); return r; }
         static Row R(Trait t, string tab, string name, Item[] items) => new Row { Id = t, Tab = tab, Name = name, Items = items }; static Row T(Trait t, string tab, string name, int[] tones) => new Row { Id = t, Tab = tab, Name = name, Tones = tones };
         /// <summary>Pièces du modèle pour chaque coiffure et chaque vêtement (assets/people.bin).</summary>
-        public static readonly string[] HairParts = { null, "short01", "short02", "short03", "short04", "bob01", "bob02", "long01", "ponytail01", "braid01", "afro01" }, WearParts = { "tee", "shirt", "stripe", "sweat", "jacket", "suit", "work", "shorts", "skirt", "sport" };
+        public static readonly string[] HairParts = { null, "short01", "short02", "short03", "short04", "bob01", "bob02", "long01", "ponytail01", "braid01", "afro01" }, WearParts = { "tee", "shirt", "stripe", "sweat", "jacket", "suit", "work", "shorts", "skirt", "sport", "trunks", "swimsuit", "bikini" };
         public static readonly Row[] Rows =
         {
             R(Trait.Sex, "Body", "Body type", L("Man", 0, "Woman", 0)), R(Trait.Build, "Body", "Build", L("Slim", 0, "Average", 0, "Strong", 0, "Heavy", 0)), R(Trait.Height, "Body", "Height", L("Short", 0, "Below average", 0, "Average", 0, "Tall", 0, "Very tall", 0)), R(Trait.Shoulders, "Body", "Shoulders", L("Narrow", 0, "Medium", 0, "Broad", 0)), R(Trait.Legroom, "Body", "Legs", L("Short", 0, "Medium", 0, "Long", 0)),
             R(Trait.Face, "Face", "Face", L("Face one", 0, "Face two", 0, "Face three", 0)), R(Trait.Age, "Face", "Age", L("Young", 0, "Middle aged", 0, "Older", 0)), T(Trait.Skin, "Face", "Skin", Skins), R(Trait.Eyes, "Face", "Eyes", L("Brown", 0, "Hazel", 0, "Blue", 0, "Green", 0)),
             R(Trait.Hair, "Hair", "Haircut", L("Shaved", 20, "Crew cut", 25, "Side part", 25, "Tousled", 30, "Swept back", 30, "Bob", 35, "Short bob", 35, "Long", 35, "Ponytail", 30, "Braid", 45, "Afro", 40)), T(Trait.HairTone, "Hair", "Hair colour", HairTones), R(Trait.Beard, "Hair", "Beard", L("Clean shaven", 10, "Stubble", 10, "Short beard", 15, "Full beard", 15)),
-            R(Trait.Wear, "Clothes", "Outfit", L("T-shirt", 40, "Shirt", 90, "Striped top", 70, "Sweatshirt", 110, "Jacket", 320, "Suit", 1600, "Overalls", 240, "Shorts", 60, "Skirt", 90, "Sports kit", 120)), R(Trait.Print, "Clothes", "Print", L("Plain", 0, "Bay sun", 30, "Chest band", 30, "Checks", 30, "Sailor", 30)), T(Trait.Top, "Clothes", "Top colour", Cloth), T(Trait.Legs, "Clothes", "Trouser colour", Cloth), T(Trait.Shoes, "Clothes", "Shoe colour", Cloth),
+            R(Trait.Wear, "Clothes", "Outfit", L("T-shirt", 40, "Shirt", 90, "Striped top", 70, "Sweatshirt", 110, "Jacket", 320, "Suit", 1600, "Overalls", 240, "Shorts", 60, "Skirt", 90, "Sports kit", 120, "Swim trunks", 35, "Swimsuit", 55, "Bikini", 55)), R(Trait.Print, "Clothes", "Print", L("Plain", 0, "Bay sun", 30, "Chest band", 30, "Checks", 30, "Sailor", 30)), T(Trait.Top, "Clothes", "Top colour", Cloth), T(Trait.Legs, "Clothes", "Trouser colour", Cloth), T(Trait.Shoes, "Clothes", "Shoe colour", Cloth),
             R(Trait.Hat, "Extras", "Hat", L("None", 0, "Cap", 45, "Fedora", 140)), T(Trait.HatTone, "Extras", "Hat colour", Cloth), R(Trait.Glasses, "Extras", "Glasses", L("None", 0, "Glasses", 60, "Sunglasses", 120)), R(Trait.Bag, "Extras", "Bag", L("None", 0, "Shoulder bag", 80, "Backpack", 150)), T(Trait.BagTone, "Extras", "Bag colour", Cloth), R(Trait.Watch, "Extras", "Watch", L("None", 0, "Steel watch", 350, "Gold watch", 4200, "Sports watch", 160)), R(Trait.Tattoo, "Extras", "Tattoo", L("None", 0, "Waves", 400, "Bands", 250, "Vines", 450)),
         };
         public const int Count = 24;
@@ -33,7 +33,7 @@ namespace MarlowBay.Core
         /// <summary>Un choix n'est proposé que s'il se voit : pas de barbe sans homme, pas de jupe sur le modèle homme, une coiffure afro sans chapeau.</summary>
         public static bool Fits(List<int> m, Trait t, int v) => t switch
         {
-            Trait.Beard => Get(m, Trait.Sex) == 0, Trait.Wear => Get(m, Trait.Sex) == 1 ? v != 2 : v != 8 && v != 9, Trait.HatTone => Get(m, Trait.Hat) > 0, Trait.BagTone => Get(m, Trait.Bag) > 0, Trait.HairTone => Get(m, Trait.Hair) > 0 || Get(m, Trait.Beard) > 0,
+            Trait.Beard => Get(m, Trait.Sex) == 0, Trait.Wear => Get(m, Trait.Sex) == 1 ? v is not (2 or 10) : v is not (8 or 9 or 11 or 12), Trait.HatTone => Get(m, Trait.Hat) > 0, Trait.BagTone => Get(m, Trait.Bag) > 0, Trait.HairTone => Get(m, Trait.Hair) > 0 || Get(m, Trait.Beard) > 0,
             Trait.Print => v == 0 || WearParts[Get(m, Trait.Wear)] is "tee" or "sweat" or "shorts" or "shirt", _ => true
         };
         /// <summary>Remet une liste (sauvegarde abîmée, joueur distant) dans les choix permis.</summary>
@@ -53,7 +53,7 @@ namespace MarlowBay.Core
         /// <summary>Tenue complète toute faite.</summary>
         public static void Dress(List<int> m, OutfitSpec o)
         {
-            void S(Trait t, int v) => m[(int)t] = v; bool f = m[0] == 1; S(Trait.Wear, o.Id switch { "suit" or "gala" => 5, "dock" => 6, "courier" or "leather" or "ranger" => 4, "track" => 3, "linen" => f ? 1 : 2, _ => 0 }); S(Trait.Print, o.Id == "surf" ? 1 : 0); S(Trait.Top, Near(Cloth, o.Top)); S(Trait.Legs, Near(Cloth, o.Legs)); S(Trait.Shoes, Near(Cloth, o.Shoes)); S(Trait.Hat, o.Hat < 0 ? 0 : o.Id is "linen" or "ranger" ? 2 : 1); if (o.Hat >= 0) S(Trait.HatTone, Near(Cloth, o.Hat));
+            void S(Trait t, int v) => m[(int)t] = v; bool f = m[0] == 1; S(Trait.Wear, o.Id switch { "suit" or "gala" => 5, "dock" => 6, "courier" or "leather" or "ranger" => 4, "track" => 3, "linen" => f ? 1 : 2, "swim" => f ? 11 : 10, _ => 0 }); S(Trait.Print, o.Id == "surf" ? 1 : 0); S(Trait.Top, Near(Cloth, o.Top)); S(Trait.Legs, Near(Cloth, o.Legs)); S(Trait.Shoes, Near(Cloth, o.Shoes)); S(Trait.Hat, o.Hat < 0 ? 0 : o.Id is "linen" or "ranger" ? 2 : 1); if (o.Hat >= 0) S(Trait.HatTone, Near(Cloth, o.Hat));
         }
         /// <summary>Prix des changements : ce que l'on a déjà acheté, et les couleurs, sont gratuits.</summary>
         public static int Cost(List<int> was, List<int> now, List<int> owned) { int t = 0; foreach (var r in Rows) if (r.Tones == null) { int v = now[(int)r.Id]; if (v != was[(int)r.Id] && !Owns(owned, r.Id, v)) t += r.Items[v].Price; } return t; }

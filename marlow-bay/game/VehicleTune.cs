@@ -62,18 +62,21 @@ namespace MarlowBay
         {
             if (Tune.Turbo <= 0) return 1; bool on = gas > .35f && Revs > .3f; float was = spool; spool = Mathf.MoveToward(spool, on ? 1 : 0, dt * (on ? Tune.Turbo > .2f ? .85f : 1.7f : 2.6f)); if (!on && was > .55f && gas < .1f && pop <= -.5f && PlayerDriven) pop = .5f; return 1 + Tune.Turbo * spool;
         }
-        float push;
+        float push, rpm = 900; AudioStreamPlayer scream; /// <summary>Pour les essais : régime entendu, tours par minute.</summary>
+        public float Heard => rpm;
         /// <summary>Le moteur du joueur : la boucle douce et la boucle en charge se relaient selon l'accélérateur, au vrai régime.</summary>
         void Voice(float dt)
         {
-            if (engine == null) return; if (growl == null) { engine.PitchScale = Mathf.Max(.1f, Mathf.Lerp(engine.PitchScale, Health <= 0 ? .1f : .55f + Revs * 1.55f, U.Exp(14, dt))); Sfx.Volume(engine, Health <= 0 ? 0 : .17f + Mathf.Abs(gas) * .16f + Revs * .07f); return; }
-            var k = Motor.Of(this); if (engine.Stream != Motor.Loop(k, false)) { engine.Stream = Motor.Loop(k, false); growl.Stream = Motor.Loop(k, true); engine.Play(); growl.Play(); } push = Mathf.Lerp(push, Health <= 0 ? 0 : Mathf.Clamp(Mathf.Abs(gas), 0, 1), U.Exp(gas > push ? 13 : 7, dt)); float pitch = Mathf.Max(.1f, Mathf.Lerp(engine.PitchScale, Health <= 0 ? .1f : Motor.Rpm(k, Mathf.Clamp(Revs, 0, 1.05f)) / Motor.Written, U.Exp(15, dt))), loud = Health <= 0 ? 0 : .3f + Revs * .16f + (Got(Part.Exhaust) > 0 ? .1f : 0); engine.PitchScale = growl.PitchScale = pitch; Sfx.Volume(engine, loud * Mathf.Sqrt(1 - push) * .8f); Sfx.Volume(growl, loud * Mathf.Sqrt(push) * 1.05f);
+            if (engine == null) return; if (growl == null) { engine.PitchScale = Mathf.Max(.1f, Mathf.Lerp(engine.PitchScale, Health <= 0 ? .1f : .45f + Revs * .65f, U.Exp(14, dt))); Sfx.Volume(engine, Health <= 0 ? 0 : .17f + Mathf.Abs(gas) * .16f + Revs * .07f); return; }
+            var k = Motor.Of(this); var (w0, r0) = Motor.Layer(k, 0); var (w1, r1) = Motor.Layer(k, 1); var (w2, r2) = Motor.Layer(k, 2); scream ??= Sfx.Loop(this, w2, Sfx.Engines); if (engine.Stream != w0) { engine.Stream = w0; growl.Stream = w1; scream.Stream = w2; engine.Play(); growl.Play(); scream.Play(); }
+            push = Mathf.Lerp(push, Health <= 0 ? 0 : Mathf.Clamp(Mathf.Abs(gas), 0, 1), U.Exp(gas > push ? 13 : 7, dt)); rpm = Mathf.Lerp(rpm, Health <= 0 ? 60 : Motor.Rpm(k, Mathf.Clamp(Revs, 0, 1.05f)), U.Exp(15, dt)); float loud = Health <= 0 ? 0 : .3f + Revs * .16f + (Got(Part.Exhaust) > 0 ? .1f : 0), high = Motor.High(rpm); engine.PitchScale = Mathf.Max(.1f, rpm / r0); growl.PitchScale = Mathf.Max(.1f, rpm / r1); scream.PitchScale = Mathf.Max(.1f, rpm / r2);
+            float low = Mathf.Sqrt(1 - high); Sfx.Volume(engine, loud * Mathf.Sqrt(1 - push) * .85f * low); Sfx.Volume(growl, loud * Mathf.Sqrt(push) * low); Sfx.Volume(scream, loud * Mathf.Sqrt(high) * (.5f + push * .5f));
         }
         void Pops(float dt)
         {
             if (pop > -.5f) { if (pop > .499f) { Sfx.Play(Sfx.BlowOff, .5f, .95f + GD.Randf() * .1f); if (Got(Part.Exhaust) > 0 || Tune.Turbo > .2f) Sfx.Play(Sfx.Pop, .45f, .9f + GD.Randf() * .3f); } pop -= dt; }
             if (flame != null) flame.Visible = pop > .30f && (int)(pop * 28) % 2 == 0 && (Got(Part.Exhaust) > 0 || Tune.Turbo > .2f);
-            float w = PlayerDriven && Tune.Turbo > 0 ? spool * Mathf.Clamp(Revs, 0, 1) * (Tune.Turbo > .2f ? .10f : .06f) : 0; if (w > .002f && whistle == null) whistle = Sfx.Loop(this, Sfx.Whistle); if (whistle != null) { Sfx.Volume(whistle, w); whistle.PitchScale = .7f + spool * .5f + Revs * .35f; }
+            float w = PlayerDriven && Tune.Turbo > 0 ? spool * Mathf.Clamp(Revs, 0, 1) * (Tune.Turbo > .2f ? .10f : .06f) : 0; if (w > .002f && whistle == null) whistle = Sfx.Loop(this, Sfx.Whistle, Sfx.Engines); if (whistle != null) { Sfx.Volume(whistle, w); whistle.PitchScale = .7f + spool * .5f + Revs * .35f; }
         }
 
         // ---- Pièces ---------------------------------------------------------------
@@ -150,7 +153,7 @@ namespace MarlowBay
     {
         static AudioStreamWav blow, bang, whine;
         /// <summary>Son court, au volume et à la hauteur voulus.</summary>
-        public static void Play(AudioStream s, float v, float pitch = 1) { var g = Game.I; if (g == null || v <= .01f) return; var a = new AudioStreamPlayer { Stream = s, VolumeDb = Mathf.LinearToDb(Mathf.Min(1, v)), PitchScale = pitch }; g.AddChild(a); a.Finished += a.QueueFree; a.Play(); }
+        public static void Play(AudioStream s, float v, float pitch = 1) { var g = Game.I; if (g == null || v <= .01f) return; var a = new AudioStreamPlayer { Stream = s, Bus = Effects, VolumeDb = Mathf.LinearToDb(Mathf.Min(1, v)), PitchScale = pitch }; g.AddChild(a); a.Finished += a.QueueFree; a.Play(); }
         public static AudioStreamWav BlowOff { get { if (blow != null) return blow; float y = 0; return blow = Make(.34f, false, t => { y += (Hiss(t, 9000) - y) * .62f; return y * Mathf.Exp(-t * 9) * (.7f + .3f * Mathf.Sin(t * 210)) * .8f; }); } }
         public static AudioStreamWav Pop { get { if (bang != null) return bang; float y = 0; return bang = Make(.42f, false, t => { y += (Hiss(t, 5000) - y) * .28f; float e = 0; foreach (float a in new[] { 0f, .07f, .16f, .27f }) if (t >= a) e = Mathf.Max(e, Mathf.Exp(-(t - a) * 55) * (1 - a)); return y * e * 1.9f; }); } }
         public static AudioStreamWav Whistle => whine ??= Make(.25f, true, t => .5f * Mathf.Sin(Mathf.Tau * 2200 * t) + .2f * Mathf.Sin(Mathf.Tau * 3312 * t));

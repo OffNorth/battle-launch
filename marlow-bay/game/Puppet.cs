@@ -14,7 +14,7 @@ namespace MarlowBay
         {
             if (!Freeze) Loose(false); var to = new Vector3(s.X, s.Y, s.Z); bool far = GlobalPosition.DistanceTo(to) > 30; GlobalTransform = new Transform3D(new Basis(new Quaternion(s.Qx, s.Qy, s.Qz, s.Qw)), to); if (far) ResetPhysicsInterpolation(); pace = new Vector3(s.Vx, s.Vy, s.Vz); steerNow = s.Steer * 45; purrGas = Mathf.Abs(s.Gas); slowing = s.Has(Mark3.Braking); if (IsAir) Power = Mathf.Clamp(s.Gas, 0, 1);
             if (Mathf.Abs(Health - s.CarHealth) > .6f || s.CarHealth <= 0) { float was = Health; Health = s.CarHealth; if (Health <= 45 && Health < was) Damage(0); else if (Health > 45 && smoke != null) smoke.Emitting = false; } if (IsAir) return;
-            if (purr == null) { purr = new AudioStreamPlayer3D { Stream = Sfx.EngineLoop, MaxDistance = 90, UnitSize = 7, VolumeDb = -80 }; AddChild(purr); purr.Play(); } float gear = Mathf.PosMod(pace.Length() / Spec.TopSpeed * 4.6f, 1); purr.PitchScale = Mathf.Max(.1f, Mathf.Lerp(purr.PitchScale, .8f + gear * 1.1f + purrGas * .3f, .12f)); purr.VolumeDb = Health <= 0 ? -80 : Mathf.LinearToDb(.25f + purrGas * .2f);
+            if (purr == null) { purr = new AudioStreamPlayer3D { Bus = Sfx.Engines, Stream = IsBoat ? Sfx.Real("boat", () => Sfx.EngineLoop) : Motor.Layer(Motor.Of(this), 1).W, MaxDistance = 90, UnitSize = 7, VolumeDb = -80 }; AddChild(purr); purr.Play(); } float gear = Mathf.PosMod(pace.Length() / Spec.TopSpeed * 4.6f, 1); purr.PitchScale = Mathf.Max(.1f, Mathf.Lerp(purr.PitchScale, IsBoat ? .5f + gear * .5f + purrGas * .2f : Motor.Rpm(Motor.Of(this), .1f + gear * .6f + purrGas * .1f) / Motor.Layer(Motor.Of(this), 1).Rpm, .12f)); purr.VolumeDb = Health <= 0 ? -80 : Mathf.LinearToDb(.25f + purrGas * .2f);
         }
         /// <summary>L'autre joueur est descendu : le véhicule redevient un objet de cette ville, prenable par n'importe qui.</summary>
         public void Quit(int who, int id) { Remote = null; TagWho = who; TagId = id; slowing = false; if (purr != null) { purr.QueueFree(); purr = null; } steerNow = 0; BrakeInput = 1; var go = pace; pace = Vector3.Zero; Loose(true); LinearVelocity = before = go; if (Bike && go.Length() > 7) { Remember3(); Tip(GlobalBasis.X, 5); LinearVelocity = go; } /* on ne descend pas d'une moto lancée : son pilote est tombé */ }
@@ -39,7 +39,7 @@ namespace MarlowBay
         /// <summary>Véhicule où l'on se trouve, au volant ou non.</summary>
         public Vehicle Aboard => Car ?? Lift;
         public void Hop(Friend f, int seat) { Lift = f.Car; Pilot = f; LiftSeat = seat; Look.Force = null; shape.Disabled = true; flat = Velocity = Vector3.Zero; }
-        bool Riding() { if (Lift == null) return false; if (!IsInstanceValid(Lift) || Lift.IsQueuedForDeletion() || Lift.Remote != Pilot || Lift.Charred) { Hopoff(); return false; } GlobalTransform = Lift.Place(LiftSeat); Look.Speed = 0; Look.Pose = Pose.Sit; Look.Grip = Lift.IsBike ? Mates.Waist : null; return true; }
+        bool Riding() { if (Lift == null) return false; if (!IsInstanceValid(Lift) || Lift.IsQueuedForDeletion() || Lift.Remote != Pilot || Lift.Charred) { Hopoff(); return false; } GlobalTransform = Lift.Place(LiftSeat); Look.Speed = 0; Look.Pose = Pose.Sit; Look.Grip = Lift.Legs(LiftSeat); return true; }
         /// <summary>Descend à côté du véhicule ; en l'air, saute en parachute.</summary>
         public void Hopoff()
         {

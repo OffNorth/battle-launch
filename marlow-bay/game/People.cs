@@ -108,6 +108,12 @@ namespace MarlowBay
             var pole = u - d * u.Dot(d); var ahead = foot * Vector3.Forward; ahead -= d * ahead.Dot(d); pole = (pole + ahead.Normalized() * .03f).Normalized(); float x = (a * a + r * r - b * b) / (2 * r), y = Mathf.Sqrt(Mathf.Max(0, a * a - x * x)); var up = d * x + pole * y; var low = d * r - up;
             var A2 = (Arc(u, up) * A).Normalized(); var B2 = (A2 * q[leg + 1]).Normalized(); B2 = (Arc(B2 * f.Local[leg + 2], low) * B2).Normalized(); q[leg] = q[leg].Slerp((g.Inverse() * A2).Normalized(), w).Normalized(); q[leg + 1] = q[leg + 1].Slerp((A2.Inverse() * B2).Normalized(), w).Normalized(); q[leg + 2] = q[leg + 2].Slerp((B2.Inverse() * foot).Normalized(), w).Normalized();
         }
+        /// <summary>Assis à bord : si le pied traverse le plancher ou la cloison, il est posé dessus, genou relevé.</summary>
+        static void Tuck(Quaternion[] q, Frame f, Vector3 hip, int leg, float deck, float front)
+        {
+            var g = q[0]; var p = f.Joint[0] + hip + g * f.Local[leg]; var A = (g * q[leg]).Normalized(); var B = (A * q[leg + 1]).Normalized(); var at = p + A * f.Local[leg + 1] + B * f.Local[leg + 2]; float low = deck + .10f, far = front - .24f; if (at.Y > low + .02f && -at.Z < far) return;
+            float len = f.Local[leg + 1].Length() + f.Local[leg + 2].Length(), y = Mathf.Max(at.Y, low), dy = p.Y - y, reach = Mathf.Sqrt(Mathf.Max(.04f, len * len * .56f - dy * dy)); reach = Mathf.Min(reach, Mathf.Max(.12f, far + p.Z)); Leg(q, f, hip, leg, new Vector3(Mathf.Lerp(at.X, p.X, .5f), y, p.Z - reach), new Quaternion(Vector3.Right, .3f), 1);
+        }
         public static bool Has(string part) => parts.ContainsKey(part);
         public static void Forget() { cache.Clear(); if (Lite) full = null; else lite = null; }
         static float Lin(float c) => c <= .04045f ? c / 12.92f : Mathf.Pow((c + .055f) / 1.055f, 2.4f);
@@ -121,12 +127,14 @@ namespace MarlowBay
         /// <summary>Personne figée dans un geste (conducteurs, passagers) : un maillage simple, sans squelette. `at` : déplacement final.</summary>
         public static ArrayMesh Statue(Look l, string clip, float t, int lod, Vector3 at, float hips = 0, Hold hold = null) { Load(); var c = Move(clip); if (Lite) lod = Mathf.Max(lod, 3); return Merge(l, lod, lod + 1, (c, t % c.Length, at, hips, hold)); }
         /// <summary>Mains sur un volant ou un guidon : poignets, dans le repère du corps (zéro : mains libres), buste penché (radians), jambes allongées (0 à 1).</summary>
-        public sealed class Hold { public Vector3 L, R; public float Lean, Stretch; }
+        public sealed class Hold { public Vector3 L, R; public float Lean, Stretch; /// <summary>Plancher et cloison avant, depuis le siège : les pieds restent au-dessus et derrière.</summary>
+            public float Deck = -9, Front = 9; }
         /// <summary>Penche le buste et amène les mains sur leurs prises, en partant du geste en cours.</summary>
         public static void Grasp(Quaternion[] q, Frame f, Vector3 hip, Hold h, bool both = true)
         {
             if (h.Lean != 0) { q[1] = (new Quaternion(Vector3.Right, -h.Lean * .6f) * q[1]).Normalized(); q[2] = (new Quaternion(Vector3.Right, -h.Lean * .4f) * q[2]).Normalized(); q[Neck] = (new Quaternion(Vector3.Right, h.Lean * .45f) * q[Neck]).Normalized(); q[Head] = (new Quaternion(Vector3.Right, h.Lean * .45f) * q[Head]).Normalized(); }
-            if (h.Stretch > 0) foreach (int leg in stackalloc[] { 13, 17 }) { q[leg] = (new Quaternion(Vector3.Right, h.Stretch * .30f) * q[leg]).Normalized(); q[leg + 1] = q[leg + 1].Slerp(Quaternion.Identity, h.Stretch).Normalized(); } if (both && h.L == Vector3.Zero) return;
+            if (h.Stretch > 0) foreach (int leg in stackalloc[] { 13, 17 }) { q[leg] = (new Quaternion(Vector3.Right, h.Stretch * .30f) * q[leg]).Normalized(); q[leg + 1] = q[leg + 1].Slerp(Quaternion.Identity, h.Stretch).Normalized(); }
+            if (h.Deck > -9) foreach (int leg in stackalloc[] { 13, 17 }) Tuck(q, f, hip, leg, h.Deck, h.Front); if (both && h.L == Vector3.Zero && h.R == Vector3.Zero) return;
             if (h.L != Vector3.Zero) Reach(q, f, hip, ArmL, h.L, new Vector3(-.55f, -1, .25f)); if (h.R != Vector3.Zero) Reach(q, f, hip, ArmR, h.R, new Vector3(.55f, -1, .25f));
         }
         /// <summary>Main gauche au repos : direction des doigts et côté de la paume, mesurés sur le modèle (la droite est son reflet).</summary>

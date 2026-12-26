@@ -31,8 +31,8 @@ namespace MarlowBay
         void Whirling(float dt)
         {
             bool on = Cruising || (PlayerDriven || Remote != null) && Health > 0; if (Freeze) Spool = Mathf.MoveToward(Spool, on ? 1 : 0, dt * (on ? .45f : .18f)); foreach (var (n, disc, w) in rotors) { float rate = w.Rate * Spool * (Heli ? 1 : .35f + .65f * Power); float a = Mathf.PosMod(n.Rotation[w.Axis] + rate * dt, Mathf.Tau); var r = Vector3.Zero; r[w.Axis] = a; n.Rotation = r; disc.Visible = Spool > .55f; }
-            if (Spool > .02f && hum == null) { hum = new AudioStreamPlayer3D { Stream = Heli ? Sfx.RotorLoop : Spec.Id == "vandal" ? Sfx.JetLoop : Sfx.EngineLoop, MaxDistance = Spec.Id == "vandal" ? 520 : 340, UnitSize = 16, VolumeDb = -80 }; AddChild(hum); hum.Play(); }
-            if (hum != null) { hum.VolumeDb = Spool < .02f ? -80 : Mathf.LinearToDb(Spool * (PlayerDriven ? .32f : .5f)); hum.PitchScale = Heli ? .55f + Spool * .45f : Mathf.Lerp(.7f, 1.7f, Power) * Mathf.Max(.2f, Spool); }
+            if (Spool > .02f && hum == null) { hum = new AudioStreamPlayer3D { Bus = Sfx.Engines, Stream = Heli ? Sfx.Real("heli", () => Sfx.RotorLoop) : Spec.Id == "vandal" ? Sfx.JetLoop : Sfx.Real("prop", () => Sfx.EngineLoop), MaxDistance = Spec.Id == "vandal" ? 520 : 340, UnitSize = 16, VolumeDb = -80 }; AddChild(hum); hum.Play(); }
+            if (hum != null) { hum.VolumeDb = Spool < .02f ? -80 : Mathf.LinearToDb(Spool * (PlayerDriven ? .32f : .5f)); hum.PitchScale = Heli ? .55f + Spool * .45f : (Spec.Id == "vandal" ? Mathf.Lerp(.7f, 1.7f, Power) : Mathf.Lerp(.5f, 1.12f, Power)) * Mathf.Max(.2f, Spool); }
         }
         /// <summary>Déplacement calculé du trafic aérien.</summary>
         public void Glide(Vector3 at, float yaw, float roll) { Cruising = true; Power = .7f; GlobalTransform = new Transform3D(new Basis(Vector3.Up, -Mathf.DegToRad(yaw)) * new Basis(Vector3.Right, Heli ? -.09f : 0) * new Basis(Vector3.Back, -Mathf.DegToRad(roll)), at); }

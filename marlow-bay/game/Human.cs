@@ -17,7 +17,7 @@ namespace MarlowBay
         }
         public static void Forget() => People.Forget();
         /// <summary>Détails ajoutés à la silhouette, cumulables.</summary>
-        [System.Flags] public enum Extra { None = 0, Skirt = 1, Beard = 2, Glasses = 4, Pack = 8, Vest = 16, Bun = 32, Shorts = 64, Coat = 128, Apron = 256, Tie = 512 }
+        [System.Flags] public enum Extra { None = 0, Skirt = 1, Beard = 2, Glasses = 4, Pack = 8, Vest = 16, Bun = 32, Shorts = 64, Coat = 128, Apron = 256, Tie = 512, Swim = 1024 }
         static readonly int[] Skins = { 0xF0C8A4, 0xC98F65, 0x8D5A3B, 0x5E3B28, 0xE0AC80, 0x7A4A30, 0xB57B52 }, Hairs = { 0x2A1C14, 0x5B3A22, 0xB98A4A, 0x9A4A24, 0x17171A, 0x3A2A20 }, Tops = { 0xE8E1D0, 0x2F6F73, 0xD9552B, 0x33475B, 0xE0A030, 0x7FA05A, 0xA9B8C4, 0xB8433A, 0xF2C9A0, 0x4A7FB0, 0x8FB8A0, 0x26282E }, Trousers = { 0x2B3A4A, 0x3E4246, 0x8A7657, 0x1F4D5C, 0xD8CDB4, 0x5A3E30 };
         /// <summary>36 silhouettes au plus : assez de variété, peu de mémoire.</summary>
         public void WearRandom(int look, bool police = false)
@@ -30,12 +30,18 @@ namespace MarlowBay
             var g = new Rng(look % 36 + 1); int skin = g.Pick(Skins), hair = g.Pick(Hairs), style = g.Range(0, 3), top = g.Pick(Tops), legs = g.Pick(Trousers), hat = g.Chance(.2f) ? g.Pick(Tops) : -1; if (police) return Design(look, look % 3 == 0, 34, 1, Job.Officer, null, skin, hair, 0x24476B, 0x1C2833, 0x111111, 0x1C2833, 0, Extra.None);
             return Design(look % 36, look % 2 == 0, 20 + look % 36, 1, null, null, skin, hair, top, legs, 0x2A2522, hat, style, look % 5 == 0 ? Extra.Shorts : look % 7 == 0 ? Extra.Coat : Extra.None);
         }
+        static readonly int[] Beachwear = { 0x1E4D8C, 0xB8433A, 0x2F6F73, 0xE0A030, 0x1C1F24, 0x3FA6B5, 0x7A2430, 0xF2EFE6, 0x6B4E86 };
+        /// <summary>Cette personne est installée sur le sable, en maillot.</summary>
+        public static bool Sunning(Citizen c) => !c.Travelling && c.At?.Kind == LotKind.Beach && c.Doing?.Id == "beach";
+        /// <summary>Quelqu'un au bord d'une piscine, en maillot.</summary>
+        public void WearBather(int look) { var g = new Rng(look % 36 + 5); int skin = g.Pick(Skins), hair = g.Pick(Hairs), c = g.Pick(Beachwear), age = 22 + look % 36; Put(Design(look % 36, look % 2 == 0, age, 1, null, null, skin, hair, c, c, 0xE8E6DF, -1, g.Range(0, 3), Extra.Swim | (look % 3 == 0 ? Extra.Glasses : Extra.None)), look % 36, age, .97f + look % 7 * .01f); Scale = Vector3.One * (.97f + look % 7 * .01f); }
         /// <summary>Habille selon l'âge, le métier en cours et les goûts ; la garde-robe change quand la personne achète des vêtements.</summary>
         public void Wear(Citizen c)
         {
             var b = new Rng(c.Id * 7 + 3); int skin = b.Pick(Skins), hair = c.Age > 62 ? 0xC9C9C4 : b.Pick(Hairs), style = b.Range(0, 3); bool woman = b.Chance(.5f); var w = new Rng(c.Look % 1000 + 1); int top = w.Pick(Tops), legs = w.Pick(Trousers), hat = w.Chance(.15f) ? w.Pick(Tops) : -1, shoes = w.Pick(new[] { 0x2A2522, 0xE8E6DF, 0x6B4E36 }); var e = Extra.None;
             if (woman) { if (w.Chance(.4f)) e |= Extra.Skirt; if (b.Chance(.35f)) e |= Extra.Bun; } else { if (style == 2) style = 1; if (b.Chance(.35f)) e |= Extra.Beard; } if (b.Chance(c.Age > 50 ? .5f : .18f)) e |= Extra.Glasses; if (w.Chance(.2f)) e |= Extra.Pack; if (w.Chance(.2f) && (e & Extra.Skirt) == 0) e |= Extra.Shorts; if (w.Chance(.15f)) e |= Extra.Coat;
             if (c.Now == Activity.Exercise) { e = (e & (Extra.Beard | Extra.Bun)) | Extra.Shorts; hat = -1; }
+            else if (Sunning(c)) { e = (e & (Extra.Beard | Extra.Bun | Extra.Glasses)) | Extra.Swim; top = legs = w.Pick(Beachwear); shoes = 0xE8E6DF; if (hat >= 0) hat = 0xE8E1D0; }
             else if (c.Now == Activity.Work) switch (c.Job)
             {
                 case Job.Officer: top = 0x24476B; legs = hat = 0x1C2833; shoes = 0x111111; style = 1; e &= Extra.Beard | Extra.Glasses; break; case Job.Nurse: top = legs = 0x8FC7C4; hat = -1; style = 0; e &= Extra.Beard | Extra.Glasses | Extra.Bun; break;

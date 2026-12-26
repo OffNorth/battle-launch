@@ -1,0 +1,58 @@
+# Feuille de route de Marlow Bay
+
+Programme demandé en décembre 2026 (parties 15 à 32), après la version 0.12.0.
+Règles : chaque bloc fonctionne vraiment, seul et en ligne, et passe ses essais avant le suivant ; aucun bouton décoratif ; l'existant continue de marcher ; les activités criminelles restent des mécaniques de jeu fictives ; monnaie fictive seulement ; hors ligne et en ligne gardent des sauvegardes séparées.
+Une seule livraison (APK, IPA, PC, serveur) à la fin de chaque lot.
+
+## Déjà là, à prolonger
+- Port, plaisance, circuit de course, Ebisu Minami, terrain de cross, stade.
+- Boutiques, banque, casino, cafés, armureries, halls d'immeubles et toits visitables.
+- Tuning complet avec banc de puissance, rassemblements auto, salons en ligne.
+- Téléphone, taxi, biens à acheter, véhicules personnels, concession.
+- Niveaux de qualité avec réglage automatique, niveaux de détail, chargement par zones autour du joueur, population réduite au loin.
+- Serveur qui valide les missions en ligne, sauvegardes séparées.
+
+## Lot A : optimisation et confort (parties 29 et 31), en premier car tout le reste en dépend
+- [ ] Six niveaux de qualité, dont « Potato » : mêmes contenus, rendu et simulation allégés.
+- [ ] Choix automatique selon la puce, la mémoire et l'écran ; résolution et effets qui baissent quand l'appareil chauffe ; 30, 45, 60 ou 90 images par seconde.
+- [ ] Mesure intégrée : images par seconde, régularité, mémoire, temps de chargement.
+- [ ] Commandes tactiles déplaçables et redimensionnables, sensibilité, dispositions.
+- À vérifier sur de vrais téléphones Android : impossible depuis l'atelier, les mesures de l'utilisateur sont nécessaires.
+
+## Lot B : combat à mains nues et animations (22 et 30)
+- [ ] Coups de poing et de pied, garde, esquive, endurance, recul, chute, relevé, plusieurs styles.
+- [ ] Passants qui se défendent, fuient ou appellent la police.
+- [ ] En ligne : défis acceptés, zones prévues, zones sûres, délai entre combats, coups validés par le serveur, signalement.
+- [ ] Portes, poignée de main, comptoirs, escaliers, expressions du visage, volant et levier de vitesse ; détail réduit au loin.
+
+## Lot C : football (18)
+- [ ] Terrain, ballon physique, passe, tir, dribble, tacle, gardien, chronomètre, tableau d'affichage, contre l'ordinateur.
+- [ ] En ligne : 1 contre 1 à 5 contre 5, puis 11 contre 11 si le serveur tient ; statistiques, classement, tournois.
+
+## Lot D : entreprises et immobilier (16, 24, 28)
+- [ ] Créer une société : nom, logo, couleurs, catégorie, locaux, employés, salaires, prix, améliorations.
+- [ ] Interface de direction : recettes, dépenses, stock, clients, réputation, historique.
+- [ ] Logements du studio au manoir : décoration, garage, location, invités.
+- [ ] Prix selon l'offre et la demande, dépenses quotidiennes, entretien, taxes, contrats, six réputations.
+
+## Lot E : gangs et territoires (15, 17)
+- [ ] Nom, emblème, couleurs, tenue, quartier général, membres, grades, salaires, patrouilles, alliances et rivalités.
+- [ ] Cinq paliers, territoires disputés par des bandes gérées par l'ordinateur.
+- [ ] Port agrandi : quais, grues, camions, gardiens, missions de logistique fictives.
+
+## Lot F : circuits et clubs de tuning (19, 20)
+- [ ] Circuit principal refait : relief, épingles, chicanes, stands, grille, tribunes, éclairage, plusieurs tracés.
+- [ ] Contre-la-montre, accélération, championnats, essais libres.
+- [ ] Clubs : nom, logo, tenue, membres, siège avec banc, peinture et salle d'exposition, événements.
+
+## Lot G : intérieurs (21)
+- [ ] Refonte des intérieurs existants, puis hôtel, commissariat, hôpital, entrepôt, bureaux, villas.
+
+## Lot H : métiers, loisirs et marché (25, 26, 27)
+- [ ] Policier, mécanicien, pompier, ambulancier, agent de sécurité ; amendes, prison, caution, fourrière.
+- [ ] Billard, bowling, basket, pêche, photo, concerts, yacht.
+- [ ] Marché des véhicules, enchères, plaques, historique, échanges validés par le serveur.
+- [ ] Applications du téléphone : banque, messages, annonces, emplois, société.
+
+## Lot I : persistance en ligne (23)
+- [ ] Gangs, sociétés et biens partagés, gardés par le serveur ; ils demandent un serveur allumé en permanence et des comptes.

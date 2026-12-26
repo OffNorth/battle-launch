@@ -82,6 +82,7 @@ namespace MarlowBay.Core
             new OutfitSpec { Id = "leather", Name = "Rider Leathers", Price = 750,  Top = 0x2A1F1A, Legs = 0x1C1F24, Shoes = 0x111111, Hat = -1 },
             new OutfitSpec { Id = "ranger",  Name = "Ridge Ranger",   Price = 320,  Top = 0x6B7A45, Legs = 0x5A4A34, Shoes = 0x3A2A1C, Hat = 0x5A4A34 },
             new OutfitSpec { Id = "gala",    Name = "Gala White",     Price = 4200, Top = 0xF4F2EA, Legs = 0xF4F2EA, Shoes = 0x7A5230, Hat = -1 },
+            new OutfitSpec { Id = "swim",    Name = "Swimwear",       Price = 60,   Top = 0x2F6F73, Legs = 0xD9552B, Shoes = 0xF2EFE6, Hat = -1 },
         };
         public static readonly int[] Paints = { 0xD8D8D4, 0x1C1F24, 0xC8372D, 0x1F6FA8, 0x2E8B57, 0xE0A030, 0x6A7B87, 0xF07F3C };
         public const int RepairPrice = 250, PaintPrice = 400, EnginePrice = 3500, MealPrice = 15, MaxEngine = 3;
@@ -111,7 +112,7 @@ namespace MarlowBay.Core
         public List<int> Markers = new List<int>();
         public List<int> KnownIds = new List<int>();
         public List<float> KnownOpinions = new List<float>();
-        public float LookSensitivity = 1f, SteerSensitivity = 1f, Volume = 0.8f;
+        public float LookSensitivity = 1f, SteerSensitivity = 1f, Volume = 0.8f, VolMusic = .8f, VolEngine = .9f, VolRain = .7f, VolFx = .9f, People = 1, Traffic = 1; public int Radio;
         /// <summary>Volant : 0 au pouce, 1 flèches, 2 inclinaison du téléphone. Aide qui suit la route.</summary>
         public int Wheel; public bool SteerHelp = true;
         public int Quality = -1;
@@ -145,7 +146,7 @@ namespace MarlowBay.Core
             if (Version < 1 || Version > CurrentVersion) return false;
             Money = Math.Max(0, Money); Health = F(Health, 1, 100, 100); Hour = F(Hour, 0, 23.99f, 9); Day = Math.Max(1, Day);
             X = F(X, Map.MinX, Map.MaxX, City.Start.X); Z = F(Z, Map.MinZ, Map.MaxZ, City.Start.Z);
-            LookSensitivity = F(LookSensitivity, 0.2f, 3, 1); SteerSensitivity = F(SteerSensitivity, 0.3f, 2, 1); Volume = F(Volume, 0, 1, 0.8f);
+            LookSensitivity = F(LookSensitivity, 0.2f, 3, 1); SteerSensitivity = F(SteerSensitivity, 0.3f, 2, 1); Volume = F(Volume, 0, 1, 0.8f); VolMusic = F(VolMusic, 0, 1, .8f); VolEngine = F(VolEngine, 0, 1, .9f); VolRain = F(VolRain, 0, 1, .7f); VolFx = F(VolFx, 0, 1, .9f); People = F(People, 0, 1, 1); Traffic = F(Traffic, 0, 1, 1);
             if (Version == 3) { Version = CurrentVersion; KnownIds = null; KnownOpinions = null; } // nouveaux quartiers : les habitants ont changé, tout le reste est gardé
             if (Version < CurrentVersion) { Version = CurrentVersion; X = City.Start.X; Z = City.Start.Z; KnownIds = null; KnownOpinions = null; Markers = null; } // la ville a été redessinée : on garde argent, véhicules et missions
             Quality = Math.Max(-1, Math.Min(3, Quality)); GfxTop = Math.Max(1, Math.Min(3, GfxTop)); Extra = AutoGfx ? 0 : Extra < 0 && Quality == 0 ? -1 : Extra > 0 && Quality == 3 ? 1 : 0; Wheel = Math.Max(0, Math.Min(2, Wheel)); Persona = Math.Max(0, Math.Min(7, Persona)); Server ??= ""; if (Server.Length > 120) Server = ""; if (Keys != null && Keys.Count > 400) Keys = null;

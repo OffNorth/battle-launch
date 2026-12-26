@@ -85,7 +85,7 @@ namespace MarlowBay
             if (club) for (int i = 0; i < lamps.Count; i++) { float b = Mathf.PosMod(clock * 2.07f + i * .5f, 1); lamps[i].LightColor = Color.FromHsv(Mathf.PosMod(clock * .06f + i * .23f, 1), .75f, 1); lamps[i].LightEnergy = 1.1f + 2.2f * Mathf.Exp(-b * 4); } if (disco[0] != null) for (int i = 0; i < 4; i++) disco[i].AlbedoColor = Color.FromHsv(Mathf.PosMod(clock * .1f + i * .25f, 1), .8f, .25f + .75f * Mathf.Exp(-Mathf.PosMod(clock * 2.07f + i * .25f, 1) * 3));
             Extra(dt);
         }
-        void Music(string id, float v) { tune = Sfx.Loop(this, Sfx.Tune(id)); Sfx.Volume(tune, v); }
+        void Music(string id, float v) { tune = Sfx.Loop(this, Sfx.Tune(id), Sfx.Music); Sfx.Volume(tune, v); }
         Lot Shop => Lot; void Menu() => g.Hud.Shop(Lot); Patron Clerk => People.Find(p => p.Job is { Meets: true });
     }
 }

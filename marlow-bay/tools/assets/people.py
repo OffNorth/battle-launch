@@ -13,7 +13,7 @@ from meshoptimizer.simplifier import lib as _lib
 _p, _n = ctypes.c_void_p, ctypes.c_size_t
 _lib.meshopt_simplifyWithAttributes.argtypes = [_p, _p, _n, _p, _n, _n, _p, _n, _p, _n, _p, _n, ctypes.c_float, ctypes.c_uint, _p]
 
-MH, DATA, OUT = sys.argv[1:4]; STEP = (sys.argv + [''])[4]; TEX, GEO = STEP != 'mesh', STEP != 'tex'; T = DATA + '/targets/'; L = 1024
+MH, DATA, OUT = sys.argv[1:4]; STEP = (sys.argv + [''])[4]; TEX, GEO = STEP not in ('mesh', 'swim'), STEP != 'tex'; T = DATA + '/targets/'; L = 1024
 BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'clavL', 'armL', 'foreL', 'handL', 'clavR', 'armR', 'foreR', 'handR', 'thighL', 'shinL', 'footL', 'toeL', 'thighR', 'shinR', 'footR', 'toeR']
 JOINT = ['pelvis', 'spine-4', 'spine-2', 'neck', 'head', 'l-clavicle', 'l-shoulder', 'l-elbow', 'l-hand', 'r-clavicle', 'r-shoulder', 'r-elbow', 'r-hand', 'l-upper-leg', 'l-knee', 'l-ankle', 'l-foot-1', 'r-upper-leg', 'r-knee', 'r-ankle', 'r-foot-1']
 
@@ -332,6 +332,67 @@ def body(name, sex, wear, shoe, limit=4200, cut=None, **k):
         if q.any(): ids = bodyT[q]; u = np.zeros_like(base.t); a = np.unique(ids); u[a] = skinuv(base.t[a], p); m.add(V, N, bodyF[q], u, ids, W, 255, 0, ao=ao)
     rp = world(V, sex)[ring]; m.bake(limit, lock=lambda c: np.array([np.abs(c['p'][i] - rp).sum(1).min() < 1e-5 if c['region'][i] == 0 and c['p'][i, 1] > 1.3 else False for i in range(len(c['p']))])); m.name = name; meshes.append(m); print(name, 'triangles', [len(x) // 3 for _, x in m.lod], 'sommets', len(m.v['p']))
 
+# ---- Maillots de bain : le tissu suit le corps, lissé et décollé ; ses bords sont coupés net dans les triangles. ----------
+def split(P, F, s):
+    """Coupe les triangles le long de s = 0. Rend les mélanges de sommets (a, b, t), puis les triangles du dedans et ceux du dehors."""
+    mix = {}; ins, out = [], []; n = len(P); extra = []
+    def cut_(a, b):
+        k = (min(a, b), max(a, b))
+        if k not in mix: mix[k] = n + len(extra); extra.append((*k, s[k[0]] / (s[k[0]] - s[k[1]])))
+        return mix[k]
+    for tri in F:
+        up = [s[i] > 0 for i in tri]
+        if all(up): ins.append(tri); continue
+        if not any(up): out.append(tri); continue
+        j = up.index(True) if sum(up) == 1 else up.index(False); a, b, c = tri[j], tri[(j + 1) % 3], tri[(j + 2) % 3]; ab, ac = cut_(a, b), cut_(a, c); one, two = (ins, out) if sum(up) == 1 else (out, ins); one.append((a, ab, ac)); two += [(ab, b, c), (ab, c, ac)]
+    return extra, np.array(ins, int).reshape(-1, 3), np.array(out, int).reshape(-1, 3)
+W0_ = W
+def finer(F, n, A):
+    """Coupe chaque triangle en quatre ; les tableaux `A` (un rang par sommet) gagnent les milieux."""
+    e = np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1); u, inv = np.unique(e, axis=0, return_inverse=True); q = n + inv.reshape(3, -1); a, b, c = F.T; ab, bc, ca = q
+    return np.concatenate([np.stack(t, 1) for t in ((a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca))]), [np.concatenate([x, (x[u[:, 0]] + x[u[:, 1]]) / 2]) for x in A]
+def swim(name, sex, kind, limit=4400, **k):
+    V0 = shape(sex, **k); N0 = allN(V0); m = Mesh(sex); F0 = bodyF[part == 'body']; n0 = len(V0); V, N, W = V0, N0, W0_
+    for _ in range(2): F0, (V, N, W) = finer(F0, len(V), (V, N, W))
+    arm = W[:, 5:13].sum(1); high = W[:, [6, 7, 8, 10, 11, 12]].sum(1); foot = W[:, [15, 16, 19, 20]].sum(1); leg = W[:, 13:].sum(1); x, y, z = V.T; ax = np.abs(x); body_ = np.unique(bodyF[part == 'body']); hipj = at(V0, 'l-upper-leg'); knee = at(V0, 'l-knee'); pel = at(V0, 'pelvis'); body_ = np.unique(F0)
+    mid = body_[(ax[body_] < .12) & (y[body_] < hipj[1] + .6) & (y[body_] > knee[1] + 1)]; crotch = y[mid].min(); waist = pel[1] + (.75 if sex == 'male' else .55); zc = pel[2]
+    bust = np.zeros(3)
+    if sex == 'female': i_, w_ = map(np.array, zip(*FW['breast.L'])); i_ = i_.astype(int); bust = (V[i_] * w_[:, None]).sum(0) / w_.sum()
+    if kind == 'trunks': low = knee[1] + (crotch - knee[1]) * .46; s = np.minimum(waist - y, y - low)
+    else:
+        front = soft((z - zc) / 1.2 + .5); line = crotch - .32 + (ax ** 1.25) * (.62 * front + .42 * (1 - front)); bottom = np.minimum(waist - y, y - line)
+        strap = np.minimum(.19 - np.abs(ax - (np.abs(bust[0]) + .02)), y - bust[1]); top_ = np.minimum(bust[1] + .78 - y, y - (bust[1] - .86)); upper = np.maximum(np.minimum(top_, 9), strap)
+        s = np.maximum(bottom, upper) if kind == 'bikini' else np.maximum(np.minimum(bust[1] + .78 - y, y - line), strap)
+    s = np.where(s == strap, np.minimum(s, (.5 - high) * 2.2), np.minimum(s, (.3 - high) * 2.2)) if kind != 'trunks' else s; s = np.minimum(s, (.5 - foot) * 9); s = np.where(np.isin(np.arange(len(V)), body_), s, -1.); s[np.abs(s) < 1e-4] = 1e-4
+    extra, inF, _ = split(V, F0, s); E = np.array([(a, b) for a, b, _ in extra], int).reshape(-1, 2); t = np.array([q for *_, q in extra])[:, None]; join = lambda A: np.concatenate([A, A[E[:, 0]] * (1 - t) + A[E[:, 1]] * t]); P, Nn, w = join(V), join(N), join(W); used = np.unique(inF)
+    # Lissage du tissu : il tend sur les creux au lieu de coller à la peau.
+    ed_ = np.unique(np.sort(np.concatenate([inF[:, [0, 1]], inF[:, [1, 2]], inF[:, [2, 0]]]), 1), axis=0); deg = np.zeros(len(P)); np.add.at(deg, ed_.ravel(), 1); rim = used[used >= len(V)]; Q = P.copy()
+    for _ in range(160 if kind == 'trunks' else 70):
+        A = np.zeros_like(Q); np.add.at(A, ed_[:, 0], Q[ed_[:, 1]]); np.add.at(A, ed_[:, 1], Q[ed_[:, 0]]); R_ = Q.copy(); R_[used] = A[used] / deg[used][:, None]; R_[rim] = Q[rim]; Q = Q * .45 + R_ * .55
+    Q += np.maximum(((P - Q) * Nn).sum(1), 0)[:, None] * Nn; Q += Nn * (.085 if kind == 'trunks' else .05)
+    if kind == 'trunks':
+        fl = soft((crotch + .8 - Q[:, 1]) / (crotch + .8 - low))[:, None]
+        for side in (-1, 1): g_ = used[np.sign(Q[used, 0]) == side]; cen = np.array([hipj[0] * side * np.sign(hipj[0]), 0, zc]) * .35 + Q[g_].mean(0) * (.65, 0, .65); Q[g_] += (Q[g_] - cen) * (1, 0, 1) * .15 * fl[g_]
+    reg = np.full(len(inF), 2 if kind == 'trunks' else 1); 
+    if kind == 'bikini': reg[P[inF][:, :, 1].mean(1) < (waist + bust[1]) / 2] = 2
+    m.add(Q, normals(Q, inF), inF, np.full((1, 2), .5), np.zeros_like(inF), w, 254, reg, ao=np.full(len(Q), .97))
+    s = s[:n0]; V, N, W, y, z, foot = V0, N0, W0_, V0[:, 1], V0[:, 2], W0_[:, [15, 16, 19, 20]].sum(1)
+    # Peau : tout ce que le tissu ne cache pas, avec un peu de marge sous l'ourlet.
+    hide = s > (.22 if kind == 'trunks' else .1); ao = np.ones(len(V)); rimP = P[rim]
+    idx = np.unique(bodyF[~headF])
+    for i in range(0, len(idx), 1500): ao[idx[i:i + 1500]] = .62 + .38 * soft(np.sqrt(((V[idx[i:i + 1500], None] - rimP[None]) ** 2).sum(-1)).min(1) / .4)
+    for p in ('body', 'handL', 'handR', 'footL', 'footR'):
+        q = (part == p) & ~hide[bodyF].all(1); ids = bodyT[q]; u = np.zeros_like(base.t); a = np.unique(ids); u[a] = skinuv(base.t[a], p); m.add(V, N, bodyF[q], u, ids, W, 255, 0, ao=ao)
+    # Claquettes : une semelle au contour du pied et une bride.
+    ground = -DY[sex]
+    for side, b0 in ((1, 15), (-1, 19)):
+        ft = np.unique(bodyF[part == ('footL' if side > 0 else 'footR')]); ft = ft[y[ft] < y[ft].min() + .9]; pts = V[ft][:, [0, 2]]; c = (pts.max(0) + pts.min(0)) / 2; ang = np.linspace(0, 2 * np.pi, 28, endpoint=False); d = np.stack([np.cos(ang), np.sin(ang)], 1); r = ((pts - c) @ d.T).max(0); r = (r + np.roll(r, 1) + np.roll(r, -1)) / 3; lim = np.array([min((h - q_ @ c for q_, h in zip(d, ((pts @ d.T).max(0))) if q_ @ e > .3), key=lambda v: v) for e in d]) ; r = np.minimum(r, lim * 1.35) + .05; ring_ = c + d * r[:, None]; under = V[ft, 1].min(); hi, lo = under + .04, ground
+        n_ = len(d); Pp = np.concatenate([np.c_[ring_[:, 0], np.full(n_, lo), ring_[:, 1]], np.c_[ring_[:, 0], np.full(n_, hi), ring_[:, 1]], [[c[0], hi, c[1]], [c[0], lo, c[1]]]]); i = np.arange(n_); j = (i + 1) % n_; Ff = np.concatenate([np.stack([i, i + n_, j], 1), np.stack([j, i + n_, j + n_], 1), np.stack([np.full(n_, 2 * n_), j + n_, i + n_], 1), np.stack([np.full(n_, 2 * n_ + 1), i, j], 1)]); ww = np.zeros((len(Pp), 21)); toe = soft((Pp[:, 2] - at(V, 'l-foot-1')[2]) / .6 + .5); ww[:, b0] = 1 - toe; ww[:, b0 + 1] = toe; idn = Ff
+        m.add(Pp, normals(Pp, Ff), Ff, np.full((1, 2), .5), np.zeros_like(Ff), ww, 254, 4, ao=np.full(len(Pp), .9))
+        bz = at(V, 'l-foot-1')[2] - .15; sb = np.where(foot > .5, .32 - np.abs(z - bz), -1.); sb = np.minimum(sb, y - hi - .02); sb[np.abs(sb) < 1e-4] = 1e-4; ex, bf, _ = split(V, bodyF[part == ('footL' if side > 0 else 'footR')], sb)
+        if len(bf): e_ = np.array([(a, b) for a, b, _ in ex], int); tt = np.array([q_ for *_, q_ in ex])[:, None]; jo = lambda A: np.concatenate([A, A[e_[:, 0]] * (1 - tt) + A[e_[:, 1]] * tt]); pp = jo(V) + jo(N) * .06; m.add(pp, normals(pp, bf), bf, np.full((1, 2), .5), np.zeros_like(bf), jo(W), 254, 4)
+    rp = world(V, sex)[ring]; m.bake(limit, lock=lambda c: np.array([np.abs(c['p'][i] - rp).sum(1).min() < 1e-5 if c['region'][i] == 0 and c['p'][i, 1] > 1.3 else False for i in range(len(c['p']))])); m.name = name; meshes.append(m); print(name, 'triangles', [len(x) // 3 for _, x in m.lod], 'sommets', len(m.v['p']))
+
 def head(name, sex, limit=3000, **k):
     V = shape(sex, True, **k); N = allN(V); m = Mesh(sex)
     for p in ('head', 'mouth', 'eyeL', 'eyeR'):
@@ -408,6 +469,10 @@ def gear(sex, tag):
     g.done(700)
     g = Gear(tag + '_bag', sex); loop_ = [(-.66, 1.45, 0), (-.45, 1.0, .7), (.1, .1, 1.0), (.75, -.9, .8), (1.05, -1.5, .1), (.75, -.9, -.8), (.1, .1, -1.0), (-.45, 1.0, -.7), (-.66, 1.45, 0)]; ribbon(loop_, .05, .13, 8, {2: .5, 1: .3, 0: .2}); o = on((1.05, -1.5, .05), .30); g.add(pillow(o, (.32, .95, 1.25), .5), 8, {0: 1.}); g.add(pillow(o + (.14, .35, 0), (.24, .62, 1.27), .5), 8, {0: 1.}, .85); g.done(520)
 
+def beach():
+    """Maillots : short de bain, une pièce, deux pièces."""
+    for fat, big in (('', 0.0), ('_big', .75)):
+        A = dict(races=(1 / 3,) * 3, weight=big); JOBS.append((swim, ('m_trunks' + fat, 'male', 'trunks'), dict(A, muscle=0.0 if big else .15))); JOBS.append((swim, ('f_swimsuit' + fat, 'female', 'swimsuit'), dict(A, muscle=0.0))); JOBS.append((swim, ('f_bikini' + fat, 'female', 'bikini'), dict(A, muscle=0.0)))
 def everyone():
     """Prépare la liste des maillages, puis les fabrique sur plusieurs cœurs."""
     body, head, hat, gear = (lambda *a, _f=f, **k: JOBS.append((_f, a, k)) for f in (globals()['body'], globals()['head'], globals()['hat'], globals()['gear']))
@@ -427,7 +492,8 @@ JOBS = []
 def work(i): meshes.clear(); f, a, k = JOBS[i]; f(*a, **k); return [(m.name, m.v, m.lod) for m in meshes]
 def build():
     from multiprocessing import get_context
-    everyone(); out = []
+    if STEP != 'swim': everyone()
+    beach(); out = []
     with get_context('fork').Pool(max(2, os.cpu_count() or 2)) as pool: done = pool.map(work, range(len(JOBS)), chunksize=1)
     for r in done:
         for name, v, lod in r: m = Mesh(''); m.name, m.v, m.lod = name, v, lod; out.append(m)
@@ -435,12 +501,20 @@ def build():
 
 # ---- Écriture --------------------------------------------------------------------------------------------------------
 if GEO:
-    meshes = build()
+    meshes = build(); names = {m.name for m in meshes}; old = b''
+    if STEP == 'swim':  # ajoute les maillots au catalogue existant, sans refaire le reste
+        old = open(OUT + '/people.bin', 'rb').read(); n = struct.unpack_from('<i', old, 4)[0]; o = first = 8 + 2 * 21 * 12 + len(tones) * 12 + 2 * 36; keep = []
+        for _ in range(n):
+            a = o; b = old[o]; nm = old[o + 1:o + 1 + b].decode(); o += 1 + b; c, l = struct.unpack_from('<ii', old, o); o += 32 + c * 25
+            for _ in range(l): o += 8 + struct.unpack_from('<i', old, o + 4)[0] * 2
+            if nm not in names: keep.append(old[a:o])
+        old = b''.join(keep)
     with open(OUT + '/people.bin', 'wb') as f:
-        f.write(b'MBP2'); f.write(struct.pack('<i', len(meshes)))
+        f.write(b'MBP2'); f.write(struct.pack('<i', len(meshes) + (len(keep) if old else 0)))
         for s in ('male', 'female'): P = world(np.array([at(GEN[s], j) for j in JOINT]), s); f.write(P.astype('<f4').tobytes())
         f.write(np.array(tones, '<f4').tobytes())
         for s in ('male', 'female'): e = GEN[s]; f.write(np.concatenate([LIDT * (-1, 1, -1) * SC[s], world(JAWP[None] + at(e, 'l-eye') - at(GEN['male'], 'l-eye'), s)[0] * (0, 1, 1), world(at(e, 'l-eye')[None], s)[0]]).astype('<f4').tobytes())
+        f.write(old)
         for m in meshes:
             v = m.v; n = len(v['p']); lo, hi = v['p'].min(0), v['p'].max(0); b = m.name.encode(); f.write(struct.pack('<B', len(b)) + b + struct.pack('<ii', n, len(m.lod)) + np.concatenate([lo, hi]).astype('<f4').tobytes())
             f.write(((v['p'] - lo) / np.maximum(hi - lo, 1e-9) * 65535 + .5).astype('<u2').tobytes()); f.write((v['n'] * 127).round().astype('i1').tobytes()); f.write((v['uv'] * 65535).astype('<u2').tobytes()); f.write(v['layer'].astype('u1').tobytes()); f.write(v['region'].astype('u1').tobytes())

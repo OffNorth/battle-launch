@@ -15,7 +15,8 @@ namespace MarlowBay
         /// <summary>Volant de chaque modèle : maillage, place, inclinaison (repère du moteur).</summary>
         static readonly Dictionary<string, (ArrayMesh Mesh, Vector3 At, float Tilt)> helms = new();
         /// <summary>Dossiers qui sortent de la cabine (doit rester vide).</summary>
-        internal static readonly List<string> Pokes = new();
+        internal static readonly List<string> Pokes = new(); /// <summary>Plancher et cloison avant de chaque cabine (repère du modèle, avant = +z).</summary>
+        static readonly Dictionary<string, (float Y, float Z)> decks = new();
         // Familles de matière de vehicle.gdshader.
         static Ink Tone(int rgb, int family, float rough = .5f, float metal = 0) => new(rgb, (Surf)family, rough, metal);
         static readonly Ink Coat = Tone(0xFFFFFF, 1, .09f), Matte = Tone(0x1B1D1F, 0, .8f), Gloss = Tone(0x0E0F10, 2, .1f), Bright = Tone(0xE8ECEE, 3, .07f, 1), Alloy = Tone(0xC3C8CB, 3, .28f, 1), Gun = Tone(0x4A4E52, 3, .3f, 1), Raw = Tone(0x8A8F93, 3, .42f, 1), Pit = Tone(0x08090A, 0, .95f), Tint4 = Tone(0x101416, 4, .06f),
@@ -81,7 +82,7 @@ namespace MarlowBay
             /// <summary>Baquet : plancher et intérieur des portes, planche de bord, tablettes, sièges avant et banquette.</summary>
             public void Inside(float belt, float floor, Ink cloth, bool rearSeat, float seatY, float seatZ, float rearZ = 0)
             {
-                float z1 = Cab.Zb1 - .16f, z0 = Cab.Zb0 + .14f, x = Cab.Ab - .10f; B.Quad(new Vector3(-x, floor, z0), new Vector3(-x, floor, z1), new Vector3(x, floor, z1), new Vector3(x, floor, z0), Dash10); foreach (int q in Both) { Vector3 a = new(q * x, floor, z0), b = new(q * x, belt + .01f, z0), c = new(q * x, belt + .01f, z1), d = new(q * x, floor, z1); if (q > 0) B.Quad(d, c, b, a, Dash10); else B.Quad(a, b, c, d, Dash10); }
+                float z1 = Cab.Zb1 - .16f, z0 = Cab.Zb0 + .14f, x = Cab.Ab - .10f; decks[S.Id] = (floor, z1); B.Quad(new Vector3(-x, floor, z0), new Vector3(-x, floor, z1), new Vector3(x, floor, z1), new Vector3(x, floor, z0), Dash10); foreach (int q in Both) { Vector3 a = new(q * x, floor, z0), b = new(q * x, belt + .01f, z0), c = new(q * x, belt + .01f, z1), d = new(q * x, floor, z1); if (q > 0) B.Quad(d, c, b, a, Dash10); else B.Quad(a, b, c, d, Dash10); }
                 B.Quad(new Vector3(-x, belt, z0), new Vector3(-x, floor, z0), new Vector3(x, floor, z0), new Vector3(x, belt, z0), Dash10); Cab.Shelf(C, Dash10, 1.0f, 2.0f, .10f, belt + .012f); Cab.Shelf(C, Dash10, 0, 1.06f, .52f, belt + .016f); Cab.Shelf(C, Dash10, 1.95f, 3, .34f, belt + .014f);
                 float dz = Cab.Zb1 - .50f, v = C.Bevel; C.Bevel = .05f; C.Loft(new Vector3(0, belt - .30f, dz - .02f), new Vector2(x * 1.96f, .22f), new Vector2(x * 1.96f, .34f), .33f, new Vector2(0, .04f), Dash10); C.Loft(new Vector3(-W * .21f, belt + .0f, dz - .06f), new Vector2(.40f, .20f), new Vector2(.34f, .16f), .085f, Vector2.Zero, Dash10); C.Bevel = v; C.Box(new Vector3(0, belt - .10f, dz - .165f), new Vector3(.24f, .15f, .02f), Gloss); C.Box(new Vector3(0, floor + .16f, seatZ + .1f), new Vector3(.2f, .3f, .9f), Dash10);
                 Helm(C, new Vector3(-W * .21f, belt + .0f, dz - .26f)); foreach (int q in Both) Chair(C, q * W * .21f, seatY, seatZ, W * .27f, cloth); if (rearSeat) { float w = x * 1.86f; Fits3(0, seatY + .5f, rearZ - .45f); C.Bevel = .05f; C.Box(new Vector3(0, seatY - .06f, rearZ), new Vector3(w, .18f, .5f), cloth); C.Loft(new Vector3(0, seatY - .04f, rearZ - .27f), new Vector2(w, .15f), new Vector2(w * .9f, .1f), .56f, new Vector2(0, -.13f), cloth); C.Bevel = v; }
