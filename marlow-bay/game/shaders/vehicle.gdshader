@@ -4,6 +4,7 @@ shader_type spatial;
 #include "res://game/shaders/car.gdshaderinc"
 // Toutes les pièces d'un véhicule, sans texture. La « couche » des sommets donne la famille de matière :
 // 0 mat, 1 peinture du véhicule, 2 laque de couleur fixe, 3 métal, 4 vitre opaque (vue lointaine), 5 phare, 6 feu arrière, 7 clignotant, 8 calandre,
+// 17 modèle 3D peint à la couleur du véhicule, 18 modèle 3D de couleur fixe (UV.x : couche + position ; couche 0 : optiques),
 // 9 plaque, 10 tissu et cuir, 11-12 gyrophares, 13 enseigne lumineuse, 14 pneu, 15 girouette d'autobus.
 global uniform float wet;
 global uniform float night;
@@ -12,6 +13,7 @@ uniform vec3 paint = vec3(0.5, 0.04, 0.03); // lumière linéaire
 uniform vec4 lamps = vec4(0.0);             // freins, clignotant (-1 gauche, 1 droite, 2 les deux), phares, gyrophare
 uniform float vinyl = 0.0; uniform vec3 vinyl_tone = vec3(0.8); uniform float finish = 0.0; uniform vec3 size = vec3(1.8, 1.3, 4.4); // préparation : dessin, sa couleur, finition ; largeur, hauteur, longueur
 uniform float tag = 0.0;                    // numéro du véhicule : plaque et saleté
+uniform sampler2DArray tex_skin : filter_linear_mipmap_anisotropic, repeat_disable; // rouge : nuance, vert : peinture, bleu : chrome
 varying flat float v_kind;
 varying vec2 v_info;
 varying vec3 v_world;
@@ -48,6 +50,9 @@ vec2 wrap(vec3 p, vec3 n) { // x : part du vinyle, y : chiffres
 void fragment() {
 	vec3 n = normalize(NORMAL), c = COLOR.rgb, glow = vec3(0.0); float nv = clamp(dot(n, VIEW), 0.0, 1.0), rough = v_info.x, metal = v_info.y, ao = COLOR.a, f0 = 0.04, k = v_kind;
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(n, 0.0)).xyz), wv = normalize(CAMERA_POSITION_WORLD - v_world), r = reflect(-wv, wn); float blink = step(0.45, fract(TIME * 1.35));
+	vec3 skin = k > 16.5 ? texture(tex_skin, vec3(fract(UV.x), UV.y, floor(UV.x))).rgb : vec3(1.0); float part = 1.0;
+	if (k > 16.5) { part = smoothstep(0.35, 0.65, skin.g); float sh = pow(skin.r, 2.2); if (part < 0.5) { c = vec3(sh * 0.62); metal = skin.b; rough = mix(0.55, 0.12, skin.b); f0 = 0.04; k = 0.0; if (skin.b > 0.5) c = vec3(0.35 + 0.6 * sh); } else { c *= sh; k -= 16.0; } }
+	else if (k >= 5.0 && k <= 7.0 && v_info.x > 0.55) { float l = texture(tex_skin, vec3(UV, 0.0)).r; c *= 0.35 + 0.95 * l; part = l; }
 	if (k == 1.0 || k == 2.0) { // laque : teinte profonde, vernis, poussière au bas de caisse
 		float keep = 1.0; if (k == 1.0) { c *= paint; if (vinyl > 0.5) { vec2 w = wrap(v_local, normalize(v_face)); c = mix(c, vinyl_tone, w.x); float dark = step(0.18, dot(vinyl_tone, vec3(0.3, 0.6, 0.1))); if (vinyl == 5.0) c = mix(c, vec3(0.9 - 0.89 * dark), w.x * w.y); keep = 1.0 - w.x; }
 			if (finish == 1.0) { float g = h11(floor(dot(floor(v_local * 420.0), vec3(1.0, 57.0, 113.0)))) * (1.0 - smoothstep(0.3, 1.2, fwidth(v_local.z) * 420.0 + fwidth(v_local.y) * 420.0)); metal = 0.45 * keep; rough = 0.2; c *= 1.0 + (0.35 * g + 0.25) * keep; } else if (finish == 2.0) { c = mix(c, c.gbr * 1.25 + 0.02, pow(1.0 - nv, 1.6) * 0.75 * keep); metal = 0.3 * keep; rough = 0.12; } else if (finish == 3.0) rough = 0.58; }
@@ -56,7 +61,7 @@ void fragment() {
 	} else if (k == 16.0) { // carbone verni : armure sergée, visible de près
 		vec2 q = (abs(v_face.y) > 0.6 ? v_local.xz : abs(v_face.x) > 0.6 ? v_local.zy : v_local.xy) * 90.0; float w = step(0.5, fract((floor(q.x) + floor(q.y)) * 0.25)), far = smoothstep(0.35, 1.0, fwidth(q.x) + fwidth(q.y)); c = vec3(0.012) + vec3(0.030, 0.032, 0.036) * mix(w, 0.45, far); f0 = 0.035;
 	} else if (k == 4.0) { c = vec3(0.012, 0.016, 0.018); rough = 0.06; f0 = 0.05; }
-	else if (k == 5.0) { glow = c * lamps.z * 6.0; c = mix(c, vec3(0.8), 0.5); rough = 0.08; }
+	else if (k == 5.0) { glow = c * lamps.z * 6.0; c = v_info.x > 0.55 ? vec3(0.06 + 0.62 * part * part) : mix(c, vec3(0.8), 0.5); rough = 0.08; }
 	else if (k == 6.0) { float rib = 0.72 + 0.28 * step(0.3, fract(v_local.x * 34.0)); glow = vec3(1.0, 0.045, 0.02) * (lamps.z * 0.55 + lamps.x * 3.4) * rib; c = vec3(0.24, 0.008, 0.008) * rib; rough = 0.1; f0 = 0.05; }
 	else if (k == 7.0) { float on = lamps.y == 2.0 ? 1.0 : step(0.5, lamps.y * sign(v_local.x)); glow = vec3(1.0, 0.36, 0.03) * on * blink * 4.0; c = vec3(0.55, 0.19, 0.02); rough = 0.1; f0 = 0.05; }
 	else if (k == 8.0) { float s = abs(fract(v_local.y * 31.0) - 0.5) * 2.0, v = smoothstep(0.86, 0.95, abs(fract(v_local.x * 5.5) - 0.5) * 2.0); c = mix(vec3(0.006), c, max(smoothstep(0.35, 0.65, s), v)); f0 = 0.04 * smoothstep(0.35, 0.65, s); rough = 0.35; }

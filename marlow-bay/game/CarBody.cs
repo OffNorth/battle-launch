@@ -16,7 +16,8 @@ namespace MarlowBay
         /// <summary>Retraits en mètres, en fonction de h.</summary>
         public Curve Nose = 0, Tail = 0, Side = 0;
         /// <summary>Deux nervures sur le capot.</summary>
-        public float Ridge;
+        public float Ridge; /// <summary>Moulage d'un modèle 3D : il remplace alors toutes les courbes.</summary>
+        public Mold Cast;
         public float Z1 => Front - CornerF; public float Z0 => Rear + CornerR;
         public float N(float z) => (z - (Front + Rear) * .5f) / ((Front - Rear) * .5f); public float U(float z) => 1 + (Z1 - z) / (Z1 - Z0);
         float Round(float h) { if (h <= H0) return 0; float k = (h - H0) / (1 - H0); return 1 - Mathf.Sqrt(Mathf.Max(0, 1 - k * k)); }
@@ -24,6 +25,7 @@ namespace MarlowBay
         float Swell(float z, float y) { float s = 0; foreach (float w in Axles) { float dz = Mathf.Abs(z - w), d = (y > Radius ? Mathf.Sqrt(dz * dz + (y - Radius) * (y - Radius)) : dz) - Arch; s = Mathf.Max(s, Mathf.Exp(-d * d / .0055f)); } return s * Flare; }
         public Vector3 Skin(float u, float h)
         {
+            if (Cast != null) return Cast.Skin(u, h);
             float r = Round(h), half = Half - Side.At(h) - RoundTop * r, x, z, k = 1; if (u < 1) { float g = (1 - u) * Mathf.Pi * .5f; z = Z1 + (CornerF - Nose.At(h) - RoundF * r) * Pow(Mathf.Sin(g), 2 / PowF); k = Pow(Mathf.Cos(g), 2 / PowF); x = half * Wide.At(N(Z1)) * k; }
             else if (u <= 2) { z = Mathf.Lerp(Z1, Z0, u - 1); x = half * Wide.At(N(z)); } else { float g = (u - 2) * Mathf.Pi * .5f; z = Z0 - (CornerR - Tail.At(h) - RoundR * r) * Pow(Mathf.Sin(g), 2 / PowR); k = Pow(Mathf.Cos(g), 2 / PowR); x = half * Wide.At(N(Z0)) * k; }
             float n = N(z), lo = Low.At(n), y = lo + (Top.At(n) - lo) * h; return new Vector3(x + Swell(z, y) * k * (1 - r), y, z);
@@ -35,12 +37,13 @@ namespace MarlowBay
         /// <summary>Colonne du nez (ou de la poupe) située à x mètres de l'axe : près du milieu, u ne se mesure pas en mètres.</summary>
         public float Mid(float x, bool rear) { float p = rear ? PowR : PowF, g = Mathf.Acos(Mathf.Pow(Mathf.Clamp(x / Half, 0, 1), p * .5f)) / (Mathf.Pi * .5f); return rear ? 2 + g : 1 - g; }
         /// <summary>Hauteur relative d'un point du flanc situé à y mètres du sol.</summary>
-        public float H(float u, float y) { float n = N(Skin(u, .5f).Z), lo = Low.At(n); return Mathf.Clamp((y - lo) / (Top.At(n) - lo), 0, 1); }
+        public float H(float u, float y) { if (Cast != null) { float a = Skin(u, 0).Y; return Mathf.Clamp((y - a) / (Skin(u, 1).Y - a), 0, 1); } float n = N(Skin(u, .5f).Z), lo = Low.At(n); return Mathf.Clamp((y - lo) / (Top.At(n) - lo), 0, 1); }
         /// <summary>Bas de la tôle : remonte au-dessus des roues.</summary>
-        public float Foot(float u) { float z = Skin(u, .4f).Z, best = 0; foreach (float w in Axles) { float d = Mathf.Abs(z - w); if (d < Arch) { float n = N(z), lo = Low.At(n); best = Mathf.Max(best, (Radius + Mathf.Sqrt(Arch * Arch - d * d) - lo) / (Top.At(n) - lo)); } } return Mathf.Min(best, .97f); }
+        public float Foot(float u) { float z = Skin(u, .4f).Z, best = 0; foreach (float w in Axles) { float d = Mathf.Abs(z - w); if (d < Arch) { float n = N(z), lo = Cast != null ? Skin(u, 0).Y : Low.At(n), hi = Cast != null ? Skin(u, 1).Y : Top.At(n); best = Mathf.Max(best, (Radius + Mathf.Sqrt(Arch * Arch - d * d) - lo) / (hi - lo)); } } return Mathf.Min(best, .97f); }
         /// <summary>Capot, coffre : du sommet du flanc (t = 0) à l'axe de la voiture (t = 1).</summary>
         public Vector3 Lid(float u, float t)
         {
+            if (Cast != null) return Cast.Lid(u, t);
             var p = Skin(u, 1); float n = N(p.Z), a = Half - RoundTop, x = p.X * (1 - t), e = CrownPow.At(n), y = p.Y + Crown.At(n) * (Pow(p.X / a, e) - Pow(x / a, e)); if (Ridge > 0 && n > .1f) { float q = (x / a - .56f) / .1f; y += Ridge * Mathf.Exp(-q * q) * Mathf.SmoothStep(0, .3f, p.X / a - .56f) * Mathf.SmoothStep(.1f, .35f, n); } return new Vector3(x, y, p.Z);
         }
 

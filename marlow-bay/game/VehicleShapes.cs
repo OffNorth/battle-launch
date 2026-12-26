@@ -7,7 +7,7 @@ namespace MarlowBay
     {
         static (ArrayMesh, ArrayMesh, ArrayMesh) Shapes(VehicleSpec s, int paint)
         {
-            const int Glass = 0x1B2A33, Dark = 0x1A1D20, Head = 0xFFF1CF, Tail = 0xE02A1E; float L = s.Length, W = s.Width, H = s.Height, R = s.WheelRadius; var k = new MeshKit(); var c = new MeshKit(); bool hasCabin = true;
+            const int Glass = 0x1B2A33, Dark = 0x1A1D20, Head = 0xFFF1CF, Tail = 0xE02A1E; float L = s.Length, W = s.Width, H = s.Height, R = s.WheelRadius; var k = new MeshKit(); var c = new MeshKit(); bool hasCabin = true; ArrayMesh cast = Mold.Of(s.Id) is { } mold ? MoldedLow(s, mold, paint).Item1 : null;
             void Lights(float y, float z0, float z1, float w) { Note(s.Id, new Vector3(w, y, -z0), new Vector3(w, y + .04f, z1)); foreach (int q in new[] { -1, 1 }) { k.Box(new Vector3(q * w, y, z0), new Vector3(W * .2f, .12f, .06f), Head, true); k.Box(new Vector3(q * w, y + .04f, -z1), new Vector3(W * .24f, .1f, .06f), Tail, true); } }
             void Arches() { foreach (int a in new[] { -1, 1 }) foreach (int b in new[] { -1, 1 }) k.Tube(new Vector3(a * (W * .5f - .2f), R, b * L * .31f), new Vector3(a * (W * .5f + .012f), R, b * L * .31f), R * 1.16f, R * 1.16f, Dark, 14); }
             switch (s.Class)
@@ -58,7 +58,7 @@ namespace MarlowBay
                 }
             }
             var w = new MeshKit(); float t = s.Class == VehicleClass.Motorcycle ? .08f : .12f + R * .1f; w.Tube(new Vector3(-t, 0, 0), new Vector3(t, 0, 0), R, R, 0x17181A, 14); w.Tube(new Vector3(-t - .006f, 0, 0), new Vector3(t + .006f, 0, 0), R * .62f, R * .62f, 0xAEB4B8, 10); for (int i = 0; i < 3; i++) { w.M = new Basis(Vector3.Right, Mathf.DegToRad(i * 60)); w.Box(Vector3.Zero, new Vector3(t * 2 + .03f, R * 1.15f, R * .16f), 0x6A7178); }
-            Plain4(k, s, paint); return (k.Build(), hasCabin ? c.Build() : null, w.Build());
+            Plain4(k, s, paint); if (cast != null) { var add = new MeshKit(); Plain4(add, s, paint); return (cast, add.Build(), w.Build()); } return (k.Build(), hasCabin ? c.Build() : null, w.Build());
         }
     }
 }

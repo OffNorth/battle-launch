@@ -7,7 +7,7 @@ namespace MarlowBay
     /// <summary>Un dessin par famille de véhicules, à partir du même outillage (Kit, Hull, House).</summary>
     public sealed partial class Vehicle
     {
-        static Model Rich(VehicleSpec s) => s.Class switch { VehicleClass.Motorcycle => Cycle(s), VehicleClass.Boat => Launch(s), VehicleClass.Truck => Hauler(s), VehicleClass.Bus => Coach(s), VehicleClass.Buggy => Dune(s), VehicleClass.Classic => Cruiser(s), VehicleClass.Van => Panel(s), VehicleClass.Pickup => Flatbed(s), VehicleClass.Suv => Wagon(s), VehicleClass.Sports or VehicleClass.Super => Coupe(s), _ => Saloon(s) };
+        static Model Rich(VehicleSpec s) => Mold.Of(s.Id) is { } cast ? Molded(s, cast) : s.Class switch { VehicleClass.Motorcycle => Cycle(s), VehicleClass.Boat => Launch(s), VehicleClass.Truck => Hauler(s), VehicleClass.Bus => Coach(s), VehicleClass.Buggy => Dune(s), VehicleClass.Classic => Cruiser(s), VehicleClass.Van => Panel(s), VehicleClass.Pickup => Flatbed(s), VehicleClass.Suv => Wagon(s), VehicleClass.Sports or VehicleClass.Super => Coupe(s), _ => Saloon(s) };
         /// <summary>Tôle commune : cotes d'origine, passages de roue au même endroit.</summary>
         static Hull Base(Kit k, float corner = .52f)
         {

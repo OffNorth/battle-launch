@@ -96,7 +96,7 @@ namespace MarlowBay
             {
                 var h = Hull; foreach (float w in h.Axles)
                 {
-                    float hi = h.Top.At(h.N(w)) - .05f, room = Mathf.Min(reach, hi - h.Radius - h.Arch); Vector3 At(float a, float r) { float g = (a * 1.12f - .06f) * Mathf.Pi, rad = h.Arch + r * (Mathf.Sin(g) > 0 ? Mathf.Lerp(reach, room, Mathf.Sin(g)) : reach), z = w + Mathf.Cos(g) * rad, y = Mathf.Max(h.Low.At(h.N(z)) + .01f, h.Radius + Mathf.Sin(g) * rad), u = Col2(z); var p = h.Skin(u, h.H(u, y)); float e = r < .12f ? Mathf.Lerp(.9f, 1, r / .12f) : r < .78f ? Mathf.Lerp(1, .52f, (r - .12f) / .66f) : Mathf.Lerp(.52f, 0, (r - .78f) / .22f); return new Vector3(p.X + wide * e + .002f, y, z); }
+                    float hi = h.Top.At(h.N(w)) - .05f, room = Mathf.Min(reach, hi - h.Radius - h.Arch); Vector3 At(float a, float r) { float g = (a * 1.12f - .06f) * Mathf.Pi, rad = h.Arch + r * (Mathf.Sin(g) > 0 ? Mathf.Lerp(reach, room, Mathf.Sin(g)) : reach), z = w + Mathf.Cos(g) * rad, y = Mathf.Max(h.Low.At(h.N(z)) + .01f, h.Radius + Mathf.Sin(g) * rad), u = Col2(z); var p = h.Skin(u, h.H(u, y)); if (h.Cast != null) { /* tôle d'un modèle 3D : on suit le relief le plus saillant alentour */ for (int i = -2; i <= 2; i++) for (int j = -1; j <= 2; j++) p.X = Mathf.Max(p.X, h.Skin(Mathf.Clamp(u + i * .02f, 1, 2), h.H(u, y + j * .05f)).X); p.X += .008f; } float e = r < .12f ? Mathf.Lerp(.9f, 1, r / .12f) : r < .78f ? Mathf.Lerp(1, .52f, (r - .12f) / .66f) : Mathf.Lerp(.52f, 0, (r - .78f) / .22f); return new Vector3(p.X + wide * e + .002f, y, z); }
                     B.Sheet(At, Steps(0, 1, 22), new[] { 0, .12f, .34f, .56f, .78f, .999f }, ink, 0, true, 1); F.Sheet(At, Steps(0, 1, 7), new[] { 0, .5f, .999f }, ink, 0, true, 1); B.Sheet((a, t) => { var p = At(a, 0); return new Vector3(p.X - (1 - t) * (wide + .06f), p.Y, p.Z); }, Steps(0, 1, 16), new[] { 0f, 1 }, Matte, 0, true, 1);
                     for (int i = 1; i < 9; i++) { var p = At(i / 9f, .82f); foreach (int q in Both) { var c = new Vector3(q * p.X, p.Y, p.Z); B.Tube(c, c + Vector3.Right * q * .008f, .011f, .009f, Raw, 6); } }
                 }
@@ -123,7 +123,7 @@ namespace MarlowBay
                 }
                 if (hood > 0)
                 {
-                    bool black = hood != 2; float a = Col2(L * .213f), b = .42f; if (black) { B.Sheet(h.Lid, Steps(b, a, 14), new[] { .15f, .3f, .45f, .6f, .8f, 1 }, Carbon, .0035f, true, 0); F.Sheet(h.Lid, Steps(b, a, 5), new[] { .15f, .6f, 1 }, Carbon, .004f, true, 0); }
+                    bool black = hood != 2; float a = Col2(L * .213f), b = .42f; if (black) { B.Sheet(h.Lid, Steps(b, a, 14), new[] { .15f, .3f, .45f, .6f, .8f, 1 }, Carbon, h.Cast != null ? .009f : .0035f, true, 0); F.Sheet(h.Lid, Steps(b, a, 5), new[] { .15f, .6f, 1 }, Carbon, .004f, true, 0); }
                     if (hood == 2) { float z = L * .31f, y = h.Lid(Col2(z), 1).Y - .03f; foreach (var m in new[] { B, F }) { float v = m.Bevel; m.Bevel = m == B ? .03f : 0; m.Loft(new Vector3(0, y, z), new Vector2(W * .30f, .52f), new Vector2(W * .24f, .34f), .115f, new Vector2(0, .07f), Col); m.Bevel = v; } B.Box(new Vector3(0, y + .075f, z + .24f), new Vector3(W * .22f, .05f, .03f), Pit); }
                     if (hood == 3) for (int i = 0; i < 4; i++) { float z = L * .30f - i * .075f; float u = Col2(z), u2 = Col2(z - .045f); B.Sheet(h.Lid, new[] { u, (u + u2) * .5f, u2 }, new[] { .34f, .52f, .70f }, Pit, .007f, true, 1); }
                 }

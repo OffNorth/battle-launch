@@ -58,6 +58,11 @@ namespace MarlowBay.Core
             // Ajouts : toujours à la fin, le jeu en ligne désigne un modèle par son rang.
             Dirt(V("burr", "Tanaro Burr 450",  VehicleClass.Motorcycle, 7400,  125,  39, 9.5f, 10, 1.12f, 36, 2.12f, 0.80f, 1.25f, 0.35f)),
             V("sable", "Dorsey Sable",         VehicleClass.Sports,     9500,  1190, 51, 6.9f, 10, 1.12f, 38, 4.42f, 1.73f, 1.29f, 0.315f),
+            V("pip",    "Dorsey Pip",          VehicleClass.Compact,    3200,  880,  37, 4.6f, 9,  1.00f, 36, 3.5f, 1.62f, 1.40f, 0.27f),
+            V("consul", "Dorsey Consul",       VehicleClass.Compact,    14500, 1430, 50, 6.4f, 10, 1.08f, 34, 4.55f, 1.80f, 1.42f, 0.32f),
+            V("meadow", "Dorsey Meadow",       VehicleClass.Compact,    15500, 1520, 47, 5.9f, 10, 1.06f, 34, 4.6f, 1.80f, 1.47f, 0.32f),
+            V("haven",  "Holt Haven",          VehicleClass.Suv,        19000, 1780, 44, 5.2f, 9,  1.00f, 35, 4.7f, 1.85f, 1.80f, 0.33f),
+            V("badger", "Holt Badger",         VehicleClass.Suv,        21000, 1820, 41, 6.2f, 10, 1.12f, 37, 4.1f, 1.90f, 1.66f, 0.375f),
         };
         public static readonly PropertySpec[] Properties =
         {
