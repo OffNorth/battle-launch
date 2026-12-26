@@ -78,7 +78,7 @@ namespace MarlowBay
 
         // ---- Pièces ---------------------------------------------------------------
         static readonly Ink Carbon = Tone(0x1A1C1F, 16, .16f);
-        sealed partial class Kit
+        internal sealed partial class Kit
         {
             /// <summary>Colonne de tôle à la hauteur de z, y compris dans les angles du nez et de la poupe.</summary>
             float Col2(float z) { var h = Hull; if (z > h.Z1) { float t = Mathf.Clamp((z - h.Z1) / Mathf.Max(.01f, h.CornerF - .04f), 0, 1); return 1 - Mathf.Asin(Mathf.Pow(t, h.PowF * .5f)) / (Mathf.Pi * .5f); } if (z < h.Z0) { float t = Mathf.Clamp((h.Z0 - z) / Mathf.Max(.01f, h.CornerR - .03f), 0, 1); return 2 + Mathf.Asin(Mathf.Pow(t, h.PowR * .5f)) / (Mathf.Pi * .5f); } return h.U(z); }

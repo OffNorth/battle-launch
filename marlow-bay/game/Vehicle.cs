@@ -13,7 +13,8 @@ namespace MarlowBay
     {
         static int nextId; static readonly Dictionary<string, (ArrayMesh body, ArrayMesh cabin, ArrayMesh wheel, ArrayMesh far)> meshes = new();
         public VehicleSpec Spec; public Node3D Seat, Eye; public OwnedVehicle Owned; /// <summary>Prêtée ou gardée par un contrat : la circulation ne la retire pas.</summary>
-        public bool Job; public Citizen Driver; public RouteFollower Rail, Lost; public float Wait, Pause, Rest; public bool Held; public int Id, Paint; public float Throttle, Steer, BrakeInput, Health = 100; public bool Handbrake, PlayerDriven, Wrecked; public Action<Vehicle, Vehicle, float> Crashed;
+        public bool Job; /// <summary>Voiture du club de drift : chacun peut la prendre.</summary>
+        public bool Club; public Citizen Driver; public RouteFollower Rail, Lost; public float Wait, Pause, Rest; public bool Held; public int Id, Paint; public float Throttle, Steer, BrakeInput, Health = 100; public bool Handbrake, PlayerDriven, Wrecked; public Action<Vehicle, Vehicle, float> Crashed;
         Node3D visual, parts, cabin, dash, rim; readonly Node3D[] wheels = new Node3D[4]; MeshInstance3D body; ArrayMesh own; SpotLight3D lamp; OmniLight3D red, blue; AudioStreamPlayer engine, growl; AudioStreamPlayer3D siren; CpuParticles3D smoke;
         float idle, steerNow, spin, railSpeed, lean, cool; readonly float[] compress = new float[4]; int grounded; Vector3 before; (Vehicle other, Vector3 at, Vector3 normal, float hit)? pending; Vehicle nudge;
         public float Speed => Rail != null ? railSpeed : Remote != null ? pace.Length() : LinearVelocity.Length(); public float Forward => Rail != null ? railSpeed : (Remote != null ? pace : LinearVelocity).Dot(-GlobalBasis.Z);
@@ -138,10 +139,10 @@ namespace MarlowBay
         }
         public override void _PhysicsProcess(double d)
         {
-            Recover3((float)d); Smoulder((float)d); if (nudge != null) { if (IsInstanceValid(nudge) && nudge.Freeze && nudge.Rail == null) { nudge.Loose(true); if (!nudge.Manned) nudge.BrakeInput = .15f; } nudge = null; } /* une voiture garée se laisse pousser */ if (!Freeze && idle > 1.5f) Loose(false); if (pending is not { } c) return; pending = null; if (c.other != null) { if (c.other.Rail != null) c.other.Knock(); else if (c.other.Freeze && c.other.Remote == null) c.other.Loose(true); if (c.other.Freeze == false && c.hit > 3) { c.other.TakeHit(c.at, -c.normal, c.hit); c.other.Aftermath(this, c.at, -c.normal, c.hit); } }
+            Recover3((float)d); Roll3((float)d); Smoulder((float)d); if (nudge != null) { if (IsInstanceValid(nudge) && nudge.Freeze && nudge.Rail == null) { nudge.Loose(true); if (!nudge.Manned) nudge.BrakeInput = .15f; } nudge = null; } /* une voiture garée se laisse pousser */ if (!Freeze && idle > 1.5f) Loose(false); if (pending is not { } c) return; pending = null; if (c.other != null) { if (c.other.Rail != null) c.other.Knock(); else if (c.other.Freeze && c.other.Remote == null) c.other.Loose(true); if (c.other.Freeze == false && c.hit > 3) { c.other.TakeHit(c.at, -c.normal, c.hit); c.other.Aftermath(this, c.at, -c.normal, c.hit); } }
             TakeHit(c.at, c.normal, c.hit); if (c.hit >= 3) Crashed?.Invoke(this, c.other, c.hit); Aftermath(c.other, c.at, c.normal, c.hit);
         }
-        void TakeHit(Vector3 at, Vector3 n, float hit) { if (hit < 3) return; if (Remote == null && IsAir && hit > 12) Smash(hit); if (Remote == null) Damage((hit - 3) * (IsAir ? 4.5f : 2.1f) * (Spec.Class is VehicleClass.Truck or VehicleClass.Bus ? .5f : 1)); Dent(at, n, Mathf.Min(.32f, hit * .016f)); Sfx.Crash(at, hit / 18); }
+        void TakeHit(Vector3 at, Vector3 n, float hit) { if (hit < 3) return; if (Remote == null && IsAir && hit > 12) Smash(hit); if (Remote == null) Damage((IsAir ? (hit - 3) * 4.5f : Mathf.Max(0, hit - 5)) * /* une voiture encaisse : 23 % à 100 km/h dans un mur */ (Spec.Class is VehicleClass.Truck or VehicleClass.Bus ? .5f : 1)); Dent(at, n, Mathf.Min(.24f, hit * .011f)); Sfx.Crash(at, hit / 18); }
         public void Damage(float d)
         {
             Health = Mathf.Max(0, Health - d); if (Health <= 0) Wrecked = true; if (Health > 45) return;

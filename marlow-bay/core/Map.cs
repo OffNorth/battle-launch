@@ -83,8 +83,15 @@ namespace MarlowBay.Core
         {
             double west = x - (-1330 + 55 * Math.Sin(z / 310) + 24 * Math.Sin(z / 97 + 1)), east = 2330 + 40 * Math.Sin(z / 170) + 16 * Math.Sin(z / 61) - x, south = z - (-430 + 48 * Math.Sin(x / 260 + .8) + 20 * Math.Sin(x / 83)), north = 2080 + 46 * Math.Sin(x / 290 + 2) + 20 * Math.Sin(x / 91) - z;
             double a = Math.Min(west, east), b = Math.Min(south, north), box = a > 220 || b > 220 ? Math.Min(a, b) : 220 - Math.Sqrt(Math.Pow(Math.Max(0, 220 - a), 2) + Math.Pow(Math.Max(0, 220 - b), 2));
-            double bx = x - BayX, bz = z - BayZ, bay = Math.Sqrt(bx * bx + bz * bz) - (BayR - Beach); return Math.Min(box, bay);
+            double bx = x - BayX, bz = z - BayZ, bay = Math.Sqrt(bx * bx + bz * bz) - (BayR - Beach); return Math.Max(Math.Min(box, bay), Key(x, z));
         }
+        /// <summary>Pearl Cay, l'île des villas au milieu de la baie : centre, demi-axes, et distance à son rivage (positive à terre).</summary>
+        public static readonly P2 Cay = new P2(2312, 800); public const float CayX = 184, CayZ = 338;
+        static double Key(double x, double z) { double a = x - Cay.X, b = z - Cay.Z, l = Math.Sqrt(a * a + b * b); if (l > 520) return -400; if (l < 1) return CayX; double r = Math.Sqrt(a * a / (CayX * CayX) + b * b / (CayZ * CayZ)), t = Math.Atan2(b / CayZ, a / CayX); return l / r - l + 7 * Math.Sin(3 * t + 1) + 4 * Math.Sin(7 * t); }
+        /// <summary>Rustwater, dans un creux au bord de la mer, derrière la montagne : moins de 1 dans la ville.</summary>
+        public static readonly P2 Rust = new P2(-1130, 300); static double Vale(double x, double z) { double a = (x - Rust.X) / 150, b = (z - Rust.Z) / 165; return Math.Sqrt(a * a + b * b); }
+        public static bool InRust(P2 p) => Vale(p.X, p.Z) < 1;
+        public static bool OnCay(P2 p, float margin = 6) => Key(p.X, p.Z) > -margin;
         static double Hill(double x, double z, double cx, double cz, double h, double rx, double rz, double turn = 0) { double c = Math.Cos(turn), s = Math.Sin(turn), dx = x - cx, dz = z - cz, a = (dx * c + dz * s) / rx, b = (dz * c - dx * s) / rz; return h * Math.Exp(-.5 * (a * a + b * b)); }
         static double[][] hills;
         static double Shape(double x, double z)
@@ -102,10 +109,12 @@ namespace MarlowBay.Core
             double mass = Hill(x, z, -845, 1290, 98, 185, 230, .5) + Hill(x, z, -905, 560, 66, 170, 175, -.3) + Hill(x, z, -1040, 930, 40, 160, 260) + Hill(x, z, -690, 150, 34, 190, 150) + Hill(x, z, -700, 1700, 40, 230, 170) + Hill(x, z, -470, 1450, 16, 130, 200) + Hill(x, z, -480, 300, 12, 130, 170);
             double wx = x + 38 * Rough(x / 190, z / 190, 1), wz = z + 38 * Rough(x / 190, z / 190, 2), r1 = 1 - Math.Abs(Rough(wx / 210, wz / 210, 5)) * 1.6, r2 = 1 - Math.Abs(Rough(wx / 95, wz / 95, 6)) * 1.6, ravine = 13 * r1 * r1 + 5.5 * r2 * r2 * r1 + Rough(wx / 40, wz / 40, 7) * 2.2; y += mass + west * Math.Min(1, mass / 40) * (ravine - 10);
             y += Hill(x, z, 905, -455, 13, 95, 60) + Hill(x, z, 760, 2095, 15, 150, 60); // deux caps, au sud et au nord
+            y += Hill(x, z, Cay.X, Cay.Z, 4.5, 70, 170);
             y += (1.1 * Math.Sin(x * .0081 + z * .0043) + .9 * Math.Sin(z * .0097 - x * .0031)) * Smooth(0, 60, y - 1);
             // Les quais, le port et le front de mer restent bas et plats.
             double quay = Math.Abs(v - 6.5) - .62, low = Smooth(0, 1.9, quay); if (u > 16.6) low = Math.Max(low, Smooth(16.6, 17.6, u)); if (u < -.6) low = Math.Max(low, Smooth(-.6, -1.6, u)); y = 1.7 + (y - 1.7) * low;
             double port = Smooth(12, 13.2, u) * Smooth(3.9, 2.9, v); y = y + (1.6 - y) * port;
+            { double q = Vale(x, z); if (q < 1.7) y += (5.5 + (x - Rust.X) * .018 + Hill(x, z, -1085, 330, 3, 60, 60) - y) * Smooth(1.6, 1, q); }
             foreach (var l in Lakes)
             {
                 double r = l.Rho(new P2((float)x, (float)z)); if (r > 2.2) continue; double size = Math.Min(l.Rx, l.Rz), bank = r < 1 ? l.Level - l.Depth * Math.Min(1, (1 - r) * size / (l.Depth * 5.5)) : l.Level + Math.Min(3, (r - 1) * size * .11); double t = Smooth(1.02, l == Silver ? 1.65 : 1.9, r); y = bank + (Math.Max(y, l.Level + .5) - bank) * t;

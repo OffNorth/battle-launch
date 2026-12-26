@@ -16,7 +16,7 @@ namespace MarlowBay
             {
                 case LotKind.Cafe: Cafe(); break; case LotKind.Restaurant: Diner(); break; case LotKind.Shop: Grocer(12, 13); break; case LotKind.Market: case LotKind.Mall: Grocer(18, 18); break; case LotKind.Clothes: Boutique(); break; case LotKind.Barber: Barbers(); break; case LotKind.Bank: Bank(); break;
                 case LotKind.Casino: if (Floor == 1) Club(); else if (Floor == 2) VipLounge(); else if (Floor == 3) Suite(true); else Casino(); break; case LotKind.Nightclub: Club(); break; case LotKind.Police: Station(); break; case LotKind.Hospital: Clinic(); break; case LotKind.Hotel: if (Floor == 3) Suite(true); else Lobby(); break;
-                case LotKind.Dealership: Showroom(); break; case LotKind.Armory: Armory(); break; case LotKind.Gym: Gym(); break; case LotKind.Garage: Garage(); break; default: Suite(false); break;
+                case LotKind.Dealership: Showroom(); break; case LotKind.Armory: Armory(); break; case LotKind.Gym: Gym(); break; case LotKind.Tower: case LotKind.Office: case LotKind.Apartment: Hall(); break; case LotKind.Garage: Garage(); break; default: Suite(false); break;
             }
         }
 
@@ -134,6 +134,22 @@ namespace MarlowBay
         {
             Shell(14, 13, 4, Tiles(0xC9BBA5), Paint(Pick(0xE3D4BC, 0xD6DCD9, 0xD9C0A6)), 0x4A2E20); aisle = 0; foreach (int a in new[] { -1, 1 }) Lamp(a * 3.6f, 3.2f, .5f, 11, 1.5f); Bright = .64f; Put(-3.2f, -4.4f, S, () => { k.Counter(4.8f, .8f, 0x4A2E20, 0xE6E0D2, 1.12f); k.In(V(-.8f, 0, 1.15f), N, k.Till); }, 4.8f, 1.15f, .8f); Work(-3.6f, -5.3f, S, Job.Clerk, "use", -2.2f, -5.3f); Do(V(-3.4f, -3.4f), "RECEPTION", () => g.Hud.HotelMenu(Lot), 1.7f); k.In(V(-3.2f, -6.44f, 2), S, () => { for (int i = 0; i < 24; i++) k.Box(new Vector3(-1.5f + i % 8 * .42f, .4f - i / 8 * .4f, 0), new Vector3(.34f, .32f, .1f), MeshKit.Wood(0x6E4A30)); }); k.In(V(3.4f, -6.4f), S, () => k.Lift(0x4A2E20)); Do(V(3.4f, -5.4f), "ELEVATOR", () => { if (inn.Rented(Lot)) inn.Enter(Lot, 3); else g.Hud.Toast("Rent a room at the reception first."); }, 1.5f);
             Put(4.4f, 1.4f, O, () => k.Sofa(2.6f, 0x5A3A2A), 2.6f, .8f, .85f); Put(1.6f, 1.4f, E, () => k.Sofa(2.6f, 0x5A3A2A), 2.6f, .8f, .85f); for (int i = 0; i < 3; i++) { Chairs.Add(new Chair { At = V(4.3f, .55f + i * .85f), Face = O }); Chairs.Add(new Chair { At = V(1.7f, .55f + i * .85f), Face = E }); } Put(3, 1.4f, S, () => k.Desk(.7f, 1.2f, 0x4A2E20, -1, .42f), .7f, .42f, 1.2f); Put(-6.2f, 4.8f, S, () => k.Plant(1.9f, seed)); Put(6.2f, 5.6f, S, () => k.Plant(1.9f, seed + 1)); k.In(V(6.96f, 1.4f, 2.1f), O, () => k.Picture(2.2f, 1.2f, seed)); Idle(-1.2f, -2.8f, N, "phone"); Music("lounge", .12f);
+        }
+        /// <summary>Hall d'immeuble : marbre et accueil dans une tour, boîtes aux lettres dans un immeuble d'habitation ; deux ascenseurs mènent au toit.</summary>
+        void Hall()
+        {
+            bool flats = Kind == LotKind.Apartment, tower = Kind == LotKind.Tower; float w = tower ? 16 : flats ? 10 : 13, d = tower ? 14 : flats ? 10 : 12, h = tower ? 4.6f : 3.4f; int dark = flats ? 0x4A2E20 : Pick(0x2A2D33, 0x33475B, 0x3A4A44); Shell(w, d, h, Tiles(flats ? 0xB9A88E : Pick(0xD6D3CC, 0x9FA6A8, 0xC9BBA5)), Paint(flats ? Pick2(0xE3D4BC, 0xC9D3C0, 0xD9C0A6) : Pick2(0xE8E6DF, 0xD6DCD9, 0xE0D8C8)), dark); aisle = 0; foreach (int a in new[] { -1, 1 }) Lamp(a * w * .25f, h - .7f, .6f, 11, 1.45f, tower ? 0xFFF4E2 : 0xFFE8CC); Bright = .66f; if (!flats) Panels(3, 2);
+            float back = -d * .5f + .08f; foreach (int a in new[] { -1, 1 }) { float x = a * 1.5f; k.In(V(x, back), S, () => k.Lift(dark)); Do(V(x, back + 1.1f), Lot.Pad ? "HELIPAD" : "ROOF", inn.Roof, 1.35f); } k.In(V(0, back + .02f, h > 4 ? 3.3f : 2.95f), S, () => k.Box(Vector3.Zero, new Vector3(1.5f, .3f, .05f), 0xFFE2B0, true));
+            if (flats)
+            {
+                k.In(V(-w * .5f + .04f, .8f, 1.35f), E, () => { for (int i = 0; i < 24; i++) k.Box(new Vector3(-1.4f + i % 8 * .4f, .45f - i / 8 * .42f, .06f), new Vector3(.37f, .38f, .14f), new Ink(0xB8A06A, Surf.Steel, .9f, .8f)); }); Put(w * .5f - .6f, .8f, O, () => k.Sofa(2, 0x5A3A2A), 2, .8f, .85f); for (int i = 0; i < 2; i++) Chairs.Add(new Chair { At = V(w * .5f - .7f, .35f + i * .9f), Face = O }); Idle(-2.6f, .9f, O, "phone"); Idle(1.2f, 1.8f, S, "talk");
+            }
+            else
+            {
+                Put(-w * .5f + 2.2f, -.6f, E, () => { k.Counter(3.4f, .8f, dark, 0xE6E0D2, 1.12f); k.In(V(-.6f, 0, 1.15f), N, k.Till); }, 3.4f, 1.15f, .8f); Work(-w * .5f + 1.3f, -.6f, E, Job.Clerk, "use"); Put(w * .5f - 1.2f, .4f, O, () => k.Sofa(2.6f, dark), 2.6f, .8f, .85f); for (int i = 0; i < 3; i++) Chairs.Add(new Chair { At = V(w * .5f - 1.3f, -.45f + i * .85f), Face = O }); Put(w * .5f - 2.6f, .4f, S, () => k.Desk(.7f, 1.2f, dark, -1, .42f), .7f, .42f, 1.2f); Idle(1.6f, 2.6f, O, "phone"); Idle(-1.4f, 1.6f, E, "talk"); Idle(2.4f, -2.6f, N, "look");
+                if (tower) foreach (int a in new[] { -1, 1 }) Put(a * 3.6f, 3.2f, S, () => k.Tube(Vector3.Zero, Vector3.Up * h, .32f, .32f, new Ink(0xD6D3CC, Surf.Plain, .4f), 20), .6f, h, .6f);
+            }
+            k.In(V(w * .5f - .04f, .4f, 2.1f), O, () => k.Picture(2, 1.2f, seed)); foreach (int a in new[] { -1, 1 }) Put(a * (w * .5f - .7f), d * .5f - .9f, S, () => k.Plant(1.8f, seed + a), .5f, 1, .5f); Music("lounge", .08f);
         }
         void Showroom()
         {

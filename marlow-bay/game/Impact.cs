@@ -63,7 +63,7 @@ namespace MarlowBay
             if (!Bike || Fallen || Remote != null) return; if (Freeze) { Knock(); Loose(true); } var was = Earlier; Fallen = true; righting = 0; Throttle = Steer = 0; BrakeInput = 0; Handbrake = false; idle = 0; PhysicsMaterialOverride.Friction = .55f; n.Y = 0; n = n.LengthSquared() < .01f ? GlobalBasis.X : n.Normalized(); float side = n.Dot(GlobalBasis.X); if (Mathf.Abs(side) < .15f) side = Id % 2 == 0 ? .5f : -.5f;
             AngularVelocity += -GlobalBasis.Z * Mathf.Sign(side) * Mathf.Clamp(2.4f + hit * .16f, 2.4f, 6) + Vector3.Up * Mathf.Clamp(-n.Dot(GlobalBasis.Z), -1, 1) * Mathf.Sign(side) * hit * .1f; LinearVelocity += Vector3.Up * Mathf.Min(2.2f, hit * .1f);
             // Le pilote garde l'élan qu'il avait ; heurté par une voiture, il prend une bonne part du sien.
-            var go = by != null ? was.Lerp(by.Remote != null ? by.pace : by.Earlier, by.Mass / (by.Mass + 420)) : was; go = go.LimitLength(38) + Vector3.Up * Mathf.Clamp(1.2f + hit * .13f, 1.2f, 4.6f); var spin = Vector3.Up.Cross(go) * .16f; spin = spin.LimitLength(5) + Vector3.Up * (Id % 3 - 1) * 1.6f; var g = Game.I; if (g == null) return;
+            var go = by != null ? was.Lerp(by.Remote != null ? by.pace : by.Earlier, by.Mass / (by.Mass + 420)) : was; go = go.LimitLength(38) + Vector3.Up * Mathf.Clamp(1.2f + hit * .13f, 1.2f, 4.6f); var spin = Vector3.Up.Cross(go) * .16f; spin = spin.LimitLength(5) + Vector3.Up * (Id % 3 - 1) * 1.6f; var g = Game.I; if (g == null) return; g.Mates.Spill(this, go, spin);
             if (PlayerDriven) { g.Unseat(this, go, spin, hit); return; } if (Manned) Spill(g, go, spin);
         }
         /// <summary>Le pilote devient un figurant projeté ; un habitant connu reprendra sa vie après s'être relevé.</summary>
@@ -134,7 +134,7 @@ namespace MarlowBay
         /// <summary>Le joueur est éjecté de sa moto.</summary>
         public void Unseat(Vehicle v, Vector3 speed, Vector3 spin, float hit)
         {
-            if (Player.Car != v) return; Boarding.Clear(); Cam.Interior = false; var seat = v.Seat.GlobalTransform.Orthonormalized(); Player.Exit(false); v.BrakeInput = 0; Player.GlobalTransform = seat; Player.ResetPhysicsInterpolation(); Player.Hurl(v, speed, spin); Player.Hurt(4 + hit * .7f); Input.Clear(); Sfx.Thud(seat.Origin, 1);
+            if (Player.Car != v) return; Boarding.Clear(); Cam.Interior = false; var seat = v.Seat.GlobalTransform.Orthonormalized(); Player.Exit(false); v.BrakeInput = 0; Player.GlobalTransform = seat; Player.ResetPhysicsInterpolation(); Player.Hurl(v, speed, spin); Player.Hurt(2 + hit * .4f); Input.Clear(); Sfx.Thud(seat.Origin, 1);
         }
     }
 }

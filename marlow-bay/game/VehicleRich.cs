@@ -11,19 +11,21 @@ namespace MarlowBay
     /// </summary>
     public sealed partial class Vehicle
     {
-        sealed class Model { public ArrayMesh Body, Cabin, Wheel, Far; }
+        internal sealed class Model { public ArrayMesh Body, Cabin, Wheel, Far; }
         /// <summary>Volant de chaque modèle : maillage, place, inclinaison (repère du moteur).</summary>
         static readonly Dictionary<string, (ArrayMesh Mesh, Vector3 At, float Tilt)> helms = new();
         /// <summary>Dossiers qui sortent de la cabine (doit rester vide).</summary>
-        public static readonly List<string> Pokes = new();
+        internal static readonly List<string> Pokes = new();
         // Familles de matière de vehicle.gdshader.
         static Ink Tone(int rgb, int family, float rough = .5f, float metal = 0) => new(rgb, (Surf)family, rough, metal);
         static readonly Ink Coat = Tone(0xFFFFFF, 1, .09f), Matte = Tone(0x1B1D1F, 0, .8f), Gloss = Tone(0x0E0F10, 2, .1f), Bright = Tone(0xE8ECEE, 3, .07f, 1), Alloy = Tone(0xC3C8CB, 3, .28f, 1), Gun = Tone(0x4A4E52, 3, .3f, 1), Raw = Tone(0x8A8F93, 3, .42f, 1), Pit = Tone(0x08090A, 0, .95f), Tint4 = Tone(0x101416, 4, .06f),
             HeadK = Tone(0xFFF1D6, 5), TailK = Tone(0xC01008, 6), Amber = Tone(0xD07010, 7), Mesh8 = Tone(0x34383B, 8, .35f), White9 = Tone(0xFFFFFF, 9, .4f), Tread = Tone(0x232426, 14, .9f), Felt = Tone(0x8E8B84, 10, .95f), Seat10 = Tone(0x26272A, 10, .8f), Dash10 = Tone(0x1D1F21, 10, .7f);
 
         /// <summary>Tout ce qu'il faut pour dessiner une voiture : tôle, habitacle, et les trois sorties (caisse, habitacle, vue lointaine).</summary>
-        sealed partial class Kit
+        internal sealed partial class Kit
         {
+            /// <summary>Cabine de chaque modèle fermé.</summary>
+            public static readonly Dictionary<string, House> Cabs = new();
             public VehicleSpec S; public float L, W, H, R; public MeshKit B, C, F; public Hull Hull; public House Cab; public Ink Col;
             public Kit(VehicleSpec s) { S = s; L = s.Length; W = s.Width; H = s.Height; R = s.WheelRadius; B = New(); C = New(); F = New(); F.Bevel = 0; } static MeshKit New() => new() { Skin = Art.Car, Glaze = Art.CarGlass, Bevel = .012f };
             /// <summary>Point de la tôle le plus proche d'une position (z, y) du flanc.</summary>
@@ -31,7 +33,7 @@ namespace MarlowBay
             public static int[] Both = { -1, 1 };
 
             public void Shell(float open0 = 0, float open1 = 0, Ink? lid = null) { Hull.Draw(B, Col, true, open0, open1, .06f, lid); Hull.Under(B, Pit, true); Hull.Draw(F, Col, false, 0, 0, .06f, lid); Hull.Under(F, Pit, false); }
-            public void House(Ink? roof = null) { Cab.Tint = Shade(Cab.Tint); var g = Tone(0xFFFFFF, 0); Cab.Draw(C, roof ?? Col, Matte, Felt, g, true); Cab.Draw(F, roof ?? Col, Matte, Felt, Tint4, false); }
+            public void House(Ink? roof = null) { Cabs[S.Id] = Cab; Cab.Tint = Shade(Cab.Tint); var g = Tone(0xFFFFFF, 0); Cab.Draw(C, roof ?? Col, Matte, Felt, g, true); Cab.Draw(F, roof ?? Col, Matte, Felt, Tint4, false); }
             /// <summary>Bandeau horizontal sur les flancs, entre deux hauteurs, qui contourne les passages de roue.</summary>
             public void Stripe(Ink k, float u0, float u1, float y0, float y1, float lift = .003f, bool far = true)
             {

@@ -20,13 +20,22 @@ namespace MarlowBay
 
         public bool Enter(Lot l, int floor = 0)
         {
-            if (g.Law.State == LawState.Pursuit && g.Duty?.Lot != l && l.Kind != LotKind.Police) { g.Hud.Toast("Not with the constables behind you."); return false; } if (!g.Society.IsOpen(l) && g.Duty?.Lot != l) { g.Hud.Toast($"{l.Name} is closed. Opens at {(int)g.Society.Venues[l.Id].Opens}:00."); return false; }
+            if (g.Law.State == LawState.Pursuit && g.Duty?.Lot != l && l.Kind != LotKind.Police) { g.Hud.Toast("Not with the constables behind you."); return false; } if (!l.Hall && !g.Society.IsOpen(l) && g.Duty?.Lot != l) { g.Hud.Toast($"{l.Name} is closed. Opens at {(int)g.Society.Venues[l.Id].Opens}:00."); return false; }
             Drop(); if (!Active) door = l.Door; Now?.QueueFree(); Lot = l; Floor = floor; g.Guns.PutAway(); Now = Room.Create(g, this, l, floor); Me.Teleport(Now.GlobalTransform * Now.Gate); Face(-Now.GlobalBasis.Z); g.Cam.Snap(Me); g.Cam.Pitch = 10; Hide(true); g.Hud.Blink(); Now.Fill(); return true;
         }
         public void Leave()
         {
             if (!Active) return; var l = Lot; Clear(); Me.Teleport(U.V(l.Door, U.GroundY(l.Door) + .05f)); Face(U.V(l.Front)); g.World.LoadAround(l.Door, 60); g.Cam.Snap(Me); g.Hud.Blink();
         }
+        /// <summary>L'ascenseur mène au toit ; sur l'aire, un hélicoptère attend.</summary>
+        public void Roof()
+        {
+            if (!Active) return; var l = Lot; Clear(); g.World.LoadAround(l.Center, 60); Me.Teleport(U.V(l.Exit, l.Y + l.Top + .06f)); Face(U.V(l.Front)); g.Cam.Snap(Me); g.Hud.Blink(); g.Mates.Lift(Me.GlobalPosition); if (l.Pad) g.Population.Perch(l); g.Hud.Toast(l.Pad ? "The helicopter on the pad is free to use." : "Roof terrace. No room for a helicopter here.");
+        }
+        /// <summary>Toit d'immeuble où se tient le joueur, devant la porte de l'ascenseur.</summary>
+        public Lot Hatch() { if (Active || Me.Car != null) return null; var p = Me.GlobalPosition; foreach (var l in g.City.Halls(Me.Pos)) if (Mathf.Abs(p.Y - l.Y - l.Top) < 1.5f && P2.Distance(l.Exit, Me.Pos) < 1.6f) return l; return null; }
+        /// <summary>Redescend par l'ascenseur : au hall, ou droit dans la rue si la police est à nos trousses.</summary>
+        public void Down(Lot l) { if (g.Law.State == LawState.Pursuit) { Me.Teleport(U.V(l.Door, U.GroundY(l.Door) + .05f)); Face(U.V(l.Front)); g.Cam.Snap(Me); g.Hud.Blink(); } else Enter(l); g.Mates.Lift(U.V(l.Door, U.GroundY(l.Door))); }
         /// <summary>Rend la ville, sans déplacer le joueur.</summary>
         public void Clear() { if (!Active) return; run = null; Drop(); if (Seated != null) { Seated = null; Me.Script(false); } Look.Hands = null; Look.Force = Look.Act = null; Now.QueueFree(); Now = null; Hide(false); }
         void Hide(bool on) { g.World.Visible = g.Population.Visible = g.Birds.Visible = !on; g.Env.Inside(on ? Now : null); }

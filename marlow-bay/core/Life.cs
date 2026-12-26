@@ -50,6 +50,6 @@ namespace MarlowBay.Core
     /// <summary>Lieux dont on pousse vraiment la porte, avec un intérieur à parcourir.</summary>
     public static class Doors
     {
-        public static bool Opens(LotKind k) => k is LotKind.Cafe or LotKind.Restaurant or LotKind.Shop or LotKind.Market or LotKind.Mall or LotKind.Clothes or LotKind.Barber or LotKind.Bank or LotKind.Casino or LotKind.Nightclub or LotKind.Police or LotKind.Hospital or LotKind.Hotel or LotKind.Dealership or LotKind.Armory or LotKind.Gym or LotKind.House or LotKind.Villa or LotKind.Garage;
+        public static bool Opens(LotKind k) => k is LotKind.Cafe or LotKind.Restaurant or LotKind.Shop or LotKind.Market or LotKind.Mall or LotKind.Clothes or LotKind.Barber or LotKind.Bank or LotKind.Casino or LotKind.Nightclub or LotKind.Police or LotKind.Hospital or LotKind.Hotel or LotKind.Dealership or LotKind.Armory or LotKind.Gym or LotKind.House or LotKind.Villa or LotKind.Garage or LotKind.Tower or LotKind.Office or LotKind.Apartment;
     }
 }

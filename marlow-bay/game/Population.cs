@@ -17,11 +17,13 @@ namespace MarlowBay
             var r = new Rng(b.Id * 13 + g.Clock.Day); var l = new List<Vehicle>(); parked[b.Id] = l;
             foreach (var q in b.Berths)
             {
-                bool calm = q.District is District.Residential or District.OldTown or District.Villas; if (!r.Chance(calm ? .24f : .34f)) continue;
-                string id = q.District switch { District.Port or District.Industrial => r.Pick(new[] { "mule", "drover", "porter" }), District.Villas => r.Pick(new[] { "vesper", "kestrel", "regent" }), District.Countryside => r.Pick(new[] { "drover", "flea", "ridgeback" }), District.Residential => r.Pick(new[] { "minnow", "minnow", "ridgeback", "wasp", "drover", "moth" }), District.OldTown or District.Campus => r.Pick(new[] { "moth", "minnow", "regent", "moth", "cab" }), _ => r.Pick(new[] { "minnow", "kestrel", "wasp", "ridgeback", "cab", "regent" }) };
+                bool calm = q.District is District.Residential or District.OldTown or District.Villas or District.Cay or District.Rust; if (!r.Chance(calm ? .24f : .34f)) continue;
+                string id = q.District switch { District.Port or District.Industrial => r.Pick(new[] { "mule", "drover", "porter" }), District.Villas or District.Cay => r.Pick(new[] { "vesper", "kestrel", "regent" }), District.Rust => r.Pick(new[] { "drover", "moth", "minnow", "porter", "burr" }), District.Countryside => r.Pick(new[] { "drover", "flea", "ridgeback" }), District.Residential => r.Pick(new[] { "minnow", "minnow", "ridgeback", "wasp", "drover", "moth" }), District.OldTown or District.Campus => r.Pick(new[] { "moth", "minnow", "regent", "moth", "cab" }), _ => r.Pick(new[] { "minnow", "kestrel", "wasp", "ridgeback", "cab", "regent" }) };
                 foreach (var lot in b.Lots) if (lot.Kind == LotKind.Hospital && P2.Distance(lot.Curb, q.Pos) < 9) id = "mercy"; l.Add(Spawn(id, r.Range(0, 8), q.Pos, U.Yaw(q.Dir)));
             }
+            foreach (var lot in b.Lots) if (lot.Kind == LotKind.Villa && lot.District == District.Cay && lot.Setback > 7 && r.Chance(.8f)) l.Add(Spawn(r.Pick(new[] { "vesper", "vesper", "kestrel", "regent", "ridgeback" }), r.Range(0, 8), lot.At(lot.W * .5f - 5.2f + r.Range(-1, 2) * 1.5f, lot.D * .5f + 4.4f), U.Yaw(lot.Front)));
             foreach (var (_, at, yaw, id) in City.Stands) if (g.City.BlockAt(at) == b) l.Add(Spawn(id, r.Range(0, 8), at, yaw)); foreach (var (at, yaw, id) in City.Left) if (g.City.BlockAt(at) == b) l.Add(Spawn(id, r.Range(0, 8), at, yaw)); foreach (var (at, yaw, id) in City.Berths) if (g.City.BlockAt(at) == b) l.Add(Boat(r.Range(0, 8), at, id, yaw)); foreach (var (at, yaw, id) in City.Motors) if (g.City.BlockAt(at) == b) l.Add(Spawn(id, 0, at, yaw));
+            foreach (var (at, yaw, kit) in Map.Showcase) if (g.City.BlockAt(at) == b) { var v = Spawn(kit % 4 == 3 ? "kestrel" : "sable", (kit * 3 + 1) % 8, at, yaw); v.Fit(Studio.Recipe(v.Stock, Happenings.Looks[kit % 6] + Happenings.Slider)); v.Club = true; l.Add(v); }
             for (int k = 0; k < g.City.BoatDocks.Length; k++) if (g.City.BlockAt(g.City.BoatDocks[k]) == b) l.Add(Boat(r.Range(0, 8), g.City.BoatDocks[k], k == 1 ? "dart" : "skimmer", U.Yaw(g.City.Docks[k].Dir)));
             var dune = g.City.Docks[2].Root - g.City.Docks[2].Dir * 16 + new P2(-g.City.Docks[2].Dir.Z, g.City.Docks[2].Dir.X) * 12; if (g.City.BlockAt(dune) == b) l.Add(Spawn("flea", 3, dune, 0));
         }
@@ -33,6 +35,12 @@ namespace MarlowBay
         void Unpark(Block b) { if (!parked.TryGetValue(b.Id, out var l)) return; foreach (var v in l) if (Ok(v)) { if (v.PlayerDriven || v.Owned != null || !Emptying && P2.Distance(v.Pos, g.Player.Pos) < 90) Loose.Add(v); else v.QueueFree(); } parked.Remove(b.Id); }
         /// <summary>Pose un véhicule à plat sur la chaussée ; `y` : niveau voulu, quand un pont passe là.</summary>
         public Vehicle Spawn(string id, int paint, P2 at, float yaw, float y = float.NaN) { var s = Catalog.Vehicle(id); var v = Vehicle.Create(this, s, paint, U.V(at, U.GroundY(at, y) + .02f), yaw); v.GlobalBasis = U.Lay(at, yaw, s.Length * .31f, s.Width * .4f, y); v.ResetPhysicsInterpolation(); v.BrakeInput = 1; v.Crashed = g.OnCrash; return v; }
+        /// <summary>Hélicoptère à disposition sur l'aire d'un toit, s'il n'y en a pas déjà un.</summary>
+        public Vehicle Perch(Lot l)
+        {
+            var at = l.At(l.Spot.X, l.Spot.Z); float y = l.Y + l.Top; foreach (var o in All) if (Ok(o) && P2.Distance(o.Pos, at) < 8 && Mathf.Abs(o.GlobalPosition.Y - y) < 5) { if (!o.Wrecked) return o; o.QueueFree(); }
+            var v = Spawn("heron", 1 + l.Style % 7, at, U.Yaw(l.Right), y + .5f); v.Club = true; Loose.Add(v); return v;
+        }
         public void Adopt(Vehicle v) { Traffic.Remove(v); foreach (var l in parked.Values) l.Remove(v); if (!Loose.Contains(v)) Loose.Add(v); if (v.Driver != null) { v.Driver.Embodied = false; v.Driver = null; } }
 
         /// <summary>Figurants descendus d'un véhicule.</summary>
@@ -42,6 +50,11 @@ namespace MarlowBay
         {
             g.Society.Stranded(c, U.P(at.Origin)); var b = pool.Count > 0 ? pool.Pop() : Body.Create(this); b.Bind(c, g); b.GlobalTransform = at.Orthonormalized(); b.ResetPhysicsInterpolation(); Bodies.Add(b); b.Scare(danger, 7);
         }
+
+        /// <summary>Retire le corps d'un habitant qui suit désormais le joueur ; rend sa place.</summary>
+        public Transform3D Take(Citizen c) { for (int i = 0; i < Bodies.Count; i++) if (Bodies[i].Who == c) { var b = Bodies[i]; var at = b.GlobalTransform.Orthonormalized(); b.Unbind(); Bodies.RemoveAt(i); pool.Push(b); return at; } return new Transform3D(Basis.Identity, U.V(c.Position, U.GroundY(c.Position))); }
+        /// <summary>Lui rend son corps, là où il se tient.</summary>
+        public void Give(Citizen c, Transform3D at) { var b = pool.Count > 0 ? pool.Pop() : Body.Create(this); b.Bind(c, g); b.GlobalTransform = at; b.ResetPhysicsInterpolation(); Bodies.Add(b); }
 
         /// <summary>Gens encore debout, à portée d'une balle.</summary>
         public void Marks(List<Guns.Mark> l) { foreach (var b in Bodies) if (!b.IsDown && b.Visible) l.Add(new Guns.Mark(b.GlobalPosition, 1.72f, false, b)); foreach (var a in Actors) if (a.Upright) l.Add(new Guns.Mark(a.GlobalPosition, 1.78f, a.Hostile, a)); }

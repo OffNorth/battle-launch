@@ -50,12 +50,28 @@ namespace MarlowBay.Core
             Path(T, "Tarn Road", -705, 1165, -760, 1080, -800, 985, -775, 880, -735, 800, -790, 690, -760, 570, -660, 500, -560, 440, -450, 455, -360, 520, -250, 500, -158, 428); Path(T, "Quarry Track", -221, 20, -330, -30, -470, -78, -600, -130, -690, -185);
             // Accès au circuit de drift, posé en dernier : le reste de la carte garde ses numéros.
             roads = Roads.Count; nodes = Nodes.Count; Path(T, "Ebisu Road", -545, 1480, -592, 1510, -640, 1534, -680, 1562, Touge.Road.X, Touge.Road.Z); for (int i = roads; i < Roads.Count; i++) Roads[i].Fresh = true; for (int i = nodes; i < Nodes.Count; i++) Nodes[i].Fresh = true;
+            // Pearl Cay : deux ponts depuis le front de mer, une rue qui fait le tour de l'île, une avenue au milieu.
+            roads = Roads.Count; Path(A, "Pearl Causeway", E(16, 9).X, E(16, 9).Z, 2060, 1000, 2150, 986, 2222, 962); Path(A, "Pearl Causeway", E(16, 5).X, E(16, 5).Z, 2060, 607, 2150, 622, 2222, 640);
+            Path(RoadClass.Street, "Oyster Drive", 2222, 962, 2262, 1026, 2316, 1052, 2370, 1022, 2404, 940, 2414, 800, 2404, 660, 2368, 582, 2312, 550, 2260, 578, 2222, 640); Path(RoadClass.Street, "Oyster Drive", 2222, 640, 2212, 720, 2208, 800, 2212, 882, 2222, 962);
+            Path(A, "Pearl Avenue", 2316, 1052, 2322, 960, 2306, 880, 2304, 800, 2320, 710, 2318, 640, 2312, 550); Path(RoadClass.Street, "Coral Street", 2208, 800, 2304, 800, 2414, 800);
+            // Rustwater, derrière la montagne : la route la contourne par le sud ; une rue, des ruelles de terre.
+            const RoadClass N = RoadClass.Lane; Path(T, "Rustwater Road", -470, -78, -560, -52, -680, -48, -800, -10, -900, 60, -985, 130, -1062, 180); Path(RoadClass.Street, "Rustwater Street", -1062, 180, -1100, 250, -1114, 306, -1127, 375, -1132, 432);
+            Path(N, "Tin Lane", -1100, 250, -1165, 236, -1222, 262, -1238, 312, -1226, 362, -1180, 384, -1127, 375); Path(N, "Cannery Lane", -1114, 306, -1175, 312, -1238, 312); Path(N, "Gravel Lane", -1100, 250, -1046, 256, -1012, 306, -1040, 364, -1127, 375);
+            for (int i = roads; i < Roads.Count; i++) Roads[i].Late = true;
+            // Les accès aux grands lieux sont goudronnés : aérodrome, base, circuits.
+            foreach (var r in Roads) if (r.Class == T && r.Name is "Cape Road" or "Northcape Road" or "Ridge Road" or "Ebisu Road" or "Quarry Track" or "Rustwater Road") r.Tar = true; else r.Raw = r.Class == RoadClass.Lane;
         }
 
         // ---- Profils en long -----------------------------------------------------------------
         static float[] Even(Road r, Func<int, float> f) { var y = new float[r.P.Length]; for (int i = 0; i < y.Length; i++) y[i] = f(i); return y; }
         static float[] Soft(float[] y, int w) { var r = new float[y.Length]; for (int i = 0; i < y.Length; i++) { int k = Math.Min(w, Math.Min(i, y.Length - 1 - i)); float s = 0; for (int j = -k; j <= k; j++) s += y[i + j]; r[i] = s / (2 * k + 1); } return r; }
         static void Slopes(float[] y, float step, float max) { float d = max * step; for (int i = 1; i < y.Length; i++) y[i] = Math.Max(y[i], y[i - 1] - d); for (int i = y.Length - 2; i >= 0; i--) y[i] = Math.Max(y[i], y[i + 1] - d); }
+        /// <summary>Pont bas au-dessus de la baie : il monte doucement, assez haut pour laisser passer les bateaux.</summary>
+        static void Causeway(Road r)
+        {
+            float s0 = -1, s1 = -1; for (int i = 0; i < r.P.Length; i++) if (Relief(r.P[i]) < Sea + 2.2f) { if (s0 < 0) s0 = i * r.Step; s1 = i * r.Step; } if (s0 < 0) return; float a = Math.Max(r.TrimA + 1, s0 - 14), b = Math.Min(r.Length - r.TrimB - 1, s1 + 14), mid = (a + b) / 2, half = (b - a) / 2, ya = Relief(r.At(a)), yb = Relief(r.At(b));
+            r.Y = Even(r, i => { float s = i * r.Step; if (s <= a || s >= b) return Relief(r.P[i]); return ya + (yb - ya) * (s - a) / (b - a) + 4.4f * (float)Smooth(0, 1, 1 - Math.Abs(s - mid) / half); });
+        }
         static void Works()
         {
             // Autoroute : suit le relief adouci, franchit les eaux et les autres routes en viaduc.
@@ -80,10 +96,10 @@ namespace MarlowBay.Core
                 }
                 else
                 {
-                    float s0 = -1, s1 = -1; for (int i = 0; i < r.P.Length; i++) if (River.Project(r.P[i], out float s, out _) < RiverHalf(s)) { if (s0 < 0) s0 = i * r.Step; s1 = i * r.Step; } if (s0 < 0) continue; float a = Math.Max(r.TrimA + 1, s0 - 34), b = Math.Min(r.Length - r.TrimB - 1, s1 + 34), mid = (a + b) / 2, half = (b - a) / 2, h = r.Half > 11 ? 1.7f : 1.4f;
+                    if (r.Name == "Pearl Causeway") { Causeway(r); goto air; } float s0 = -1, s1 = -1; for (int i = 0; i < r.P.Length; i++) if (River.Project(r.P[i], out float s, out _) < RiverHalf(s)) { if (s0 < 0) s0 = i * r.Step; s1 = i * r.Step; } if (s0 < 0) continue; float a = Math.Max(r.TrimA + 1, s0 - 34), b = Math.Min(r.Length - r.TrimB - 1, s1 + 34), mid = (a + b) / 2, half = (b - a) / 2, h = r.Half > 11 ? 1.7f : 1.4f;
                     r.Y = Even(r, i => { float s = i * r.Step, t = Math.Max(0, 1 - Math.Abs(s - mid) / half); float bank = Relief(r.At(Math.Min(s, a))) + (Relief(r.At(Math.Max(s, b))) - Relief(r.At(Math.Min(s, a)))) * Math.Max(0, Math.Min(1, (s - a) / (b - a))); return bank + h * (float)Smooth(0, 1, t); });
                 }
-                if (r.Y != null) { r.Air = new bool[r.P.Length]; for (int i = 0; i < r.P.Length; i++) { var p = r.P[i]; bool wet = River.Project(p, out float s, out _) < RiverHalf(s) + 1.5f; float ground = Relief(p); r.Air[i] = wet || ground < Sea + .5f && r.Y[i] > Sea + 1 || r.Class >= RoadClass.Ramp && r.Y[i] - ground > 2.6f; } }
+                air: if (r.Y != null) { r.Air = new bool[r.P.Length]; for (int i = 0; i < r.P.Length; i++) { var p = r.P[i]; bool wet = River.Project(p, out float s, out _) < RiverHalf(s) + 1.5f; float ground = Relief(p); r.Air[i] = wet || ground < Sea + .5f && r.Y[i] > Sea + 1 || r.Class >= RoadClass.Ramp && r.Y[i] - ground > 2.6f; } }
             }
         }
     }

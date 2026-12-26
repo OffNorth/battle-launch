@@ -24,7 +24,7 @@ namespace MarlowBay
         {
             const float x = -50; var c = new Vector3(l.Center.X, Plate, l.Center.Z); float f = l.Facing, front = l.Center.Z + f * l.D * .5f; int trim = new[] { 0xE8E1D0, 0x2F6F73, 0xD9552B, 0xE0A030, 0x33475B }[l.Style % 5], shop = l.Facing, seed = l.Style;
             var face = new Side(new Vector3(c.X, Plate, front), new Vector3(0, 0, f)); var back = new Side(new Vector3(c.X, Plate, l.Center.Z - f * l.D * .5f), new Vector3(0, 0, -f)); var east = new Side(new Vector3(c.X + l.W * .5f, Plate, c.Z), Vector3.Right); var west = new Side(new Vector3(c.X - l.W * .5f, Plate, c.Z), Vector3.Left);
-            if (!l.Open && l.Kind != LotKind.Gas) S(c.X, l.H * .5f, c.Z, l.W, l.H, l.D);
+            if (!l.Open && l.Kind != LotKind.Gas && !l.Lot.Hall) S(c.X, l.H * .5f, c.Z, l.W, l.H, l.D);
             void Sign(int col, float y) { float w = Mathf.Min(9, l.W * .5f); k.Slab(face, 0, y - Plate, .2f, w, 1.1f, .3f, Art.Uv(col, true)); k.At(1, true, () => { foreach (int e in new[] { -1, 1 }) { k.Slab(face, 0, y - Plate + e * .58f, .2f, w + .14f, .08f, .36f, MeshKit.Metal(0x2D3338)); k.Slab(face, e * (w * .5f + .04f), y - Plate, .2f, .08f, 1.1f, .36f, MeshKit.Metal(0x2D3338)); } }); }
             void Commerce(int awning) { k.Entrance(face, 0, 1.6f, 2.35f, 0x3A4147, seed); int bays = Mathf.Max(1, Mathf.RoundToInt(l.W / 3.5f)); float bay = l.W / bays; if (awning >= 0) for (int i = 0; i < bays; i++) { float at = -l.W * .5f + (i + .5f) * bay; if (Mathf.Abs(at) < l.W * .25f + .4f && l.H < 5.4f) continue; k.At(1, true, () => k.Awning(face, at, 3.32f, bay - .3f, 1.15f, awning, 0xEFE9DB)); } foreach (int e in new[] { -1, 1 }) k.Pipe(back, e * (l.W * .5f - .5f), l.H); k.AirCon(back, l.W * .2f, 3); k.AirCon(back, -l.W * .15f, 3); k.At(2, false, () => { foreach (int e in new[] { -1, 1 }) { k.Slab(face, e * 1.6f, 2.35f, .1f, .12f, .34f, .16f, MeshKit.Metal(0x2D3338)); k.Slab(face, e * 1.6f, 2.35f, .19f, .08f, .26f, .04f, new Ink(0xFFE2B0, Surf.Plain, .5f, 0, true)); } }); }
             switch (l.Kind)
@@ -32,11 +32,12 @@ namespace MarlowBay
                 case LotKind.Tower:
                 {
                     float h1 = l.H * .62f; k.Building(c, l.W, l.D, h1, l.Style, 0x8A8F92, shop); k.Building(c + Vector3.Up * h1, l.W * .74f, l.D * .74f, l.H - h1, l.Style, 0x7C8388); k.RoofGear(c + Vector3.Up * (h1 - .5f), l.W * .98f, l.D * .98f, seed);
-                    k.Box(c + Vector3.Up * (l.H + 1), new Vector3(5, 2, 5), 0x5D666C); k.Tube(c + Vector3.Up * l.H, c + Vector3.Up * (l.H + 10), .15f, .05f, 0xCDD3D6, 5); k.Ball(c + Vector3.Up * (l.H + 10), Vector3.One * .4f, 0xFF4433, 6, true);
                     k.Cornice(new Vector3(c.X, 5, c.Z), l.W + .6f, l.D + .6f, .5f, K(trim)); k.Entrance(face, 0, 2.6f, 2.7f, 0x3A4147, seed); k.Slab(face, 0, 3.15f, 1.1f, 4.6f, .16f, 2.2f, MeshKit.Metal(trim)); k.At(1, true, () => { foreach (int e in new[] { -1, 1 }) k.Tube(face.At(e * 2.1f, 4.5f, .1f), face.At(e * 2.1f, 3.24f, 2f), .02f, .02f, MeshKit.Metal(0x3A4147), 6, false); });
                     k.At(1, false, () => { foreach (int e in new[] { -1, 1 }) { var p = face.At(e * 3.1f, 0, 1.1f); k.Box(p + Vector3.Up * .3f, new Vector3(1, .6f, 1), 0x9E9688); k.Bush(p + Vector3.Up * .85f, new Vector3(.48f, .5f, .48f), 0x4C7F3C); } }); break;
                 }
+                case LotKind.House when l.District == District.Rust: Shack(k, l, c, f, face, seed, r, S); break;
                 case LotKind.House: case LotKind.Farm: HouseRich(k, l, c, f, face, back, east, west, trim, x, r, S); break;
+                case LotKind.Villa when l.District == District.Cay: Estate(k, l, c, f, face, seed, r, S); break;
                 case LotKind.Villa: VillaRich(k, l, c, f, face, seed, r); break;
                 case LotKind.Gas:
                 {
@@ -63,8 +64,8 @@ namespace MarlowBay
                     int band = new[] { 0xE3B99A, 0xBFD3CF, 0xE9DCC3, 0xB9685A, 0xA9B8C4 }[l.Style / 5 % 5]; k.Building(c, l.W, l.D, l.H, l.Style, 0x8A7F78); k.Shell(c, l.W + .16f, l.D + .16f, 3.2f, 1, MeshKit.Wall(band), seed + 3); k.Cornice(new Vector3(c.X, 3.42f, c.Z), l.W + .4f, l.D + .4f, .2f, MeshKit.Wall(band)); k.Cornice(new Vector3(c.X, l.H + .35f, c.Z), l.W + .7f, l.D + .7f, .7f, MeshKit.Wall(band));
                     k.Steps(face, 0, 2.6f, 2, new Ink(0xBDB7AA, Surf.Concrete, 1)); var stoop = face.Move(0, .12f, .08f); k.Door(stoop, 0, trim == 0xE8E1D0 ? 0x5A3A2A : trim, 0xE8E1D0, false); k.Slab(stoop, 0, 2.78f, .7f, 3, .14f, 1.5f, MeshKit.Metal(trim)); k.At(2, false, () => { k.Slab(stoop, .95f, 1.45f, .06f, .2f, .36f, .05f, MeshKit.Metal(0xC9CED1)); for (int q = 0; q < 6; q++) k.Ball(stoop.At(.91f + q % 2 * .08f, 1.36f + q / 2 * .08f, .09f), Vector3.One * .014f, new Ink(0xD9B45A, Surf.Steel, 1, .9f), 6); });
                     foreach (int w in new[] { -1, 1 }) { int i = 0; for (float y = 4.6f; y < l.H - 2; y += 3.5f, i++) k.Balcony(new Side(new Vector3(c.X, 0, front), new Vector3(0, 0, f)), w * l.W * .27f * face.R.X, y, l.Style % 2 == 0 ? 0x3A4147 : trim, seed + i * 5 + w, (l.Style + (int)y) % 3 == 0); }
-                    foreach (var s in new[] { east, west }) { k.Pipe(s, l.D * .5f - .4f, l.H); for (float y = 5.2f; y < l.H - 2; y += 7) k.AirCon(s, l.D * .5f - 2.1f, y); } foreach (int e in new[] { -1, 1 }) k.Pipe(back, e * (l.W * .5f - .4f), l.H); if (l.H > 16) k.RoofGear(c + Vector3.Up * (l.H - .5f), l.W, l.D, seed);
-                    if (l.Style % 3 == 0) { var p = c + new Vector3(l.W * .25f, l.H - Plate, 0); k.Tube(p + Vector3.Up * .8f, p + Vector3.Up * 3, 1.3f, 1.3f, MeshKit.Wood(0x8A6B4A), 9); k.Tube(p + Vector3.Up * 3, p + Vector3.Up * 4, 1.4f, .1f, MeshKit.Metal(0x5A4A3A), 9); k.At(1, true, () => { foreach (int a in new[] { -1, 1 }) foreach (int d in new[] { -1, 1 }) k.Tube(p + new Vector3(a, 0, d) * .8f, p + new Vector3(a * .8f, .85f, d * .8f), .06f, .06f, MeshKit.Metal(0x3A4147), 6, false); foreach (float y in new[] { 1.1f, 1.8f, 2.6f }) k.Tube(p + Vector3.Up * y, p + Vector3.Up * (y + .05f), 1.33f, 1.33f, MeshKit.Metal(0x3A4147), 16, false); }); } break;
+                    foreach (var s in new[] { east, west }) { k.Pipe(s, l.D * .5f - .4f, l.H); for (float y = 5.2f; y < l.H - 2; y += 7) k.AirCon(s, l.D * .5f - 2.1f, y); } foreach (int e in new[] { -1, 1 }) k.Pipe(back, e * (l.W * .5f - .4f), l.H);
+                    break;
                 }
                 case LotKind.Factory:
                 {
@@ -101,7 +102,7 @@ namespace MarlowBay
                 {
                     k.Building(c, l.W, l.D, l.H, l.Style, 0x8E9294, l.Kind == LotKind.Office ? 0 : shop); k.Cornice(new Vector3(c.X, l.H + .3f, c.Z), l.W + .5f, l.D + .5f, .6f, MeshKit.Wall(trim));
                     int sign = l.Kind switch { LotKind.Police => 0x3C7BFF, LotKind.Hospital => 0xFF5A4F, LotKind.Garage => 0xFFB020, LotKind.Clothes => 0xF4F0E0, LotKind.Dealership => 0x35D0BA, LotKind.Armory => 0xE8553C, LotKind.Nightclub => 0xFF9A3C, LotKind.Restaurant => 0xFFC861, LotKind.Cafe => 0xF2C9A0, LotKind.Gym => 0xB6F05A, LotKind.Casino => 0xFFC23C, LotKind.Barber => 0xF4F0E0, _ => 0xBFEFE4 };
-                    Commerce(l.Kind is LotKind.Restaurant or LotKind.Cafe or LotKind.Shop or LotKind.Clothes or LotKind.Barber or LotKind.Armory ? (trim == 0xE8E1D0 ? 0xB8433A : trim) : -1); if (l.Kind == LotKind.Office) k.Slab(face, 0, 2.72f, .75f, 3, .14f, 1.5f, MeshKit.Metal(trim)); Sign(sign, Mathf.Min(l.H - .7f, 4.2f)); if (l.H > 9 || l.W > 30) k.RoofGear(c + Vector3.Up * (l.H - .5f), l.W, l.D, seed);
+                    Commerce(l.Kind is LotKind.Restaurant or LotKind.Cafe or LotKind.Shop or LotKind.Clothes or LotKind.Barber or LotKind.Armory ? (trim == 0xE8E1D0 ? 0xB8433A : trim) : -1); if (l.Kind == LotKind.Office) k.Slab(face, 0, 2.72f, .75f, 3, .14f, 1.5f, MeshKit.Metal(trim)); Sign(sign, Mathf.Min(l.H - .7f, 4.2f)); if ((l.H > 9 || l.W > 30) && l.Kind != LotKind.Office) k.RoofGear(c + Vector3.Up * (l.H - .5f), l.W, l.D, seed);
                     if (l.Kind == LotKind.Barber) foreach (int e in new[] { -1, 1 }) { var p = face.At(e * 1.75f, 1.35f, .16f); k.Tube(p, p + Vector3.Up * .95f, .11f, .11f, Art.Uv(0xF4F0E6, true), 12); k.At(1, false, () => { for (int q = 0; q < 6; q++) k.Tube(p + Vector3.Up * (.04f + q * .155f), p + Vector3.Up * (.11f + q * .155f), .114f, .114f, Art.Uv(q % 2 == 0 ? 0xC2342B : 0x2F5F9A, true), 12, false); foreach (float y in new[] { -.06f, .97f }) k.Tube(p + Vector3.Up * y, p + Vector3.Up * (y + .06f), .13f, .13f, MeshKit.Metal(0xC9CED1), 12); }); }
                     if (l.Kind == LotKind.Casino)
                     {

@@ -11,6 +11,8 @@ namespace MarlowBay.Core
         /// <summary>Milieu du site sur la carte, et ce qu'il faut ôter à l'altitude réelle.</summary>
         public static readonly P2 Ebisu = new P2(-600, 1650); const float Sunk = 446;
         public const float MinamiHalf = 6.5f;
+        /// <summary>Voitures de drift du club, devant le portail : place, cap, préparation.</summary>
+        public static readonly (P2 at, float yaw, int kit)[] Showcase = { (Ebisu + new P2(-87.4f, -50.4f), 158, 0), (Ebisu + new P2(-90.9f, -50.4f), 158, 1), (Ebisu + new P2(-94.4f, -50.4f), 158, 2), (Ebisu + new P2(-97.9f, -50.4f), 158, 3), (Ebisu + new P2(-101.4f, -50.4f), 158, 4), (Ebisu + new P2(-101.2f, -57.6f), 90, 5), (Ebisu + new P2(-101.2f, -61.2f), 90, 6), (Ebisu + new P2(-101.2f, -64.8f), 90, 7) };
         static Road minami;
         /// <summary>Boucle, dans le sens de la marche : crochet du haut, descente, droite-gauche qui saute, ligne droite du mur, épingle du bas, remontée.</summary>
         public static Road Minami { get { if (minami == null) lock (laps) minami ??= Ringed("Ebisu Minami", Site(new double[] { -111, 24, -103, 33, -107, 45, -117, 54, -121, 64, -112, 72, -93, 72, -76, 59, -66, 41, -56, 22, -43, 9, -26, 0, -16, -14, -11, -36, 0, -52, 17, -62, 35, -72, 53, -82, 71, -91, 89, -95, 108, -93, 126, -84, 140, -70, 146, -55, 140, -42, 127, -36, 113, -42, 102, -55, 90, -66, 73, -71, 54, -66, 36, -57, 25, -45, 24, -33, 33, -26, 44, -32, 55, -42, 69, -44, 80, -36, 79, -24, 67, -17, 49, -12, 30, -6, 12, 1, -4, 11, -18, 24, -32, 38, -46, 53, -59, 71, -75, 84, -93, 91, -113, 92, -132, 88, -146, 75, -150, 57, -139, 40, -126, 28})); return minami; } }

@@ -39,7 +39,7 @@ namespace MarlowBay
         /// <summary>Véhicule où l'on se trouve, au volant ou non.</summary>
         public Vehicle Aboard => Car ?? Lift;
         public void Hop(Friend f, int seat) { Lift = f.Car; Pilot = f; LiftSeat = seat; Look.Force = null; shape.Disabled = true; flat = Velocity = Vector3.Zero; }
-        bool Riding() { if (Lift == null) return false; if (!IsInstanceValid(Lift) || Lift.IsQueuedForDeletion() || Lift.Remote != Pilot || Lift.Charred) { Hopoff(); return false; } GlobalTransform = Lift.Place(LiftSeat); Look.Speed = 0; Look.Pose = Pose.Sit; Look.Grip = null; return true; }
+        bool Riding() { if (Lift == null) return false; if (!IsInstanceValid(Lift) || Lift.IsQueuedForDeletion() || Lift.Remote != Pilot || Lift.Charred) { Hopoff(); return false; } GlobalTransform = Lift.Place(LiftSeat); Look.Speed = 0; Look.Pose = Pose.Sit; Look.Grip = Lift.IsBike ? Mates.Waist : null; return true; }
         /// <summary>Descend à côté du véhicule ; en l'air, saute en parachute.</summary>
         public void Hopoff()
         {

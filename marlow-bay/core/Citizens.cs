@@ -380,6 +380,8 @@ namespace MarlowBay.Core
         }
 
         /// <summary>Sa voiture vient de lui être prise : il continue à pied depuis l'endroit donné, et n'a plus de voiture.</summary>
+        /// <summary>Repart à pied d'où il se trouve, vers là où il allait ou là où il était.</summary>
+        public void Stroll(Citizen p, P2 where) { p.Driving = false; p.HasCar = false; if (p.Route == null) { if (p.Now == Activity.Jailed) return; Leave(p); p.Heading = p.At; } p.Route = Routes.Walk(where, p.Heading); }
         public void Stranded(Citizen p, P2 where)
         {
             bool his = p.Job != Job.Courier && !p.Hauls && !(p.Job == Job.Nurse && p.Now == Activity.Work); if (his) p.HasCar = false; p.Driving = false; p.Note(Now, "Somebody stole my car"); if (p.Heading != null && p.Route != null) p.Route = Routes.Walk(where, p.Heading);

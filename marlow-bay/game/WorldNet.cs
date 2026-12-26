@@ -73,7 +73,7 @@ namespace MarlowBay
 
         static float[] Offsets(Road r, bool fine)
         {
-            float h = r.Half; if (!fine) return r.Class >= RoadClass.Avenue ? new[] { -h, 0, h } : new[] { -h, h }; var l = new List<float> { h, h - .45f }; if (r.Class == RoadClass.Lane) l.Add(h - 1.2f); else if (r.Class == RoadClass.Track) { l.Add(2.3f); l.Add(1.6f); l.Add(.9f); } else if (r.Class != RoadClass.Ramp) for (int k = 0; k < r.Lanes; k++) { float o = r.Lane(k); foreach (float e in new[] { .82f, 0, -.82f }) if (o + e < h - .5f && o + e > .15f) l.Add(o + e); } else { l.Add(.85f); }
+            float h = r.Half; if (!fine) return r.Class >= RoadClass.Avenue ? new[] { -h, 0, h } : new[] { -h, h }; var l = new List<float> { h, h - .45f }; if (r.Class == RoadClass.Lane) l.Add(h - 1.2f); else if (r.Class == RoadClass.Track && !r.Tar) { l.Add(2.3f); l.Add(1.6f); l.Add(.9f); } else if (r.Class != RoadClass.Ramp) for (int k = 0; k < r.Lanes; k++) { float o = r.Lane(k); foreach (float e in new[] { .82f, 0, -.82f }) if (o + e < h - .5f && o + e > .15f) l.Add(o + e); } else { l.Add(.85f); }
             var d = new List<float>(); foreach (float q in l) d.Add(-q); d.Add(0); l.Reverse(); d.AddRange(l); d.Sort(); for (int i = d.Count - 1; i > 0; i--) if (d[i] - d[i - 1] < .2f) d.RemoveAt(i == d.Count - 1 ? i - 1 : i); return d.ToArray();
         }
         Ribbon Make(Road r)

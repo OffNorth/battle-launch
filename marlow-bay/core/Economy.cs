@@ -69,6 +69,7 @@ namespace MarlowBay.Core
             new PropertySpec { Id = "works",     Name = "Foundry Works",          Price = 98000,  DailyIncome = 5400, Kind = LotKind.Factory,    District = District.Industrial },
             new PropertySpec { Id = "cinema",    Name = "Lantern Picture House",  Price = 175000, DailyIncome = 9800, Kind = LotKind.Cinema,     District = District.Nightlife },
             new PropertySpec { Id = "villa",     Name = "Heron Point Villa",      Price = 320000, DailyIncome = 0,    Kind = LotKind.Villa,      District = District.Villas },
+            new PropertySpec { Id = "estate",    Name = "Pearl Cay Estate",       Price = 1250000, DailyIncome = 0,   Kind = LotKind.Villa,      District = District.Cay },
         };
         public static readonly OutfitSpec[] Outfits =
         {

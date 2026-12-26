@@ -105,12 +105,12 @@ namespace MarlowBay
         // ---- Rues --------------------------------------------------------------------------
         static Ink Tarmac(Road r, out int soot)
         {
-            soot = 0x141312; if (r.Class == RoadClass.Track) { soot = 0x5E4C36; return K(0xB59B6E); } if (r.Class >= RoadClass.Ramp) return K(0x34383C); if (r.Class == RoadClass.Lane || r.Class == RoadClass.Street && City.DistrictAt(r.At(r.Length * .5f)) == District.OldTown) { soot = 0x33291F; return new Ink(0x8A7B6A, Surf.Cobbles, 1); } return K(0x3E4246);
+            soot = 0x141312; if (r.Tar) return K(0x45484C); if (r.Raw) { soot = 0x5E4C36; return K(0xA68C62); } if (r.Class == RoadClass.Track) { soot = 0x5E4C36; return K(0xB59B6E); } if (r.Class >= RoadClass.Ramp) return K(0x34383C); if (r.Class == RoadClass.Lane || r.Class == RoadClass.Street && City.DistrictAt(r.At(r.Length * .5f)) == District.OldTown) { soot = 0x33291F; return new Ink(0x8A7B6A, Surf.Cobbles, 1); } return K(0x3E4246);
         }
         /// <summary>Salissure à une distance donnée de l'axe : caniveaux sales, traces de roulement, ligne d'huile.</summary>
         static float Dirt(Road r, float d)
         {
-            d = Math.Abs(d); float h = r.Half; if (r.Class == RoadClass.Track) return d > h - .1f ? .1f : Math.Abs(d - 1.6f) < .1f ? .5f : .15f; if (d > h - .05f) return .6f; if (d > h - .5f) return .2f; for (int k = 0; k < r.Lanes; k++) { float e = Math.Abs(d - r.Lane(k)); if (e < .1f) return .1f; if (Math.Abs(e - .82f) < .1f) return .26f; } return r.OneWay && d > .7f && d < 1 ? .26f : .06f;
+            d = Math.Abs(d); float h = r.Half; if (r.Class == RoadClass.Track && !r.Tar) return d > h - .1f ? .1f : Math.Abs(d - 1.6f) < .1f ? .5f : .15f; if (d > h - .05f) return .6f; if (d > h - .5f) return .2f; for (int k = 0; k < r.Lanes; k++) { float e = Math.Abs(d - r.Lane(k)); if (e < .1f) return .1f; if (Math.Abs(e - .82f) < .1f) return .26f; } return r.OneWay && d > .7f && d < 1 ? .26f : .06f;
         }
         void Streets(Draft d)
         {

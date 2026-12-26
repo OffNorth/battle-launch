@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace MarlowBay.Core
 {
-    public enum District { Countryside, Residential, Downtown, Shopping, Nightlife, Port, Villas, River, Industrial, OldTown, Campus, Greens }
+    public enum District { Countryside, Residential, Downtown, Shopping, Nightlife, Port, Villas, River, Industrial, OldTown, Campus, Greens, Cay, Rust }
     public enum LotKind { House, Villa, Tower, Office, Shop, Mall, Restaurant, Gas, Nightclub, Warehouse, Farm, Park, Police, Hospital, Garage, Clothes, Dealership, Apartment, Factory, School, Library, Gym, Cinema, Stadium, Market, Cafe, Hotel, Museum, Beach, Armory, Airfield, Bank, Casino, Barber }
 
     /// <summary>Terrain bâti ou aménagé : un rectangle plat, posé le long d'une rue et tourné vers elle.</summary>
@@ -30,6 +30,14 @@ namespace MarlowBay.Core
         public P2 Door, Curb, Stop;
         /// <summary>Rayon d'arrivée en voiture : couvre aussi la file d'en face.</summary>
         public float Reach => Math.Max(10, Road.Lane(0) * 2 + 2);
+        /// <summary>Immeuble avec un hall ouvert à tous et un ascenseur jusqu'au toit.</summary>
+        public bool Hall => Kind == LotKind.Tower || Kind == LotKind.Office || Kind == LotKind.Apartment;
+        /// <summary>Toit où l'on marche : niveau au-dessus du terrain, largeur, profondeur. Une tour finit par un étage en retrait.</summary>
+        public float Top => Kind == LotKind.Tower ? H + .1f : Kind == LotKind.Office ? H + .75f : H + .85f; public float TopW => Kind == LotKind.Tower ? W * .74f : W; public float TopD => Kind == LotKind.Tower ? D * .74f : D;
+        /// <summary>Place pour un hélicoptère. `Hut` : sortie de l'ascenseur, `Spot` : centre de l'aire, dans le repère du terrain ; `Exit` : devant la porte du toit.</summary>
+        public bool Pad => Hall && TopW >= 14.5f && TopD >= 12.5f; public P2 Hut => new P2(-TopW * .5f + 2.3f, -TopD * .5f + 1.9f); public P2 Spot => new P2(Math.Max(0, Math.Min(TopW * .5f - 6, 2.5f)), Math.Max(0, Math.Min(TopD * .5f - 5, 3))); public P2 Exit => At(Hut.X, Hut.Z + 2.1f);
+        /// <summary>Niveau du toit ou de la terrasse sous un point, à condition d'être au-dessus.</summary>
+        public float Roof(P2 p, float y) { if (y < Y + (Kind == LotKind.Tower ? H * .62f : Top) - 1.2f) return float.MinValue; var q = Local(p); float x = Math.Abs(q.X), z = Math.Abs(q.Z); if (x <= TopW * .5f && z <= TopD * .5f && y > Y + Top - 1.2f) return Y + Top; return Kind == LotKind.Tower && x <= W * .5f && z <= D * .5f ? Y + H * .62f : float.MinValue; }
         /// <summary>Repère du terrain : x vers sa droite, z vers la rue.</summary>
         public P2 At(float x, float z) => Center + Right * x + Front * z;
         public P2 Local(P2 p) { var d = p - Center; var r = Right; return new P2(d.X * r.X + d.Z * r.Z, d.X * Front.X + d.Z * Front.Z); }
@@ -90,7 +98,9 @@ namespace MarlowBay.Core
             for (int j = 0; j < BlocksZ; j++) for (int i = 0; i < BlocksX; i++) { var c = new P2(Map.MinX + (i + .5f) * Size, Map.MinZ + (j + .5f) * Size); Blocks.Add(new Block { Id = Blocks.Count, I = i, J = j, Center = c, District = DistrictAt(c) }); }
             for (int k = 0; k < 3; k++) { float a = k == 0 ? -.565f : k == 1 ? -.54f : .1f; var d = new P2((float)Math.Cos(a), -(float)Math.Sin(a)); var o = new P2(Map.BayX, Map.BayZ) - d * (Map.BayR - Map.Beach + 19.5f); Docks.Add(new Dock { Root = o, Dir = d }); }
             BoatDocks = Docks.ConvertAll(d => d.Root + d.Dir * 34 + new P2(-d.Dir.Z, d.Dir.X) * 4.6f).ToArray();
-            Landmarks(new Rng(seed + 11)); foreach (bool fresh in new[] { false, true }) foreach (var c in new[] { RoadClass.Boulevard, RoadClass.Avenue, RoadClass.Street, RoadClass.Lane }) foreach (var r in Map.Roads) if (r.Class == c && r.Fresh == fresh) for (int side = -1; side <= 1; side += 2) Row(r, side, new Rng(seed + r.Seed * 97 + side));
+            Landmarks(new Rng(seed + 11)); for (int wave = 0; wave < 3; wave++) foreach (var c in new[] { RoadClass.Boulevard, RoadClass.Avenue, RoadClass.Street, RoadClass.Lane }) foreach (var r in Map.Roads) if (r.Class == c && r.Wave == wave) for (int side = -1; side <= 1; side += 2) Row(r, side, new Rng(seed + r.Seed * 97 + side));
+            // Le pont sud de Pearl Cay a élargi un carrefour : le restaurant qui remplace un club, à deux pas, reprend son numéro.
+            int near = Lots.FindIndex(1000, l => P2.Distance(l.Center, new P2(1913, 586)) < 6); if (near > 0) { var l = Lots[near]; Lots.RemoveAt(near); Lots.Insert(247, l); }
             // Le raccordement du circuit a pris la place d'une ferme : une ferme de la nouvelle avenue reprend son numéro, et tous les autres lieux
             // gardent le leur. Les vies déjà enregistrées, qui désignent les maisons par numéro, restent justes.
             const int Gone = 557; int added = Lots.FindIndex(l => l.Road.Fresh); if (added > Gone) { var l = Lots[added]; Lots.RemoveAt(added); Lots.Insert(Gone, l); }
@@ -102,10 +112,11 @@ namespace MarlowBay.Core
             Lot big = null; foreach (var l in Lots) if (l.District == District.Nightlife && l.Kind is LotKind.Nightclub or LotKind.Hotel && l.W < 50 && (big == null || l.W * l.D > big.W * big.D)) big = l; big.Kind = LotKind.Casino; big.Name = "The Gilded Tern Casino"; big.H = 15;
             Assign(LotKind.Bank, District.Downtown, "Marlow Mutual Bank", 9); Assign(LotKind.Bank, District.Shopping, "Harbor & Vale Bank", 15); Assign(LotKind.Bank, District.OldTown, "Old Quay Savings", 33); foreach (var l in Lots) if (l.Kind == LotKind.Bank) l.H = Math.Clamp(l.H, 9, 13);
             Assign(LotKind.Barber, District.OldTown, "Quill & Sons Barbers", 28); Assign(LotKind.Barber, District.Shopping, "Clipper's Corner", 18); Assign(LotKind.Barber, District.Nightlife, "Midnight Cuts", 9); Assign(LotKind.Barber, District.Downtown, "Heron Street Barbers", 16);
+            Assign(LotKind.Armory, District.Downtown, "Heron Street Firearms", 22); Assign(LotKind.Armory, District.Residential, "Corner Oak Sporting Arms", 60); Assign(LotKind.Armory, District.Residential, "Three Creeks Guns", 210); Assign(LotKind.Armory, District.Port, "Dockside Arms", 12); Assign(LotKind.Armory, District.Nightlife, "Lantern Row Arms", 20); Assign(LotKind.Armory, District.Campus, "Copperfield Gunsmiths", 18); Armory2(); Assign(LotKind.Garage, District.Rust, "Rustwater Auto & Scrap", 3); Assign(LotKind.Dealership, District.Cay, "Pearl Prestige Motors", 4); Assign(LotKind.Clothes, District.Cay, "Maison Perle", 6);
             foreach (var b in Blocks) { for (int k = 0; k < 9 && !b.Land; k++) b.Land = Map.Relief(b.Center + new P2((k % 3 - 1) * Size * .5f, (k / 3 - 1) * Size * .5f)) > Map.Sea - 2.5f; }
             foreach (var k in Map.Decks) for (float x = k.X0; x <= k.X1 + 59; x += 60) for (float z = k.Z0; z <= k.Z1 + 59; z += 60) { var b = BlockAt(new P2(Math.Min(x, k.X1), Math.Min(z, k.Z1))); if (b != null) b.Land = true; }
             foreach (var r in Map.Roads) { for (float s = 0; s <= r.Length; s += 20) { var b = BlockAt(r.At(s)); if (b != null) b.Land = true; } if (r.Class == RoadClass.Street || r.Class == RoadClass.Boulevard) Parking(r); }
-            Markers(new Rng(seed + 5)); var at = Map.Airfield; Terminal = new Lot { Id = -1, Kind = LotKind.Airfield, Name = "Gannet Flying Club", Center = new P2(800, -281), W = 22, D = 11, H = 5.2f, Front = new P2(0, -1), Y = at.Y, District = District.Countryside, Road = Map.Nearest(at.Road, out float ts, out _), S = ts, Side = 1 }; Terminal.Door = Terminal.At(0, 6.6f); Terminal.Curb = Terminal.At(0, 9); Terminal.Stop = Terminal.At(0, 12); foreach (var f in Map.Fields) if (!f.Restricted) Havens.Add(f.Gate);
+            Markers(new Rng(seed + 5)); var at = Map.Airfield; Terminal = new Lot { Id = -1, Kind = LotKind.Airfield, Name = "Gannet Flying Club", Center = new P2(800, -281), W = 22, D = 11, H = 5.2f, Front = new P2(0, -1), Y = at.Y, District = District.Countryside, Road = Map.Nearest(at.Road, out float ts, out _), S = ts, Side = 1 }; Terminal.Door = Terminal.At(0, 6.6f); Terminal.Curb = Terminal.At(0, 9); Terminal.Stop = Terminal.At(0, 12); foreach (var f in Map.Fields) if (!f.Restricted) Havens.Add(f.Gate); Roofs();
         }
 
         public Block BlockAt(P2 p) { int i = (int)Math.Floor((p.X - Map.MinX) / Size), j = (int)Math.Floor((p.Z - Map.MinZ) / Size); return i < 0 || j < 0 || i >= BlocksX || j >= BlocksZ ? null : Blocks[i + j * BlocksX]; }
@@ -125,20 +136,20 @@ namespace MarlowBay.Core
             return i >= 7 && i < 9 && j < 12 ? District.Greens : i >= 11 && j < 11 ? District.Shopping : District.OldTown;
         }
         /// <summary>Quartier d'un point ; tout ce qui entoure la ville est de la campagne.</summary>
-        public static District DistrictAt(P2 p) { Map.Plan(p, out float u, out float v); int i = (int)Math.Floor(u), j = (int)Math.Floor(v); return i < 0 || j < 0 || i >= Map.U || j >= Map.V ? District.Countryside : DistrictOf(i, j); }
+        public static District DistrictAt(P2 p) { if (Map.OnCay(p)) return District.Cay; if (Map.InRust(p)) return District.Rust; Map.Plan(p, out float u, out float v); int i = (int)Math.Floor(u), j = (int)Math.Floor(v); return i < 0 || j < 0 || i >= Map.U || j >= Map.V ? District.Countryside : DistrictOf(i, j); }
         public static string DistrictName(District d) => d switch
         {
             District.Countryside => "Fennel Flats", District.Residential => "Orchard Rows", District.Downtown => "Ledger Hill",
-            District.Shopping => "Market Mile", District.Nightlife => "Lantern Strip", District.Port => "Gull Harbor", District.River => "Silverrun", District.Industrial => "The Foundry", District.OldTown => "Old Quay", District.Campus => "Marlow Campus", District.Greens => "Heron Gardens", _ => "Heron Point"
+            District.Shopping => "Market Mile", District.Nightlife => "Lantern Strip", District.Port => "Gull Harbor", District.River => "Silverrun", District.Industrial => "The Foundry", District.OldTown => "Old Quay", District.Campus => "Marlow Campus", District.Greens => "Heron Gardens", District.Cay => "Pearl Cay", District.Rust => "Rustwater", _ => "Heron Point"
         };
         /// <summary>Nom du lieu, y compris hors de la ville.</summary>
         public static string PlaceName(P2 p)
         {
-            if (Map.FieldAt(p, 6) is { } site) return site.Name; foreach (var l in Map.Lakes) if (l.Rho(p) < 1.15f) return l.Name; double shore = Map.Shore(p.X, p.Z); if (shore < 0) return "Marlow Bay"; if (OnBeach(p)) return "Tide Beach"; Map.Plan(p, out float u, out float v); if (u > 0 && v > 0 && u < Map.U && v < Map.V) return DistrictName(DistrictAt(p));
+            if (Map.FieldAt(p, 6) is { } site) return site.Name; foreach (var l in Map.Lakes) if (l.Rho(p) < 1.15f) return l.Name; double shore = Map.Shore(p.X, p.Z); if (shore < 0) return "Marlow Bay"; if (Map.OnCay(p)) return "Pearl Cay"; if (Map.InRust(p)) return "Rustwater"; if (OnBeach(p)) return "Tide Beach"; Map.Plan(p, out float u, out float v); if (u > 0 && v > 0 && u < Map.U && v < Map.V) return DistrictName(DistrictAt(p));
             return p.X < -430 ? "Beacon Ridge" : p.X < 150 ? "Silver Valley" : p.Z < 100 ? p.X > 1850 ? "Lighthouse Head" : "South Cape" : p.X > 1850 ? "Seacliff" : "Northcape";
         }
         public static bool OnLand(P2 p) => Map.Look(p).Y > Map.WaterLevel(p);
-        public static bool OnBeach(P2 p) { double s = Map.Shore(p.X, p.Z), dx = p.X - Map.BayX, dz = p.Z - Map.BayZ; return s > 0 && s < 72 && dx * dx + dz * dz < (Map.BayR - 8) * (Map.BayR - 8); }
+        public static bool OnBeach(P2 p) { double s = Map.Shore(p.X, p.Z), dx = p.X - Map.BayX, dz = p.Z - Map.BayZ; return s > 0 && s < 72 && !Map.OnCay(p) && dx * dx + dz * dz < (Map.BayR - 8) * (Map.BayR - 8); }
         /// <summary>Terrain sans trottoirs ni bâtiments.</summary>
         public static float GroundHeight(P2 p) => Map.Look(p).Y;
 
@@ -149,8 +160,13 @@ namespace MarlowBay.Core
         public float Height(P2 p, float y = float.NaN) => Height(p, y, out _);
         public float Height(P2 p, float y, out Spot k)
         {
-            k = Map.Look(p, y); if (k.Zone != Zone.Ground) return k.Y; foreach (var d in Docks) if (d.On(p)) return Math.Max(k.Y, Dock.Deck); if (Map.OnDeck(p, out float deck)) return Math.Max(k.Y, deck); return Pads(p, k) + Map.Bump(p);
+            k = Map.Look(p, y); if (k.Zone != Zone.Ground) return k.Y; foreach (var d in Docks) if (d.On(p)) return Math.Max(k.Y, Dock.Deck); if (Map.OnDeck(p, out float deck)) return Math.Max(k.Y, deck); float g = Pads(p, k) + Map.Bump(p); return y > g + 5 ? Math.Max(g, Roof(p, y)) : g;
         }
+        /// <summary>Immeubles par carreau, pour se poser et marcher sur leurs toits.</summary>
+        List<Lot>[] halls;
+        void Roofs() { var h = new List<Lot>[Blocks.Count]; foreach (var b in Blocks) foreach (var l in Lots) if (l.Hall && Math.Abs(l.Center.X - b.Center.X) < Size * .5f + 30 && Math.Abs(l.Center.Z - b.Center.Z) < Size * .5f + 30) (h[b.Id] ??= new List<Lot>()).Add(l); halls = h; }
+        public IReadOnlyList<Lot> Halls(P2 p) { var b = BlockAt(p); return (b == null ? null : halls?[b.Id]) ?? None; } static readonly List<Lot> None = new List<Lot>();
+        float Roof(P2 p, float y) { float top = float.MinValue; var h = Halls(p); for (int i = 0; i < h.Count; i++) top = Math.Max(top, h[i].Roof(p, y)); return top; }
         /// <summary>Terrain et terrasses des bâtiments, sous les ponts et les pontons : ce que dessine le maillage du sol.</summary>
         public float Bed(P2 p, out Spot k) { k = Map.Bed(p); return k.Zone == Zone.Ground ? Pads(p, k) : k.Y; }
         float Pads(P2 p, Spot k)
@@ -174,6 +190,8 @@ namespace MarlowBay.Core
             foreach (var l in Lots) if (l.Kind == kind) { float d = P2.Distance(l.Door, from); if (d < bd) { bd = d; best = l; } }
             return best;
         }
+        /// <summary>Une armurerie à la campagne : la maison la plus proche de la route d'Ebisu, au bord d'une rue.</summary>
+        void Armory2() { Lot best = null; float bd = float.MaxValue; foreach (var l in Lots) if (l.District == District.Countryside && !l.Open && l.W < 50 && l.Kind == LotKind.Farm) { float d = P2.Distance(l.Door, Map.Ebisu); if (d < bd) { bd = d; best = l; } } if (best == null) return; best.Kind = LotKind.Armory; best.Name = "Ridge Road Hunting & Arms"; best.H = Math.Min(best.H, 8); }
         void Assign(LotKind kind, District d, string name, int skip)
         {
             foreach (var l in Lots)
@@ -216,17 +234,17 @@ namespace MarlowBay.Core
             float s = r.TrimA + 1.5f, end = r.Length - r.TrimB - 1.5f; int miss = 0;
             while (s < end - 12 && miss < 60)
             {
-                var d = DistrictAt(r.At(Math.Min(end, s + 10), side * (r.Half + r.Walk + 13))); Map.Plan(r.At(Math.Min(end, s + 10), side * (r.Half + r.Walk + 13)), out float u, out float v); bool town = u > 0 && v > 0 && u < Map.U && v < Map.V; if (d == District.River) { s += 8; continue; }
-                if (u >= Map.U && v < 11.2f) { if (Shoreline(r, s, side, g)) s += 150; else s += 20; continue; } if (!town && !g.Chance(.35f)) { s += 40; continue; }
-                var l = new Lot { District = d, Style = g.Range(0, 1000) }; Plan(l, d, g); float back = Recess(d, l.Kind), gap = Spread(d); if (s + l.W > end) { if (end - s < 14 || l.W > 26 && end - s < 18) break; l.W = Math.Min(l.W, end - s); if (l.Kind == LotKind.Tower || l.Kind == LotKind.Mall) { Set(l, LotKind.Cafe, "Cafe " + g.Pick(A), l.W, 14, 5); } }
+                var d = DistrictAt(r.At(Math.Min(end, s + 10), side * (r.Half + r.Walk + 13))); Map.Plan(r.At(Math.Min(end, s + 10), side * (r.Half + r.Walk + 13)), out float u, out float v); bool cay = d is District.Cay or District.Rust, town = cay || u > 0 && v > 0 && u < Map.U && v < Map.V; if (d == District.River) { s += 8; continue; }
+                if (u >= Map.U && v < 11.2f && !cay) { if (Shoreline(r, s, side, g)) s += 150; else s += 20; continue; } if (!town && !g.Chance(.35f)) { s += 40; continue; }
+                var l = new Lot { District = d, Style = g.Range(0, 1000), Road = r }; Plan(l, d, g); float back = Recess(d, l.Kind), gap = Spread(d); if (s + l.W > end) { if (end - s < 14 || l.W > 26 && end - s < 18) break; l.W = Math.Min(l.W, end - s); if (l.Kind == LotKind.Tower || l.Kind == LotKind.Mall) { Set(l, LotKind.Cafe, "Cafe " + g.Pick(A), l.W, 14, 5); } }
                 Court(l); bool ok = Put(l, r, s + l.W * .5f + l.Flank, side, back); if (!ok && l.Yard > 0) { l.Yard = l.Flank = 0; ok = Put(l, r, s + l.W * .5f, side, back); } if (!ok) { l.D *= .78f; ok = l.D > 9 && Put(l, r, s + l.W * .5f, side, Math.Min(back, 4)); } if (!ok && l.W > 17) { l.W = 16; l.D = Math.Min(l.D, 13); if (l.H > 24) l.H = 24; if (l.Kind is LotKind.Tower or LotKind.Mall or LotKind.Stadium) l.Kind = LotKind.Office; ok = Put(l, r, s + 8, side, Math.Min(back, 4)); }
                 if (ok) { s = l.S + l.W * .5f + l.Flank + gap * g.Range(.7f, 1.4f); miss = 0; } else { s += 5; miss++; }
             }
         }
         /// <summary>Place derrière et autour des lieux qui ont une cour : piscine, champ, conteneurs, boutique de la station.</summary>
-        static void Court(Lot l) { (l.Yard, l.Flank) = l.Kind switch { LotKind.Gas => (11f, 0f), LotKind.Warehouse => (5.5f, 0), LotKind.Villa => (14.5f, 6), LotKind.Farm => (17, 9), LotKind.House => (7, 0), _ => (0, 0) }; }
-        static float Recess(District d, LotKind k) => k == LotKind.Park ? 1.6f : k == LotKind.Gas ? 6 : d switch { District.OldTown => 2.2f, District.Downtown => 3.6f, District.Shopping => 4.5f, District.Nightlife => 3.8f, District.Residential => 6, District.Villas => 9, District.Industrial => 8, District.Port => 8, District.Campus => 8, District.Greens => 4, _ => 13 };
-        static float Spread(District d) => d switch { District.OldTown => 4, District.Downtown => 11, District.Shopping => 10, District.Nightlife => 8, District.Residential => 9, District.Villas => 20, District.Industrial => 16, District.Port => 16, District.Campus => 15, District.Greens => 14, _ => 52 };
+        static void Court(Lot l) { (l.Yard, l.Flank) = l.Kind switch { LotKind.Gas => (11f, 0f), LotKind.Warehouse => (5.5f, 0), LotKind.Villa => l.District == District.Cay ? (19, 6) : (14.5f, 6), LotKind.Farm => (17, 9), LotKind.House => (l.District == District.Rust ? 4 : 7, 0), _ => (0, 0) }; }
+        static float Recess(District d, LotKind k) => k == LotKind.Park ? 1.6f : k == LotKind.Gas ? 6 : d switch { District.OldTown => 2.2f, District.Downtown => 3.6f, District.Shopping => 4.5f, District.Nightlife => 3.8f, District.Residential => 6, District.Villas => 9, District.Industrial => 8, District.Port => 8, District.Campus => 8, District.Greens => 4, District.Cay => k == LotKind.Villa ? 10 : 5, District.Rust => 2.6f, _ => 13 };
+        static float Spread(District d) => d switch { District.OldTown => 4, District.Downtown => 11, District.Shopping => 10, District.Nightlife => 8, District.Residential => 9, District.Villas => 20, District.Industrial => 16, District.Port => 16, District.Campus => 15, District.Greens => 14, District.Cay => 9, District.Rust => 4.5f, _ => 52 };
 
         static void Plan(Lot l, District d, Rng r)
         {
@@ -249,6 +267,11 @@ namespace MarlowBay.Core
                 case District.Industrial: if (v < .6f) Set(l, LotKind.Factory, n + " Works", 35, 27, r.Range(9f, 15f)); else if (v < .9f) Set(l, LotKind.Warehouse, n + " Storage", 34, 26, 10); else Set(l, LotKind.Cafe, n + " Canteen", 18, 14, 5); break;
                 case District.Greens: if (v < .2f) Set(l, LotKind.Cafe, "Garden Cafe " + n, 18, 14, 5); else Set(l, LotKind.Park, n + " Garden", 38, 30, 0); break;
                 case District.Port: Set(l, LotKind.Warehouse, n + " Freight", 34, 26, 11); break;
+                case District.Rust:
+                    if (v < .84f || l.Road?.Class == RoadClass.Lane && v < .95f) Set(l, LotKind.House, n + " Shack", r.Range(8f, 11f), r.Range(6f, 7.6f), r.Range(2.7f, 3.1f)); else if (v < .9f) Set(l, LotKind.Shop, n + " Pawn & Goods", 13, 10, 4); else if (v < .97f) Set(l, LotKind.Cafe, n + " Canteen", 14, 10, 4); else Set(l, LotKind.Park, n + " Yard", 20, 18, 0); break;
+                case District.Cay:
+                    if (l.Road?.Name == "Pearl Avenue") { if (v < .24f) Set(l, LotKind.Shop, "Maison " + n, 20, 15, 7); else if (v < .46f) Set(l, LotKind.Restaurant, n + " " + r.Pick(new[] { "Terrace", "Oyster Bar", "Supper Club" }), 24, 17, 7); else if (v < .62f) Set(l, LotKind.Cafe, "Cafe " + n, 18, 14, 5); else if (v < .74f) Set(l, LotKind.Hotel, "Hotel " + n, 30, 20, 20); else if (v < .86f) Set(l, LotKind.Park, n + " Garden", 26, 24, 0); else Set(l, LotKind.Gym, n + " Spa", 22, 17, 7); }
+                    else Set(l, LotKind.Villa, n + " Estate", r.Range(33f, 40f), 20, 8); break;
                 case District.Villas: Set(l, LotKind.Villa, n + " Villa", 30, 18, 8); break;
                 default: if (v < 0.85f) Set(l, LotKind.Farm, n + " Farm", 16, 12, 6); else Set(l, LotKind.Gas, n + " Fuel", 16, 10, 4.5f); break;
             }

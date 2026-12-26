@@ -8,7 +8,7 @@ namespace MarlowBay
     /// <summary>Formes de la ville, dessinées en repère « x = est, z = nord » ; MeshKit convertit vers Godot.</summary>
     public sealed partial class World3D
     {
-        static int PlateColor(District d) => d switch { District.Countryside => 0x66854A, District.Residential or District.Villas => 0x6B8C52, District.Greens => 0x608A46, District.Campus => 0x718E58, District.OldTown => 0x9E8A74, District.Industrial => 0x85837B, District.Port => 0x8E8C85, _ => 0x969289 };
+        static int PlateColor(District d) => d switch { District.Countryside => 0x66854A, District.Residential or District.Villas or District.Cay => 0x6B8C52, District.Greens => 0x608A46, District.Rust => 0x8C7A58, District.Campus => 0x718E58, District.OldTown => 0x9E8A74, District.Industrial => 0x85837B, District.Port => 0x8E8C85, _ => 0x969289 };
 
 
         /// <summary>
@@ -18,15 +18,15 @@ namespace MarlowBay
         {
             public P2 Center; public float W, D, H, Yard, Flank, SidewalkZ; public int Style, Id, Block, Facing = 1; public LotKind Kind; public District District; public string Name; public bool Open;
             /// <summary>Hauteur du sol, relative à la terrasse, sous un point du terrain (plages en pente).</summary>
-            public Func<float, float, float> Slope;
+            public Func<float, float, float> Slope; public Lot Lot;
         }
-        Site See(Lot l) => new() { W = l.W, D = l.D, H = l.H, Yard = l.Yard, Flank = l.Flank, SidewalkZ = l.D * .5f + l.Setback, Style = l.Style, Id = l.Id, Block = l.Block, Kind = l.Kind, District = l.District, Name = l.Name, Open = l.Open, Slope = (x, z) => City.Bed(l.At(x, z), out _) - l.Y };
+        Site See(Lot l) => new() { W = l.W, D = l.D, H = l.H, Yard = l.Yard, Flank = l.Flank, SidewalkZ = l.D * .5f + l.Setback, Style = l.Style, Id = l.Id, Block = l.Block, Kind = l.Kind, District = l.District, Name = l.Name, Open = l.Open, Lot = l, Slope = (x, z) => City.Bed(l.At(x, z), out _) - l.Y };
         void Lots(Draft d)
         {
             foreach (var l in d.B.Lots)
             {
                 var k = d.K; var s = See(l); k.Stand(V3(l.Center, l.Y - Plate), V3(l.Front, 0)); Quarter(d, k.O); if (!d.Net.Fine) { if (!l.Open) { if (l.Kind == LotKind.Gas) k.Box(Vector3.Up * 4.6f, new Vector3(l.W, .6f, l.D), 0xE8E1D0); else k.Building(Vector3.Up * Plate, l.W, l.D, l.H, l.Style, 0x8C8F90); } k.Rest(); continue; }
-                Approach(d, l, s); var r = new Rng(l.Id * 77 + 13); if (k.Rich) LotRich(k, s, r, d.Solid); else LotPlain(k, s, r, d.Solid); k.Rest(); Sign(d, l);
+                Approach(d, l, s); var r = new Rng(l.Id * 77 + 13); if (k.Rich) LotRich(k, s, r, d.Solid); else LotPlain(k, s, r, d.Solid); if (l.Hall) Rooftop(k, l, d.Solid); k.Rest(); Sign(d, l);
             }
         }
         /// <summary>Allée dallée du trottoir à la porte, et parvis des lieux publics.</summary>
@@ -43,12 +43,12 @@ namespace MarlowBay
                 var c = new Vector3(l.Center.X, Plate, l.Center.Z); float f = l.Facing, front = l.Center.Z + f * l.D * .5f; int trim = new[] { 0xE8E1D0, 0x2F6F73, 0xD9552B, 0xE0A030, 0x33475B }[l.Style % 5];
                 void Door(int col) { k.Box(new Vector3(c.X, Plate + 1.2f, front + f * .05f), new Vector3(1.6f, 2.4f, .16f), 0x2A3238); k.Box(new Vector3(c.X, Plate + 2.6f, front + f * .7f), new Vector3(3, .14f, 1.5f), col); }
                 void Sign(int col, float y) { k.Box(new Vector3(c.X, y, front + f * .2f), new Vector3(Mathf.Min(9, l.W * .5f), 1.1f, .3f), col, true); }
-                if (!l.Open && l.Kind != LotKind.Gas) S(c.X, l.H * .5f, c.Z, l.W, l.H, l.D);
+                if (!l.Open && l.Kind != LotKind.Gas && !l.Lot.Hall) S(c.X, l.H * .5f, c.Z, l.W, l.H, l.D);
                 switch (l.Kind)
                 {
                     case LotKind.Tower:
                         float h1 = l.H * .62f; k.Building(c, l.W, l.D, h1, l.Style, 0x8A8F92); k.Building(c + Vector3.Up * h1, l.W * .74f, l.D * .74f, l.H - h1, l.Style, 0x7C8388);
-                        k.Box(c + Vector3.Up * (l.H + 1), new Vector3(5, 2, 5), 0x5D666C); k.Tube(c + Vector3.Up * l.H, c + Vector3.Up * (l.H + 10), .15f, .05f, 0xCDD3D6, 5); k.Ball(c + Vector3.Up * (l.H + 10), Vector3.One * .4f, 0xFF4433, 6, true); Door(trim);
+                        Door(trim);
                         k.Box(new Vector3(c.X, 5, c.Z), new Vector3(l.W + .6f, .5f, l.D + .6f), trim); break;
                     case LotKind.House: case LotKind.Farm:
                         int wall = new[] { 0xE9DCC3, 0xBFD3CF, 0xE3B99A, 0xD8D4C8, 0xA9BFA0 }[l.Style % 5]; k.Box(c + Vector3.Up * l.H * .5f, new Vector3(l.W, l.H, l.D), l.Kind == LotKind.Farm ? 0xA4473A : wall);
@@ -82,7 +82,7 @@ namespace MarlowBay
                     {
                         int band = new[] { 0xE3B99A, 0xBFD3CF, 0xE9DCC3, 0xB9685A, 0xA9B8C4 }[l.Style / 5 % 5]; k.Building(c, l.W, l.D, l.H, l.Style, 0x8A7F78); k.Box(new Vector3(c.X, Plate + 1.6f, c.Z), new Vector3(l.W + .16f, 3.2f, l.D + .16f), band); k.Box(new Vector3(c.X, l.H + .35f, c.Z), new Vector3(l.W + .7f, .7f, l.D + .7f), band); Door(trim);
                         foreach (int w in new[] { -1, 1 }) { k.Box(new Vector3(c.X + w * l.W * .3f, Plate + 1.7f, front + f * .12f), new Vector3(2.2f, 1.4f, .12f), 0xFFD9A0, true); for (float y = 4.6f; y < l.H - 2; y += 3.5f) { var p = new Vector3(c.X + w * l.W * .27f, y, front + f * .6f); k.Box(p, new Vector3(3.2f, .14f, 1.2f), 0xCFC8B8); k.Box(p + new Vector3(0, .5f, f * .57f), new Vector3(3.2f, .9f, .06f), l.Style % 2 == 0 ? 0x3A4147 : trim); if ((l.Style + (int)y) % 3 == 0) k.Bush(p + new Vector3(1, .45f, 0), new Vector3(.35f, .4f, .3f), 0x5E8F45, 5); } }
-                        if (l.Style % 3 == 0) { k.Tube(c + new Vector3(l.W * .25f, l.H, 0), c + new Vector3(l.W * .25f, l.H + 3, 0), 1.3f, 1.3f, 0x8A6B4A, 9); k.Tube(c + new Vector3(l.W * .25f, l.H + 3, 0), c + new Vector3(l.W * .25f, l.H + 4, 0), 1.4f, .1f, 0x5A4A3A, 9); } break;
+                        break;
                     }
                     case LotKind.Factory:
                         k.Box(c + Vector3.Up * l.H * .5f, new Vector3(l.W, l.H, l.D), new[] { 0xA5684E, 0x8E8A80, 0x7E8F96 }[l.Style % 3]); for (int q = 0; q < 4; q++) { float px = c.X - l.W * .5f + (q + .5f) * l.W / 4; k.Loft(new Vector3(px, l.H + Plate, c.Z), new Vector2(l.W / 4, l.D), new Vector2(.1f, l.D), 2.6f, new Vector2(l.W / 8 - .05f, 0), 0x596268); }
