@@ -41,6 +41,8 @@ namespace MarlowBay.Core
         public static readonly Field Neon = new Field { Name = "Neon Quarter", Kind = Grounds.Neon, Center = new P2(1330, 1934), W = 300, D = 160, Y = 3, Road = new P2(1150, 1932.6f), Gate = new P2(1180, 1932.6f) };
         /// <summary>Rues du quartier, dans le repère du plan (x est, z nord, depuis le centre) : axe, demi-largeur ; la première est l'avenue.</summary>
         public static readonly (P2 A, P2 B, float Half)[] NeonStreets = { (new P2(-149, -1.4f), new P2(149, -1.4f), 5.4f), (new P2(-100.5f, 73), new P2(-100.5f, -76), 5.6f), (new P2(-49.5f, 73), new P2(-49.5f, -76), 3.4f), (new P2(-2, 73), new P2(-2, -76), 3.2f), (new P2(46.5f, 73), new P2(46.5f, -76), 3.4f), (new P2(93.5f, 73), new P2(93.5f, -76), 3.2f), (new P2(141, 73), new P2(141, -76), 3.2f), (new P2(-148, -48), new P2(-106, -36), 5) };
+        /// <summary>Rassemblement de voitures de la place de l'hologramme : place, cap, allure.</summary>
+        public static readonly (P2 at, float yaw, int kit)[] NeonMeet = { (new P2(1292, 1919), 0, 1), (new P2(1296.4f, 1919), 0, 3), (new P2(1313.6f, 1919), 0, 4), (new P2(1318, 1919), 0, 0) };
         /// <summary>Stade de football de South Cape : pelouse de 80 m sur 50, quatre tribunes, entrée au nord.</summary>
         public static readonly Field Stadium = new Field { Name = "South Cape Stadium", Kind = Grounds.Football, Center = new P2(600, -140), W = 150, D = 112, Y = 2.8f, Road = new P2(630, -46), Gate = new P2(630, -84) }; public static readonly P2 Kickabout = new P2(630, -110);
         /// <summary>La grande statue de la plage, tournée vers la ville.</summary>

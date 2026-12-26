@@ -301,6 +301,15 @@ static class Program
         });
         Test("appareils : catalogue cohérent, rien de militaire en vente", () => { var fly = Catalog.Vehicles.Where(v => v.Flies).ToArray(); Is(fly.Length == 4, fly.Length + " appareils"); foreach (var v in fly) { Is(v.Armed == (v.Price == 0), "prix " + v.Id); Is(v.Heli ? v.Climb > 0 : v.Stall > 0 && v.Stall < v.TopSpeed * .6f, "vol " + v.Id); } foreach (var id in new[] { "sentry", "quarter" }) Is(Catalog.Vehicle(id).Price == 0, id + " en vente"); });
         Test("événements aléatoires valides", () => { var r = new Rng(8); for (int i = 0; i < 300; i++) { var e = Story.RandomEvent(city, r.Pick(city.Lots).Curb, r, i); Is(e == null || e.Steps[0].TimeLimit > 30, "invalide"); } });
+        Test("Neon Rider : une voie libre à chaque rangée, jamais à plus d'une voie de la précédente ; paliers payés une fois", () =>
+        {
+            for (int seed = 1; seed < 40; seed++)
+            {
+                var r = new Rider(seed); var rows = new SortedDictionary<float, HashSet<int>>(); r.Steer(-1); r.Steer(-1); Is(r.Lane == 0, "voie"); for (int i = 0; i < 4000 && !r.Over; i++) { foreach (var t in r.Things) if (!t.Orb) { if (!rows.TryGetValue(t.Z, out var l)) rows[t.Z] = l = new HashSet<int>(); l.Add(t.Lane); } r.Tick(.03f); } Is(r.Over && rows.Count > 0, "partie sans fin");
+                var can = new HashSet<int> { 0, 1, 2 }; float last = 0; foreach (var (z, l) in rows) { var now = new HashSet<int>(); foreach (int a in can) for (int d = -1; d <= 1; d++) if (a + d is >= 0 and <= 2 && !l.Contains(a + d)) now.Add(a + d); Is(now.Count > 0, "rangée infranchissable"); Is(last == 0 || z - last >= 13.9f, "rangées trop serrées"); can = now; last = z; }
+            }
+            int paid = 0; Is(Rider.Reward(1100, ref paid) == Rider.Prizes[0] + Rider.Prizes[1] && paid == 2 && Rider.Reward(1100, ref paid) == 0, "primes");
+        });
         Test("marqueurs accessibles", () => { foreach (var p in city.TideMarkers) Is(!Inside(city, p) && (City.OnLand(p) || Map.Look(p).Y > Map.WaterLevel(p) - 9), "inaccessible " + p); });
         Test("itinéraire depuis n'importe où : montagne, mer, lac, en l'air", () => { double worst = 0; int n = 0; var goal = city.Lots[40].Curb; for (float x = Map.MinX + 60; x < Map.MaxX; x += 210) for (float z = Map.MinZ + 60; z < Map.MaxZ; z += 210) foreach (float y in new[] { float.NaN, 0f, 60f }) { var w = System.Diagnostics.Stopwatch.StartNew(); var r = Routes.Drive(new P2(x, z), goal, null, y); worst = Math.Max(worst, w.Elapsed.TotalMilliseconds); n++; Is(r != null && r.Points.Count > 1 && P2.Distance(r.Target, goal) < 40, $"raté depuis {x},{z},{y}"); } Console.WriteLine($"      {n} trajets, le plus long à calculer : {worst:0.0} ms"); });
 

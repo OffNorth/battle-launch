@@ -101,7 +101,7 @@ namespace MarlowBay
 
         // ---- Éclairage ----------------------------------------------------------------------
         /// <summary>Un lampadaire : pied, direction de la chaussée, et tête lumineuse.</summary>
-        public struct LampPost { public Vector3 Foot, Dir; public bool Tall; }
+        public struct LampPost { public Vector3 Foot, Dir; public bool Tall; /* lumière sans mât, posée par un autre décor */ public bool Bare; }
         readonly List<LampPost> lamps = new(); List<LampPost>[] lampsAt;
         void PlaceLamps()
         {
@@ -117,7 +117,7 @@ namespace MarlowBay
         {
             if (lampsAt[d.B.Id] is not { } l) return; var k = d.K; foreach (var p in l)
             {
-                Quarter(d, p.Foot); k.Stand(p.Foot, p.Dir); if (p.Tall) { var m = MeshKit.Metal(0x8E9AA0, 1.2f); k.Tube(Vector3.Zero, new Vector3(0, 8.4f, 0), .12f, .08f, m, 8, false); k.Tube(new Vector3(0, 8.3f, 0), new Vector3(0, 8.9f, 2.4f), .06f, .05f, m, 6, false); k.Box(new Vector3(0, 8.92f, 2.9f), new Vector3(.34f, .1f, 1), m); k.Box(new Vector3(0, 8.86f, 2.9f), new Vector3(.26f, .04f, .8f), new Ink(0xFFE2B0, Surf.Plain, .5f, 0, true)); }
+                if (p.Bare) continue; Quarter(d, p.Foot); k.Stand(p.Foot, p.Dir); if (p.Tall) { var m = MeshKit.Metal(0x8E9AA0, 1.2f); k.Tube(Vector3.Zero, new Vector3(0, 8.4f, 0), .12f, .08f, m, 8, false); k.Tube(new Vector3(0, 8.3f, 0), new Vector3(0, 8.9f, 2.4f), .06f, .05f, m, 6, false); k.Box(new Vector3(0, 8.92f, 2.9f), new Vector3(.34f, .1f, 1), m); k.Box(new Vector3(0, 8.86f, 2.9f), new Vector3(.26f, .04f, .8f), new Ink(0xFFE2B0, Surf.Plain, .5f, 0, true)); }
                 else if (k.Rich) k.Lamp(Vector3.Zero, Vector3.Back); else { k.Tube(Vector3.Zero, Vector3.Up * 6, .09f, .06f, 0x3A4147, 5, false); k.Box(new Vector3(0, 6, .7f), new Vector3(.18f, .1f, 1.5f), 0x3A4147); k.Box(new Vector3(0, 5.92f, 1.2f), new Vector3(.3f, .08f, .55f), 0xFFE2B0, true); }
                 if (!p.Tall) d.Solid(0, 3, 0, .25f, 6, .25f); k.Rest();
             }

@@ -140,6 +140,8 @@ F11 : plein écran ou fenêtre. À la manette, le stick gauche déplace le point
 - Atelier : moteur, turbo, boîte, différentiel, transmission, pneus, freins, poids, suspension, carrosserie, aileron, jantes, peinture, motifs, néons.
   Les pièces changent la conduite, l'allure et le bruit ; banc de puissance.
 - Neon Quarter : quartier de tours et d'écrans lumineux au nord-est, relié par Neon Way ; quatre personnages invités s'y promènent (aussi dans Skins → Guests)
+- Lantern Market (Neon Quarter) : huit étals où l'on commande et mange pour de vrai ; Pulse Arcade : 48 bornes « Neon Rider » jouables (2 $ la partie, record gardé, trois primes payées une seule fois en solo, argent du jeu uniquement)
+- La nuit, la chaussée du quartier renvoie les couleurs des enseignes ; porte d'entrée, lanternes des ruelles, hologramme, drones et quatre voitures préparées sur la place
 - Little Verona : quartier de briques à l'ouest, sept rues, cent commerces où l'on entre, relié par Verona Road ; Nonna Lucia, sa pizzeria, a la vraie salle du modèle (comptoir, cuisine, banquettes, rue visible par la vitrine)
 - Big Gull Burgers : restauration rapide avec bornes de commande, dans un restaurant sur trois
 - Cape Speedway : trois niveaux, grille de huit, coupe en trois manches, réparation aux stands, contresens signalé

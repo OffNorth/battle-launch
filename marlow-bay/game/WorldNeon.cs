@@ -45,6 +45,7 @@ namespace MarlowBay
         void NeonLamps()
         {
             foreach (var (a, b) in new[] { (-148f, -106f), (-94f, -54f), (-46f, -6f), (2f, 42f), (51f, 88f), (98f, 137f) }) foreach (float x in new[] { a + 9, b - 9 }) { var c = Map.Neon.Center; float y = City.Bed(c, out _); lamps.Add(new LampPost { Foot = new Vector3(c.X + x, y, c.Z + 4.9f), Dir = South }); lamps.Add(new LampPost { Foot = new Vector3(c.X + x, y, c.Z - 7.7f), Dir = North }); }
+            { var c = Map.Neon.Center; float y = City.Bed(c, out _); foreach (var (x, z) in new[] { (60f, -19f), (76f, -19f), (60f, -31f), (76f, -31f), (60f, -41f), (76f, -41f), (12f, -24f), (30f, -24f), (12f, -36f), (30f, -36f), (22f, -47f) }) lamps.Add(new LampPost { Foot = new Vector3(c.X + x, y, c.Z + z), Dir = North, Bare = true }); }
         }
     }
 }
