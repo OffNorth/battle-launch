@@ -260,6 +260,8 @@ Enregistrements de vrais véhicules, tous placés dans le domaine public (CC0) p
 [Bell 407](https://freesound.org/s/348991/) par bzamecnik (hélicoptères),
 [Nissan Maxima burnout](https://freesound.org/s/71740/) par audible-edge (crissement des pneus),
 [Car Horn Honk](https://freesound.org/s/349922/) par DeVern (klaxon).
+
+Bruit de la mer : [Waves crashing on shore](https://freesound.org/s/795445/) par jamgypsy (CC0), mis en boucle par `tools/assets/shore.py`.
 Le moteur rotatif, l'avion de chasse et la sirène restent des sons fabriqués, faute d'enregistrement libre convenable.
 
 ## Niveaux de graphismes

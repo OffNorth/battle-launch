@@ -19,7 +19,7 @@ namespace MarlowBay
 
         public void Tick(float dt)
         {
-            Regulars(dt); if (On == Kind.None) { if ((wait -= dt) > 0 || !Room) return; wait = 20; float h = g.Clock.Hour; bool night = h is > 19 or < 4; var k = night ? rng.Pick(new[] { Kind.Meet, Kind.Meet, Kind.Sprint, Kind.Sprint, Kind.Stop, Kind.Wreck }) : rng.Pick(new[] { Kind.Wreck, Kind.Stop, Kind.Stop, Kind.Wreck, Kind.Sprint }); Start(k); return; }
+            Regulars(dt); if (On == Kind.None) { if ((wait -= dt) > 0 || !Room) return; wait = 20; float h = g.Clock.Hour; bool night = h is > 19 or < 4; var k = night ? rng.Pick(new[] { Kind.Meet, Kind.Meet, Kind.Sprint, Kind.Sprint, Kind.Stop, Kind.Wreck }) : rng.Pick(new[] { Kind.Wreck, Kind.Stop, Kind.Stop, Kind.Wreck, Kind.Sprint }); if (k == Kind.Stop && !rng.Chance(.25f)) return; /* peu de contrôles de police */ Start(k); return; }
             t += dt; var me = g.Player.Pos; float d = P2.Distance(me, At); switch (On) { case Kind.Wreck: Wreck(dt, d); break; case Kind.Meet: Meet(dt, d); break; case Kind.Sprint: Sprint(dt); break; }
             if (On == Kind.None) return; if (d > 280 || t > 260 && d > 110 || !cars.Exists(Ok)) End();
         }

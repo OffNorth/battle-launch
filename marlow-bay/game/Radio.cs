@@ -66,7 +66,14 @@ namespace MarlowBay
             var s = g.Save; badge = "people"; var box = Open("People and traffic", "Fewer of them also makes the game run lighter."); page = "streets"; void Set() => g.Quality.Share(s.People, s.Traffic);
             Slide(box, "Pedestrians", s.People, x => { s.People = x; Set(); }, "FadePeople"); Slide(box, "Drivers", s.Traffic, x => { s.Traffic = x; Set(); }, "FadeTraffic"); box.AddChild(Row("Back", () => { g.SaveNow(false); Settings(); }));
         }
-        void Slide(Container box, string name, float v, System.Action<float> set, string id) { var h = new HBoxContainer(); h.AddThemeConstantOverride("separation", 18); var l = new Label { Text = name, CustomMinimumSize = new Vector2(280, 74), VerticalAlignment = VerticalAlignment.Center }; l.AddThemeFontSizeOverride("font_size", 30); l.AddThemeColorOverride("font_color", Ink); h.AddChild(l); h.AddChild(new Fader { Value = v, Name = id, CustomMinimumSize = new Vector2(620, 74), Set = x => { set(x); } }); box.AddChild(h); }
+        /// <summary>Distance d'affichage : jusqu'où la ville est dessinée en détail.</summary>
+        public void Distance()
+        {
+            var s = g.Save; float low = Quality.Shortest, high = Quality.Longest; string Say() => s.View > 0 ? $"{g.World.Radius:0} m" : $"{g.World.Radius:0} m, automatic"; badge = "gear"; var box = Open("Render distance", "How far the city is drawn in full detail. Shorter runs lighter, with a soft haze on the horizon. Longer looks better and needs a stronger " + Pc.Device + "."); page = "distance"; Label l = null;
+            void Set() => g.Quality.Reach(s.View, g.World, g.Cam, g.Env); void Leave() { if (g.World.Radius > g.Quality.Near * 1.05f) Trial.Begin(s.Quality); g.SaveNow(false); Settings(); }
+            l = Slide(box, Say(), Mathf.Clamp((g.World.Radius - low) / (high - low), 0, 1), x => { s.View = Mathf.Round((low + x * (high - low)) / 10) * 10; Set(); l.Text = Say(); }, "FadeView"); box.AddChild(Row("Automatic: follows the graphics level", () => { s.View = 0; Set(); Distance(); })); box.AddChild(Row("Back", Leave));
+        }
+        Label Slide(Container box, string name, float v, System.Action<float> set, string id) { var h = new HBoxContainer(); h.AddThemeConstantOverride("separation", 18); var l = new Label { Text = name, CustomMinimumSize = new Vector2(280, 74), VerticalAlignment = VerticalAlignment.Center }; l.AddThemeFontSizeOverride("font_size", 30); l.AddThemeColorOverride("font_color", Ink); h.AddChild(l); h.AddChild(new Fader { Value = v, Name = id, CustomMinimumSize = new Vector2(620, 74), Set = x => { set(x); } }); box.AddChild(h); return l; }
     }
     /// <summary>Curseur de volume, assez grand pour le pouce.</summary>
     public sealed partial class Fader : Control

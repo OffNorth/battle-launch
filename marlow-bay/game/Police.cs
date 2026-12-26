@@ -17,7 +17,7 @@ namespace MarlowBay
             public Vehicle V; public readonly List<Cop> Team = new(); public int Crew = 2; public float Stuck, Reverse, Think, Gone, Scene, BlockT; public P2 Goal, Spot; public bool Foot, Block, Told; public readonly Pilot Pilot = new(); public bool Down => Crew <= 0;
             public Cop Lead { get { foreach (var c in Team) if (!c.Down && Ok(c.Look)) return c; return null; } }
         }
-        Game g; public bool Enabled = true; public readonly List<Unit> Cars = new(); float spawn = 3, sight, radio, search, wall = 12, sky, stopT; int line; bool unseen; Unit stopper; public bool SeesPlayer { get; private set; } public float Nearest { get; private set; } = 999; readonly Rng rng = new(5);
+        Game g; public bool Enabled = true; /* ronde : une seule voiture, de temps en temps */ float beat = 60; bool about; public readonly List<Unit> Cars = new(); float spawn = 3, sight, radio, search, wall = 12, sky, stopT; int line; bool unseen; Unit stopper; public bool SeesPlayer { get; private set; } public float Nearest { get; private set; } = 999; readonly Rng rng = new(5);
         public Vehicle Air { get; private set; } float orbit, high = 90; SpotLight3D beam; MeshInstance3D cone; readonly List<(Node3D n, P2 at, P2 dir, float half, float t)> spikes = new();
         public static Police Create(Game g) { var p = new Police { g = g, Name = "Police" }; g.AddChild(p); return p; }
         static bool Ok(GodotObject o) => o != null && IsInstanceValid(o) && !(o is Node n && n.IsQueuedForDeletion());
@@ -33,12 +33,12 @@ namespace MarlowBay
 
         public void Tick(float dt)
         {
-            if (!Enabled) { SeesPlayer = false; Nearest = 999; if (Air != null) Leave(dt, true); return; } var law = g.Law; bool chase = Chase, stop = law.State == LawState.Stop; int want = chase ? Mathf.Min(5, 1 + law.Heat) : 2; var me = g.Player.Pos; var mp = g.Player.GlobalPosition; radio -= dt; if (Cuffing) { TickCuffs(dt); if (!Cuffing) return; }
-            if ((spawn -= dt) <= 0) { spawn = chase ? 3 : 6; int able = 0; foreach (var c in Cars) if (!c.Down && !c.Block) able++; if (able < want && Cars.Count < want + 3) Add(me); } Nearest = 999; bool look = (sight -= dt) <= 0; if (look) { sight = .2f; SeesPlayer = g.Population.OfficerSees(mp); }
+            if (!Enabled) { SeesPlayer = false; Nearest = 999; if (Air != null) Leave(dt, true); return; } var law = g.Law; bool chase = Chase, stop = law.State == LawState.Stop; if (!chase && (beat -= dt) <= 0) { about = !about; beat = about ? rng.Range(40f, 65f) : rng.Range(150f, 280f); } int want = chase ? law.Heat >= 4 ? 3 : law.Heat >= 2 ? 2 : 1 : about || law.State is LawState.Investigating or LawState.Stop ? 1 : 0; var me = g.Player.Pos; var mp = g.Player.GlobalPosition; radio -= dt; if (Cuffing) { TickCuffs(dt); if (!Cuffing) return; }
+            if ((spawn -= dt) <= 0) { spawn = chase ? 6 : 8; int able = 0; foreach (var c in Cars) if (!c.Down && !c.Block) able++; if (able < want && Cars.Count < want + 2) Add(me); } Nearest = 999; bool look = (sight -= dt) <= 0; if (look) { sight = .2f; SeesPlayer = g.Population.OfficerSees(mp); }
             if (law.State == LawState.Searching) search += dt; else search = 0; int slot = 0; stopper = stop ? Stopper() : null;
             for (int i = Cars.Count - 1; i >= 0; i--)
             {
-                var c = Cars[i]; if (!IsInstanceValid(c.V) || c.V.PlayerDriven) { Drop(i, false); continue; } float d = P2.Distance(c.V.Pos, me); if (d > (chase ? 260 : 220) || c.V.Wrecked && d > 60) { Drop(i, true); continue; }
+                var c = Cars[i]; if (!IsInstanceValid(c.V) || c.V.PlayerDriven) { Drop(i, false); continue; } float d = P2.Distance(c.V.Pos, me); if (d > (chase ? 260 : 220) || c.V.Wrecked && d > 60 || want == 0 && d > 70 && (!g.Cam.IsPositionInFrustum(c.V.GlobalPosition) || look && U.Ray(this, g.Cam.GlobalPosition, c.V.GlobalPosition + Vector3.Up * 1.4f, U.World, out _)) /* ronde finie : elle disparaît hors de vue */) { Drop(i, true); continue; }
                 foreach (var o in c.Team) if (o.Down && Ok(o.Look)) { o.Look.Speed = 0; o.Look.Aiming = false; o.Look.Pose = Pose.Down; }
                 if (c.Down) { c.V.SetSiren(false); if ((c.Gone += dt) > 25 && d > 55 || d > 140) Drop(i, true); continue; }
                 var eye = (c.Foot && c.Lead != null ? c.Lead.Look.GlobalPosition : c.V.GlobalPosition) + Vector3.Up * 1.6f; float dist = eye.DistanceTo(mp); if (c.Foot) { foreach (var o in c.Team) if (!o.Down && Ok(o.Look)) Nearest = Mathf.Min(Nearest, o.Look.GlobalPosition.DistanceTo(mp)); } else Nearest = Mathf.Min(Nearest, dist - 2);
@@ -159,15 +159,15 @@ namespace MarlowBay
         }
 
         // ---- Renforts : barrages, herses, hélicoptère --------------------------------------------------
-        /// <summary>À partir de trois étoiles, deux voitures barrent la route loin devant ; à quatre, une herse les précède.</summary>
+        /// <summary>À partir de quatre étoiles, deux voitures barrent la route loin devant ; à cinq, une herse les précède.</summary>
         void Barrier(float dt)
         {
-            if (g.Law.State != LawState.Pursuit || g.Law.Heat < 3 || !SeesPlayer) { wall = Mathf.Max(wall, 6); return; } if ((wall -= dt) > 0) return; var car = g.Player.Car; if (car == null || car.IsAir || car.IsBoat || car.Speed < 11) return; foreach (var c in Cars) if (c.Block) return;
-            wall = 2; var r = Map.Nearest(car.Pos, out float s, out float off, false, car.GlobalPosition.Y); if (r == null || off > r.Half + 3 || r.Class == RoadClass.Track) return; var f = car.Dir; var e = r.Dir(s); int way = f.X * e.X + f.Z * e.Z > 0 ? 1 : -1; float at = s + way * (125 + car.Speed * 1.6f); if (at < 14 || at > r.Length - 14) return; Block(r, at, way, g.Law.Heat >= 4); wall = 38;
+            if (g.Law.State != LawState.Pursuit || g.Law.Heat < 4 || !SeesPlayer) { wall = Mathf.Max(wall, 6); return; } if ((wall -= dt) > 0) return; var car = g.Player.Car; if (car == null || car.IsAir || car.IsBoat || car.Speed < 11) return; foreach (var c in Cars) if (c.Block) return;
+            wall = 2; var r = Map.Nearest(car.Pos, out float s, out float off, false, car.GlobalPosition.Y); if (r == null || off > r.Half + 3 || r.Class == RoadClass.Track) return; var f = car.Dir; var e = r.Dir(s); int way = f.X * e.X + f.Z * e.Z > 0 ? 1 : -1; float at = s + way * (125 + car.Speed * 1.6f); if (at < 14 || at > r.Length - 14) return; Block(r, at, way, g.Law.Heat >= 5); wall = 80;
         }
         public void Block(Road r, float at, int way, bool herse)
         {
-            float yaw = U.Yaw(r.Dir(at) * way), y = r.Y == null ? float.NaN : r.Level(at); int n = r.Half > 7.5f ? 3 : 2; for (int i = 0; i < n; i++) { float side = (i - (n - 1) * .5f) * 5.6f; var v = g.Population.Spawn("warden", 0, r.At(at + (i % 2) * 1.5f * way, side), yaw + 90 + (i % 2 == 0 ? 12 : -14), y); v.Crew(v.Id); var u = new Unit { V = v, Block = true }; Cars.Add(u); Get(u); foreach (var o in u.Team) { var p = r.At(at + 3.2f * way, side + o.Side * 1.3f); o.Look.GlobalPosition = U.V(p, U.GroundY(p, y)); o.Look.ResetPhysicsInterpolation(); } } Radio("roadblock going up ahead of them.");
+            float yaw = U.Yaw(r.Dir(at) * way), y = r.Y == null ? float.NaN : r.Level(at); const int n = 2; for (int i = 0; i < n; i++) { float side = (i - (n - 1) * .5f) * 5.6f; var v = g.Population.Spawn("warden", 0, r.At(at + (i % 2) * 1.5f * way, side), yaw + 90 + (i % 2 == 0 ? 12 : -14), y); v.Crew(v.Id); var u = new Unit { V = v, Block = true }; Cars.Add(u); Get(u); foreach (var o in u.Team) { var p = r.At(at + 3.2f * way, side + o.Side * 1.3f); o.Look.GlobalPosition = U.V(p, U.GroundY(p, y)); o.Look.ResetPhysicsInterpolation(); } } Radio("roadblock going up ahead of them.");
             if (!herse) return; float sp = at - 16 * way; var k = new MeshKit(); float half = r.Half - .4f; var ink = new Ink(0x2A2D30, Surf.Steel, .5f, .7f); k.Box(new Vector3(0, .03f, 0), new Vector3(half * 2, .04f, .5f), new Ink(0x17191B)); for (float x = -half + .1f; x < half; x += .22f) foreach (float z in new[] { -.14f, .14f }) k.Tube(new Vector3(x, .04f, z), new Vector3(x, .13f, z), .018f, .002f, ink, 4); var node = new MeshInstance3D { Mesh = k.Build(), VisibilityRangeEnd = 140 }; AddChild(node); var c = r.At(sp); node.GlobalTransform = new Transform3D(U.Lay(c, yaw, 1, half, y), U.V(c, U.GroundY(c, y) + .02f)); spikes.Add((node, c, r.Dir(sp), r.Half, 70));
         }
         void Spike(float dt)
@@ -180,7 +180,7 @@ namespace MarlowBay
         /// <summary>L'hélicoptère tourne au-dessus du suspect et l'éclaire la nuit. Il ne voit pas à travers les toits.</summary>
         void Sky(float dt, bool look)
         {
-            bool want = Chase && g.Law.Heat >= 4; if (Air == null) { if (!want || (sky -= dt) > 0) return; float a = rng.Range(0, Mathf.Tau); var p = g.Law.LastSeen + new P2(Mathf.Cos(a), Mathf.Sin(a)) * 260; Air = g.Population.Spawn("heron", 3, p, 0); Air.Hush(); Air.GlobalPosition = U.V(p, U.GroundY(p) + 75); Air.ResetPhysicsInterpolation(); Air.Crew(Air.Id); orbit = a; Radio("air support is on the way."); return; }
+            bool want = Chase && g.Law.Heat >= 5; if (Air == null) { if (!want || (sky -= dt) > 0) return; float a = rng.Range(0, Mathf.Tau); var p = g.Law.LastSeen + new P2(Mathf.Cos(a), Mathf.Sin(a)) * 260; Air = g.Population.Spawn("heron", 3, p, 0); Air.Hush(); Air.GlobalPosition = U.V(p, U.GroundY(p) + 75); Air.ResetPhysicsInterpolation(); Air.Crew(Air.Id); orbit = a; Radio("air support is on the way."); return; }
             if (!IsInstanceValid(Air)) { Air = null; sky = 45; Beam(false, default); return; } if (Air.Health <= 0) { Air.Plunge(12); Air.Crew(-1); g.Population.Loose.Add(Air); Air = null; sky = 90; Beam(false, default); return; } if (!want) { Leave(dt, false); return; }
             // Au-dessus des toits qu'il va survoler, jamais au travers.
             if (look) { float roof = 0; foreach (var o in new[] { Air.Pos, Air.Pos + Air.Dir * 25, Air.Pos + Air.Dir * 50, g.Law.LastSeen }) { float gy = U.GroundY(o); var from = U.V(o, gy + 190); roof = Mathf.Max(roof, U.Ray(this, from, U.V(o, gy + 2), U.World, out var h) ? h.Y : gy); } high = Mathf.Max(U.GroundY(g.Law.LastSeen) + 48, roof + 16); }
