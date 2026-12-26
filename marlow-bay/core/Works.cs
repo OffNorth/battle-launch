@@ -92,7 +92,7 @@ namespace MarlowBay.Core
             foreach (var r in Roads)
             {
                 if (r == Bay) { } else if (r.Class == RoadClass.Highway) r.Y = Even(r, i => { Motorway.Project(r.P[i], out float s, out _); return Motorway.Level(s); });
-                else if (r.Class == RoadClass.Ramp) { bool exit = Nodes[r.A].Kind == NodeKind.Gore; float end = Relief(Nodes[exit ? r.B : r.A].Pos); int k = r.P.Length - 1; r.Y = Even(r, i => { Motorway.Project(r.P[i], out float s, out _); float t = exit ? (float)i / k : 1 - (float)i / k; return Motorway.Level(s) + (end - Motorway.Level(s)) * (float)Smooth(.12, .8, t); }); }
+                else if (r.Class == RoadClass.Ramp) { bool exit = Nodes[r.A].Kind == NodeKind.Gore; float end = Relief(Nodes[exit ? r.B : r.A].Pos); int k = r.P.Length - 1; Motorway.Project(r.P[exit ? 0 : k], out float g, out _); double t0 = Motorway.Level(g) - end > 4.5f ? .24 : .12; /* de haut, la bretelle ne descend qu'une fois écartée de la voie */ r.Y = Even(r, i => { Motorway.Project(r.P[i], out float s, out _); float t = exit ? (float)i / k : 1 - (float)i / k; return Motorway.Level(s) + (end - Motorway.Level(s)) * (float)Smooth(t0, t0 > .2 ? .9 : .8, t); }); }
                 else if (r.Class == RoadClass.Track)
                 {
                     // Route de montagne : pente limitée, à parts égales de remblai et de déblai, raccordée aux plateformes des carrefours.

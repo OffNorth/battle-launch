@@ -15,10 +15,10 @@ namespace MarlowBay.Core
         static void HaloRoads()
         {
             int roads = Roads.Count; const RoadClass S = RoadClass.Street, A = RoadClass.Avenue; var c = Neon.Center; float z = c.Z - 1.4f, w = c.X - 100.5f, e = c.X + 46.5f;
-            Path(A, "Halo Avenue", 1065, 1577, 1085, 1636, 1140, 1702, 1205, 1756, w, 1810, w, 1850); Path(S, "Lumen Street", 1443, 1519, 1426, 1562, 1400, 1640, 1381, 1716, e, 1780, e, 1850);
+            Path(A, "Halo Avenue", 1065, 1577, 1085, 1636, 1140, 1702, 1212, 1748, 1254, 1776, 1247, 1794, w, 1818, w, 1850); Path(S, "Lumen Street", 1443, 1519, 1426, 1562, 1400, 1640, 1381, 1716, e, 1780, e, 1850);
             Path(A, "Zenith Avenue", 1560, 1568, 1552, 1634, 1526, 1706, 1515, 1790, 1524, 1862, 1535, 1932.6, 1530, 2012);
             Path(S, "Prism Street", 1103, 1660, 1200, 1645, 1300, 1634, 1402, 1634, 1490, 1630, 1552, 1634); Path(S, "Aurora Street", 1163, 1722, 1240, 1718, 1310, 1710, 1382, 1702, 1470, 1686, 1532, 1690);
-            Path(S, "Vega Street", w, 1816, 1300, 1808, e, 1802, 1460, 1794, 1515, 1796); Path(S, "Comet Street", 1252, 1639, 1246, 1717); Path(S, "Orion Street", 1482, 1630, 1474, 1686);
+            Path(S, "Vega Street", w, 1818, 1300, 1808, e, 1802, 1460, 1794, 1515, 1796); Path(S, "Comet Street", 1252, 1639, 1246, 1717); Path(S, "Orion Street", 1482, 1630, 1474, 1686);
             Path(S, "Corona Drive", 1515, 1796, 1590, 1786, 1640, 1794, 1664, 1846, 1658, 1932, 1634, 1994, 1586, 2020, 1530, 2012); Path(S, "Corona Drive", 1524, 1864, 1600, 1862, 1665, 1868);
             // Dans le quartier néon, les rues suivent l'avenue et deux des rues du modèle ; à l'est, l'avenue débouche sur Zenith Avenue.
             Path(S, "Neon Way", 1184, z, 1477, z); Path(S, "Neon Way", 1477, z, 1535, z, 1660, 1930); Path(S, "Halo Avenue", w, 1850, w, z); Path(RoadClass.Lane, "Lumen Street", e, 1850, e, z);
