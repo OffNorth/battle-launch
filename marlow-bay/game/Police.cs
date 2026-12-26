@@ -33,7 +33,7 @@ namespace MarlowBay
 
         public void Tick(float dt)
         {
-            if (!Enabled) { SeesPlayer = false; Nearest = 999; if (Air != null) Leave(dt, true); return; } var law = g.Law; bool chase = Chase, stop = law.State == LawState.Stop; if (!chase && (beat -= dt) <= 0) { about = !about; beat = about ? rng.Range(40f, 65f) : rng.Range(150f, 280f); } int want = chase ? law.Heat >= 4 ? 3 : law.Heat >= 2 ? 2 : 1 : about || law.State is LawState.Investigating or LawState.Stop ? 1 : 0; var me = g.Player.Pos; var mp = g.Player.GlobalPosition; radio -= dt; if (Cuffing) { TickCuffs(dt); if (!Cuffing) return; }
+            if (!Enabled) { SeesPlayer = false; Nearest = 999; if (Air != null) Leave(dt, true); return; } var law = g.Law; bool chase = Chase, stop = law.State == LawState.Stop; if (!chase && (beat -= dt) <= 0) { about = !about; beat = about ? rng.Range(40f, 65f) : rng.Range(150f, 280f); } int want = chase ? law.Heat >= 6 ? 5 : law.Heat >= 4 ? 3 : law.Heat >= 2 ? 2 : 1 : about || law.State is LawState.Investigating or LawState.Stop ? 1 : 0; var me = g.Player.Pos; var mp = g.Player.GlobalPosition; radio -= dt; if (Cuffing) { TickCuffs(dt); if (!Cuffing) return; }
             if ((spawn -= dt) <= 0) { spawn = chase ? 6 : 8; int able = 0; foreach (var c in Cars) if (!c.Down && !c.Block) able++; if (able < want && Cars.Count < want + 2) Add(me); } Nearest = 999; bool look = (sight -= dt) <= 0; if (look) { sight = .2f; SeesPlayer = g.Population.OfficerSees(mp); }
             if (law.State == LawState.Searching) search += dt; else search = 0; int slot = 0; stopper = stop ? Stopper() : null;
             for (int i = Cars.Count - 1; i >= 0; i--)

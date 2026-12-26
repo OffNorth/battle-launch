@@ -42,7 +42,7 @@ namespace MarlowBay
         {
             int m = G.Save.Money; if (money < 0) { money = target = m; } if (m != target) { delta = m - target; target = m; flash = 2.2f; } if (flash > 0) flash -= dt; money = Mathf.Abs(money - m) < 1 ? m : Mathf.Lerp(money, m, U.Exp(7, dt));
             if ((placeT -= dt) <= 0) { placeT = .4f; place = City.PlaceName(G.Player.Pos); } int h = (int)G.Clock.Hour, min = (int)((G.Clock.Hour - h) * 60); clock = $"{h:00}:{min:00}"; bool night = G.Clock.Hour < 6.2f || G.Clock.Hour > 19.8f; sky = G.Weather.Current switch { Weather.Rain or Weather.Storm => "rain", Weather.Cloudy or Weather.Fog => "cloud", _ => night ? "moon" : "sun" };
-            bool blink = G.Law.State is LawState.Searching or LawState.Investigating && Time.GetTicksMsec() / 450 % 2 == 0; return $"{(int)money}|{clock}|{sky}|{place}|{G.Clock.Day}|{G.Law.State}|{G.Law.Heat}|{blink}|{(G.Law.State == LawState.Stop ? (int)(G.Law.Evading * 40) + (Time.GetTicksMsec() / 450 % 2 == 0 ? 100 : 0) + (G.Player.Speed < 3 ? 1000 : 0) : 0)}|{(int)(Mathf.Max(0, flash) * 20)}|{Size.X}";
+            bool blink = G.Law.State is LawState.Searching or LawState.Investigating && Time.GetTicksMsec() / 450 % 2 == 0; return $"{(int)money}|{clock}|{sky}|{place}|{G.Clock.Day}|{G.Law.State}|{G.Law.Heat}|{blink}|{(int)G.Law.Known}|{(int)G.Law.Matching}|{(G.Law.State == LawState.Stop ? (int)(G.Law.Evading * 40) + (Time.GetTicksMsec() / 450 % 2 == 0 ? 100 : 0) + (G.Player.Speed < 3 ? 1000 : 0) : 0)}|{(int)(Mathf.Max(0, flash) * 20)}|{Size.X}";
         }
         protected override void Paint()
         {
@@ -52,7 +52,12 @@ namespace MarlowBay
             var law = G.Law.State; if (law == LawState.Clear) return; bool on = Time.GetTicksMsec() / 450 % 2 == 0; float y = 136;
             if (law == LawState.Investigating) { DrawStyleBox(Ui.Card, new Rect2(w - 236, y, 236, 50)); Icon.Draw("eye", new Vector2(w - 206, y + 25), 17, on ? Ui.Blue : Ui.Dim); Ui.Write(Ui.Regular, new Vector2(w - 178, y + 34), "Investigating", 27, Hud.Ink); return; }
             if (law == LawState.Stop) { DrawStyleBox(Ui.Box(new Color(.1f, .2f, .42f, .88f), 20, on ? Ui.Blue : Ui.Edge), new Rect2(w - 300, y, 300, 62)); Icon.Draw("star", new Vector2(w - 268, y + 27), 16, on ? Ui.Blue : Hud.Ink); Ui.Write(Ui.Bold, new Vector2(w - 240, y + 37), G.Player.Speed < 3 ? "WAIT HERE" : "PULL OVER", 28, Hud.Ink); Ui.Bar(new Rect2(w - 284, y + 48, 268, 6), G.Law.Evading, Ui.Red); return; }
-            bool seek = law == LawState.Searching; float bw = seek ? 316 : 236; DrawStyleBox(Ui.Box(seek ? Ui.Dark : new Color(.42f, .07f, .06f, .8f), 20, seek ? Ui.Edge : Ui.Red), new Rect2(w - bw, y, bw, 56)); for (int i = 0; i < 5; i++) Icon.Draw("star", new Vector2(w - bw + 34 + i * 42, y + 29), 17, i < G.Law.Heat ? seek && on ? new Color(Hud.Amber, .35f) : Hud.Amber : new Color(1, 1, 1, .2f)); if (seek) Ui.Write(Ui.Bold, new Vector2(w - 88, y + 38), "HIDE", 27, Hud.Ink);
+            bool seek = law == LawState.Searching; float bw = seek ? 358 : 278; DrawStyleBox(Ui.Box(seek ? Ui.Dark : new Color(.42f, .07f, .06f, .8f), 20, seek ? Ui.Edge : Ui.Red), new Rect2(w - bw, y, bw, 56)); for (int i = 0; i < 6; i++) Icon.Draw("star", new Vector2(w - bw + 34 + i * 42, y + 29), 17, i < G.Law.Heat ? seek && on ? new Color(Hud.Amber, .35f) : Hud.Amber : new Color(1, 1, 1, .2f)); if (seek) Ui.Write(Ui.Bold, new Vector2(w - 88, y + 38), "HIDE", 27, Hud.Ink);
+            // Le signalement : un indice allumé tient encore, un indice éteint n'aide plus la police.
+            var known = G.Law.Known; if (known == 0) return; float x = w; y += 62; foreach (var (clue, label) in new[] { (Clue.Weapon, "GUN"), (Clue.Vehicle, "CAR"), (Clue.Outfit, "CLOTHES"), (Clue.Face, "FACE") })
+            {
+                if ((known & clue) == 0) continue; bool holds = (G.Law.Matching & clue) != 0; float cw = 24 + label.Length * 15; x -= cw; DrawStyleBox(Ui.Box(holds ? new Color(.42f, .07f, .06f, .9f) : Ui.Dark, 14, holds ? Ui.Red : Ui.Edge), new Rect2(x, y, cw - 6, 40)); Ui.Write(Ui.Bold, new Vector2(x, y + 28), label, 21, holds ? Hud.Ink : Ui.Dim, HorizontalAlignment.Center, cw - 6);
+            }
         }
     }
 

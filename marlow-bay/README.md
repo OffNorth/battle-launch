@@ -129,6 +129,9 @@ F11 : plein écran ou fenêtre. À la manette, le stick gauche déplace le point
 - Police : une faute de conduite vue par une patrouille vaut un contrôle (payer, discuter ou refuser). Un crime déclenche une enquête ou
   une poursuite : sommations d'abord, tir seulement face à une arme ou un crime grave. On peut se rendre (**GIVE UP**). Plus la recherche monte, plus les
   moyens suivent : interception, barrages, herses, hélicoptère à projecteur. Sortir de la zone fouillée, visible sur la carte, fait oublier plus vite.
+  Six niveaux. La police cherche d'après un signalement affiché sous les étoiles (visage, tenue, véhicule, arme) : changer de tenue, de coiffure ou de
+  voiture, cacher son visage (casquette, lunettes, masque) ou ranger son arme éteint l'indice ; quand plus aucun ne tient, on ne la croise plus qu'au
+  risque d'être reconnu de tout près, et elle abandonne deux fois plus vite.
 - Passants : bond de côté devant une voiture, mains en l'air devant une arme, attroupement autour d'un accident, parapluie sous la pluie.
 - Cape Speedway (circuit, 1,3 km) et Old Quarry Motocross : bouton **RACE** au pupitre. Trois tours contre cinq pilotes, avec mise et prix, ou
   contre la montre, gratuit ; véhicule prêté si besoin. Le circuit a sa sortie d'autoroute (**Speedway Interchange**), annoncée par panneaux

@@ -56,6 +56,8 @@ namespace MarlowBay
         {
             string key = Key(); plan = Fitted; if (meshes.TryGetValue(key, out var m)) return m; if (IsAir) { var r = Craft(Spec, Catalog.Paints[Paint % 8]); m = (r.Body, null, null, r.Far); } else if (Art.Rich) { var r = Rich(Spec); m = (r.Body, r.Cabin, r.Wheel, r.Far); } else { var (b, c, w) = Shapes(Spec, Hue); m = (b, c, w, null); } return meshes[key] = m;
         }
+        /// <summary>Teinte de carrosserie : la police la note.</summary>
+        public int PaintHue => Hue;
         int Hue => Spec.Livery >= 0 ? Spec.Livery : Tuning.Get(Fitted, Part.Color) >= 0 ? Tuning.ToneRgb[Got(Part.Color)] : Catalog.Paints[Paint % 8];
         /// <summary>Teinte de la carrosserie et numéro : des valeurs propres à ce véhicule, sur un modèle partagé.</summary>
         void Coat3() { var c = Art.Rgb(Hue).SrgbToLinear(); coat = (ShaderMaterial)Art.Car.Duplicate(); coat.SetShaderParameter("paint", new Vector3(c.R, c.G, c.B)); coat.SetShaderParameter("tag", (float)(Id % 977)); coat.SetShaderParameter("lamps", lit); Finish4(); foreach (var i in painted) if (i.GetSurfaceOverrideMaterialCount() > 0) i.SetSurfaceOverrideMaterial(0, coat); }

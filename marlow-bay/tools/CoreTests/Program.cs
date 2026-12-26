@@ -231,6 +231,17 @@ static class Program
             var c = Phone(3, 1, 3000, 5); Is(c.level == 1 && c.moves == 2, $"modeste : {c.level}, {c.moves}"); var d = Phone(1, 3, 600, 10); Is(d.level == 1 && d.moves == 0, "ne monte pas sans mémoire"); var e = Phone(3, 3, 200, 1); Is(e.level == 1, $"mémoire presque pleine : {e.level}");
             var f = Phone(0, 0, 100, 5); Is(f.level == 0, "Low ne change jamais tout seul"); var g = Phone(2, 3, 3000, .2f); g.t.Alarm = true; Is(g.t.Tick(.05f, 2, .033f, 1 / 30f, 1, 1, 3000) == 1, "alerte du système");
         });
+        Test("police : le signalement (visage, tenue, véhicule, arme) se sème", () =>
+        {
+            LawSystem Lost(out Suspect seen) { var l = new LawSystem(); seen = new Suspect { Face = 1, Outfit = 2, Vehicle = 3, Armed = true }; l.Now = seen; l.Report(Crime.HitPedestrian, default, true, 0, 3); l.Tick(.1f, default, false, 200, 0, 3); Is(l.State == LawState.Searching && l.Known == (Clue.Face | Clue.Outfit | Clue.Vehicle | Clue.Weapon), "signalement incomplet : " + l.Known); return l; }
+            var a = Lost(out var s0); a.Tick(.1f, default, true, 30, 0, 3); Is(a.State == LawState.Pursuit, "reconnu avec tout");
+            var b = Lost(out s0); b.Now = new Suspect { Face = 9, Outfit = 9, Vehicle = 0 }; Is(b.Matching == 0, "plus rien ne correspond"); b.Tick(.1f, default, true, 30, 0, -1); Is(b.State == LawState.Searching, "pas reconnu à distance"); b.Tick(.1f, default, true, 2, 0, -1); Is(b.State == LawState.Pursuit, "reconnu de tout près");
+            var c = Lost(out s0); c.Now = new Suspect { Face = 1, Covered = true, Outfit = 9 }; Is(c.Matching == 0, "visage caché"); c.Now = new Suspect { Face = 1, Outfit = 9 }; Is(c.Matching == Clue.Face, "le visage suffit");
+            var m = new LawSystem(); m.Now = new Suspect { Face = 1, Outfit = 2, Covered = true }; m.Report(Crime.HitPedestrian, default, true, 0, -1); Is(m.Known == Clue.Outfit, "masqué, le visage n'est pas noté : " + m.Known);
+            float Gone(bool changed) { var l = Lost(out var q); if (changed) l.Now = default; float t = 0; while (l.State != LawState.Clear && t < 200) { l.Tick(.1f, default, false, 200, 0, -1); t += .1f; } Is(l.Known == 0, "signalement effacé"); return t; }
+            Is(Gone(true) < Gone(false) * .7f, "on est oublié plus vite");
+            var w = new LawSystem(); for (int i = 0; i < 6; i++) w.Report(Crime.ArmedAssault, default, true, 0, -1); Is(w.Heat == 6, "six niveaux : " + w.Heat);
+        });
         Test("police : arrestation à l'arrêt", () => { var l = new LawSystem(); l.Report(Crime.CarTheft, default, true, 0, 1); bool a = false; for (int i = 0; i < 40 && !a; i++) a = l.Tick(.1f, default, true, 2, 0, -1); Is(a && l.State == LawState.Clear, "pas arrêté"); });
 
         Test("économie : achats tout ou rien", () =>
