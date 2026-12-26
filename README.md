@@ -65,7 +65,7 @@ Sideloadly ou AltStore (gratuit, à refaire tous les 7 jours). Les étapes sont 
 MENU, puis **Play online**.
 
 - **Même Wi-Fi ou partage de connexion** : un joueur choisit *Host on Wi-Fi* et lit son code, les autres le tapent dans *Join with a code*. Aucun serveur.
-- **Par Internet** : il faut mettre en ligne le petit [serveur](marlow-bay/server/README.md), puis donner son adresse au jeu.
+- **Par Internet** : il faut lancer le petit [serveur](marlow-bay/server/README.md), sur son PC Windows ou chez un hébergeur.
 
 Android, iPhone et PC entrent dans les mêmes parties. On se voit à pied, au volant et en vol. On peut monter avec un ami, prendre sa voiture, le rejoindre d'une touche, lui parler avec des phrases
 toutes faites, et se tirer dessus si l'hôte l'autorise. Les travaux et les courses se jouent ensemble depuis *Jobs and races*. Les passants et la circulation restent propres à chaque appareil.
@@ -100,7 +100,7 @@ Sans Mac, l'IPA est fabriqué par GitHub Actions ([`ios.yml`](.github/workflows/
 - Le jeu à plusieurs a été essayé entre deux jeux sur une même machine, dont un sous Windows (Wine), pas encore entre de vrais appareils.
 - La version PC a été essayée sous Wine, sans carte graphique ; pas encore sur un vrai Windows. Elle n'est pas signée.
 - Ni discussion vocale, ni comptes, ni sauvegarde en ligne. Le serveur arbitre les parties, mais l'argent reste enregistré sur l'appareil.
-- Le jeu par Internet demande de mettre le serveur en ligne soi-même.
+- Le jeu par Internet demande qu'un serveur soit allumé, par exemple sur son propre PC. Le tunnel vers Internet n'a pas encore été essayé en vrai.
 - La conduite est réglée sur des mesures et des essais automatiques, pas encore au doigt sur un téléphone ; la commande par inclinaison n'a été essayée qu'avec un capteur simulé.
 - La version iOS n'a pas encore été essayée sur un vrai iPhone.
 - Les tests automatiques ne jouent en entier que la première des 22 missions.

@@ -7,7 +7,8 @@ Moteur : Godot 4.5 .NET (C#). Android 7 ou plus (arm64), iPhone et iPad (iOS 15 
 
 1. Copier `MarlowBay.apk` sur le téléphone (ou l'ouvrir depuis le téléchargement).
 2. Toucher le fichier. Android demande d'autoriser l'installation depuis cette source : accepter.
-3. Lancer « Marlow Bay ». Il n'y a rien à autoriser. L'accès au réseau ne sert qu'au menu « Play online ».
+3. Lancer « Marlow Bay ». Il n'y a rien à autoriser. L'accès au réseau ne sert qu'au menu « Play online », qui lit
+   l'adresse du serveur public sur GitHub.
 
 L'APK n'est pas dans Git (`*.apk` est ignoré).
 
@@ -44,7 +45,8 @@ Android, iPhone et PC entrent dans les mêmes parties ; la liste des joueurs ind
 
 Certains Wi-Fi publics (hôtel, école) empêchent les appareils de se parler : passer alors par un partage de connexion.
 
-**Par Internet :** voir [`server/README.md`](server/README.md).
+**Par Internet :** un serveur se lance d'un double-clic sur un PC Windows, ouvert à tous sans toucher à la box ; le jeu trouve son adresse tout seul.
+Voir [`server/README.md`](server/README.md).
 
 Bouton **SAY** : phrases toutes faites. **RIDE** : monter avec un ami. Dans le menu : *Go to…* pour le rejoindre, *Name* pour tirer un autre surnom.
 L'hôte choisit si les joueurs peuvent se blesser.
@@ -225,6 +227,7 @@ EXTRA=--blind FPS=30 PARTS=e tools/autotest.sh /tmp/essai render # captures rapi
 tools/online.sh /tmp/essai wifi      # deux jeux complets jouent ensemble (net : par le serveur)
 tools/apk.sh                         # APK signé dans build/
 tools/pc.sh                          # version Windows dans build/MarlowBay-PC.zip
+tools/server.sh                      # serveur Windows à double-cliquer, dans build/MarlowBay-Server.zip
 tools/ipa.sh                         # IPA non signé dans build/ (sur un Mac avec Xcode)
 ```
 

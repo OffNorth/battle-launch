@@ -15,12 +15,13 @@ namespace MarlowBay
         Game g; Pipe pipe; Door door; string code = "", url = "", asked = ""; bool create, fireAsked; double now, tick, since, heard, pinged, sent, world, retry; int tries; float moving; Phase phase; public readonly List<Friend> Friends = new();
         public Phase State => phase; public bool On => phase is Phase.In or Phase.Lost; public int Me { get; private set; } public int HostId { get; private set; } public bool Hosting => On && HostId == Me; public bool Fire { get; private set; } public bool Lan { get; private set; } public string Code => code; public int Delay { get; private set; } public int Score { get; private set; }
         public int Sent, Got; /// <summary>Dernier joueur qui nous a touché, et quand.</summary>
-        int foe; double foeAt = -99, safe = -99; public static Online Create(Game g) { var o = new Online { g = g, Name = "Online", ProcessMode = ProcessModeEnum.Always }; g.AddChild(o); return o; }
+        int foe; double foeAt = -99, safe = -99; public static Online Create(Game g) { var o = new Online { g = g, Name = "Online", ProcessMode = ProcessModeEnum.Always }; g.AddChild(o); o.Lookup = Lookup.Create(o); return o; }
+        public Lookup Lookup { get; private set; }
         SaveData Save => g.Save; public string MyName => Nick.Of(Save.Nick);
 
         // ---- Entrer et sortir -------------------------------------------------------------
-        /// <summary>Adresse du serveur Internet : celle de l'option, sinon celle fixée dans le projet. Vide : pas de serveur.</summary>
-        public string Server { get { foreach (var a in OS.GetCmdlineUserArgs()) if (a.StartsWith("--server=")) return a[9..]; string s = Save.Server; return s != "" ? s : ProjectSettings.GetSetting("marlow/online/server", "").AsString(); } }
+        /// <summary>Adresse du serveur Internet : celle de l'option, celle tapée par le joueur, celle trouvée en ligne, ou celle fixée dans le projet. Vide : pas de serveur.</summary>
+        public string Server { get { foreach (var a in OS.GetCmdlineUserArgs()) if (a.StartsWith("--server=")) return a[9..]; string s = Save.Server; return s != "" ? s : Lookup.Address != "" ? Lookup.Address : ProjectSettings.GetSetting("marlow/online/server", "").AsString(); } }
         public static string Url(string s) { s = s.Trim().TrimEnd('/'); if (s == "") return ""; if (s.StartsWith("ws://") || s.StartsWith("wss://")) return s + "/play"; foreach (var p in new[] { "https://", "http://" }) if (s.StartsWith(p)) s = s[p.Length..]; return "wss://" + s + "/play"; }
         public bool Host(bool lan, bool fire)
         {

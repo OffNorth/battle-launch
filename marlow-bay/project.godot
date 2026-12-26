@@ -34,6 +34,7 @@ sensors/enable_gravity=true
 [marlow]
 
 online/server=""
+online/list="https://raw.githubusercontent.com/OffNorth/battle-launch/main/marlow-bay/server/address.txt"
 
 [physics]
 3d/physics_engine="Jolt Physics"

@@ -1,0 +1,32 @@
+SERVEUR MARLOW BAY SUR VOTRE PC
+===============================
+
+Il rend votre PC joignable par tous les joueurs (Android, iPhone, PC), sans toucher a la box et sans montrer
+l'adresse Internet de votre maison. Windows 10 ou 11, 64 bits.
+
+DEMARRER
+1. Dezippez le dossier, par exemple dans Documents.
+2. Double-cliquez sur MarlowBay-Server.exe. Le programme n'est pas signe : si Windows affiche
+   "Windows a protege votre ordinateur", choisissez "Informations complementaires" puis "Executer quand meme".
+3. Attendez "OUVERT A TOUT LE MONDE" et l'adresse en vert.
+4. Laissez la fenetre ouverte. La fermer arrete le serveur. Le PC ne se met pas en veille pendant ce temps.
+
+ADRESSE FIXE (conseille, gratuit)
+1. Installez Tailscale depuis https://tailscale.com/download et connectez-vous.
+2. Relancez MarlowBay-Server.exe. La premiere fois, une page s'affiche pour accepter "Funnel".
+3. L'adresse ressemble a mon-pc.mon-reseau.ts.net. Elle contient le nom de votre PC : changez-le dans Tailscale
+   si vous ne voulez pas le montrer.
+
+SANS COMPTE
+Sans Tailscale, le serveur propose de telecharger "cloudflared" (Cloudflare). L'adresse change alors a chaque
+demarrage, et Cloudflare ne promet pas que ce service gratuit marche toujours.
+
+POUR QUE LES JOUEURS N'AIENT RIEN A TAPER
+Ecrivez l'adresse dans marlow-bay/server/address.txt, sur la branche main du depot GitHub. Le jeu la lit quand on
+ouvre "Play online", et "Public games" apparait chez tout le monde. Comptez jusqu'a 5 minutes.
+Sinon, chacun la tape dans Play online > Server.
+
+BON A SAVOIR
+- Le serveur ne donne acces qu'au jeu : ni a vos fichiers, ni a votre reseau.
+- Il ne garde que les classements (surnom du jeu et score), dans le dossier "data".
+- Une partie pleine envoie environ 200 Mo par heure. Votre connexion et votre PC portent toutes les parties.

@@ -1,8 +1,24 @@
 # Serveur de Marlow Bay
 
-Un petit relais pour jouer **par Internet**. Sur le même Wi-Fi (ou le partage de connexion d'un téléphone), il est inutile : le téléphone de l'hôte fait le même travail.
+Un petit relais pour jouer **par Internet**. Sur le même Wi-Fi (ou le partage de connexion d'un téléphone), il est inutile : l'appareil de l'hôte fait le même travail.
 
 Il met en relation les joueurs qui ont le même code, huit au plus par partie. Il arbitre aussi les travaux, les courses et les récompenses, propose les salons publics et tient les classements. Il ne garde ni compte, ni nom libre, ni adresse. Quand le dernier joueur sort, la partie n'existe plus. Les classements (surnom tiré du jeu et score) ne survivent à un redémarrage que si `DATA_DIR` désigne un dossier durable.
+
+## L'héberger sur son propre PC Windows
+
+`tools/server.sh` fabrique `build/MarlowBay-Server.zip` : un seul programme, rien à installer. On double-clique, et l'adresse s'affiche quand tout le
+monde peut entrer. Le mode d'emploi est dans [`LISEZ-MOI.txt`](LISEZ-MOI.txt).
+
+- Le serveur n'écoute que le PC lui-même et passe par un tunnel : la box n'est pas ouverte et l'adresse de la maison n'est pas montrée.
+- Avec [Tailscale Funnel](https://tailscale.com/kb/1223/funnel) (compte gratuit), l'adresse est fixe. Sans lui, un
+  [tunnel rapide Cloudflare](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/)
+  s'ouvre sans compte, mais l'adresse change à chaque démarrage et la disponibilité n'est pas garantie.
+- Le PC doit rester allumé et la fenêtre ouverte (`server/Home.cs`).
+
+## Donner l'adresse à tous les joueurs
+
+Écrire l'adresse dans [`address.txt`](address.txt) sur la branche `main`. Le jeu lit ce fichier sur GitHub quand on ouvre **Play online** (jamais avant), et
+**Public games** apparaît sans rien taper ni réinstaller. Une adresse tapée dans **Server** passe avant.
 
 ## Le mettre en ligne chez Render
 
@@ -10,7 +26,7 @@ Il met en relation les joueurs qui ont le même code, huit au plus par partie. I
 2. Quand le service est en marche, ouvrir son adresse : la page répond « Marlow Bay relay: running. »
 3. Dans le jeu, sur **chaque** appareil : **Play online → Server**, taper cette adresse, puis **Save**. « Host over the Internet » apparaît.
 
-Pour que les joueurs n'aient rien à taper, inscrire l'adresse dans `project.godot` (`[marlow] online/server`) avant de fabriquer l'APK et l'IPA.
+Pour que les joueurs n'aient rien à taper, voir plus haut.
 
 Ce qu'il faut savoir de l'offre gratuite (relevé en décembre 2026 sur [render.com/docs/free](https://render.com/docs/free)) :
 
