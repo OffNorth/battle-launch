@@ -38,7 +38,7 @@ namespace MarlowBay
             }
             { Calm(); g.Save.Money = 1000; Check("championnat : premier duel", g.Drift.Start(Drifting.Kind.Tandem, 1) && g.Drift.Cup == 1 && g.Drift.Foe == "Mags Petrov" && g.Save.Money == 750); yield return .5; g.Drift.Quit(null); Check("meilleurs passages gardés", g.Save.TopRuns.Count >= 2 && g.Save.TopRuns[0] >= g.Save.TopRuns[1]); }
             // Zone de glisse sur route.
-            { var z = Map.DriftZones[0]; Calm(); g.Save.Slide = true; Check("huit zones de glisse", Map.DriftZones.Length == 8, string.Join(", ", Map.DriftZones.Select(q => q.Name))); var at = z.R.At(z.S0 + 5); g.World.LoadAround(at, 200); var v = Take("kestrel", at, U.Yaw(z.R.Dir(z.S0 + 5))); yield return 1; Check("la zone est reconnue", g.Drift.Zone == z, g.Drift.Zone?.Name ?? "aucune"); g.Player.Exit(); v.QueueFree(); yield return .4; Check("et rendue", g.Drift.Zone == null); }
+            { var z = Map.DriftZones[0]; Calm(); g.Save.Slide = true; Check("neuf zones de glisse", Map.DriftZones.Length == 9, string.Join(", ", Map.DriftZones.Select(q => q.Name))); var at = z.R.At(z.S0 + 5); g.World.LoadAround(at, 200); var v = Take("kestrel", at, U.Yaw(z.R.Dir(z.S0 + 5))); yield return 1; Check("la zone est reconnue", g.Drift.Zone == z, g.Drift.Zone?.Name ?? "aucune"); g.Player.Exit(); v.QueueFree(); yield return .4; Check("et rendue", g.Drift.Zone == null); }
         }
     }
 }

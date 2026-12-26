@@ -39,8 +39,8 @@ namespace MarlowBay
         void BuildVisual()
         {
             still = 0; var m = Shape(); gates[0] = gates[1] = null; swing[0] = swing[1] = 0; parts = new Node3D(); visual.AddChild(parts); painted.Clear(); bool rich = m.far != null; MeshInstance3D P(ArrayMesh x, float from = 0, float to = 260) { var i = new MeshInstance3D { Mesh = x, VisibilityRangeBegin = from, VisibilityRangeEnd = to }; parts.AddChild(i); return i; }
-            if (rich) { float close = IsAir ? 80 : Close; MeshInstance3D Near(ArrayMesh x) => P(x, 0, close); body = Near(m.body); painted.Add(body); if ((cabin = m.cabin != null ? Near(m.cabin) : null) is MeshInstance3D top) painted.Add(top); painted.Add(P(m.far, close, IsAir ? 1500 : 320)); dash = rim = null; if (helms.TryGetValue(Spec.Id, out var hm)) { helmTilt = hm.Tilt; rim = P(hm.Mesh, 0, 16); rim.Position = hm.At; } for (int i = 0; i < 4; i++) { wheels[i] = null; if (IsBoat || IsAir || Bike && i > 1) continue; wheels[i] = Near(m.wheel); wheels[i].Position = WheelPos(i); } Coat3(); } else {
-            body = P(m.body, 0, IsAir ? 1500 : 260); cabin = m.cabin != null ? P(m.cabin) : null; dash = rim = null; for (int i = 0; i < 4; i++) { wheels[i] = null; if (IsBoat || IsAir || Bike && i > 1) continue; wheels[i] = P(m.wheel); wheels[i].Position = WheelPos(i); } } float L = Spec.Length, W = Spec.Width, H = Spec.Height;
+            if (rich) { float close = IsAir ? 80 : Close; MeshInstance3D Near(ArrayMesh x) => P(x, 0, close); body = Near(m.body); painted.Add(body); if ((cabin = m.cabin != null ? Near(m.cabin) : null) is MeshInstance3D top) painted.Add(top); painted.Add(P(m.far, close, IsAir ? 1500 : 320)); dash = rim = null; if (helms.TryGetValue(Spec.Id, out var hm)) { helmTilt = hm.Tilt; rim = P(hm.Mesh, 0, 16); rim.Position = hm.At; } for (int i = 0; i < 4; i++) { wheels[i] = null; if (IsBoat || IsAir || Bike && i > 1) continue; wheels[i] = Near(m.wheel); wheels[i].Position = WheelPos(i); } Coat3(); Band(m.far, m.wheel, close); } else {
+            shade = four = null; body = P(m.body, 0, IsAir ? 1500 : 260); cabin = m.cabin != null ? P(m.cabin) : null; dash = rim = null; for (int i = 0; i < 4; i++) { wheels[i] = null; if (IsBoat || IsAir || Bike && i > 1) continue; wheels[i] = P(m.wheel); wheels[i].Position = WheelPos(i); } } float L = Spec.Length, W = Spec.Width, H = Spec.Height;
             if (IsAir) Rotors(); // Repère Godot : avant = -z.
             (Seat.Position, Eye.Position) = Spec.Class switch
             {
@@ -174,7 +174,7 @@ namespace MarlowBay
         bool Parked => Rail == null && !PlayerDriven && Remote == null && Lost == null && !IsAir && !(crew >= 0 && aboard) && gates[0] == null && gates[1] == null && ajar[0] == 0 && ajar[1] == 0 && (siren == null || !siren.Playing) && Freeze;
         void Show(double dd)
         {
-            float dt = (float)dd; if (!Parked) still = 0; else if ((still += dt) > 3) return; float f = Forward; spin = Mathf.PosMod(spin + f / Mathf.Max(.1f, Spec.WheelRadius) * dt, Mathf.Tau); Sway(dt); Rubber(dt); Lights(); Doors(dt); if (IsAir) Whirling(dt);
+            Dress3(); float dt = (float)dd; if (!Parked) still = 0; else if ((still += dt) > 3) return; float f = Forward; spin = Mathf.PosMod(spin + f / Mathf.Max(.1f, Spec.WheelRadius) * dt, Mathf.Tau); Sway(dt); Rubber(dt); Lights(); Doors(dt); if (IsAir) Whirling(dt);
             // Trop loin pour les voir : les roues ne sont plus dessinées une à une.
             if (!PlayerDriven && painted.Count > 0 && Game.I?.Cam is { } eye && eye.GlobalPosition.DistanceSquaredTo(GlobalPosition) > (Close + 14) * (Close + 14)) { if (lamp != null) lamp.Visible = false; return; }
             Pose4();

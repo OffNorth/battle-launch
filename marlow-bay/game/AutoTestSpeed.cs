@@ -20,6 +20,9 @@ namespace MarlowBay
             {
                 var hw = Straight(RoadClass.Avenue, 170); float lane = hw.r.Lane(1); Go(hw.r.At(hw.s, lane), Cap(hw)); var v = Take("kestrel", hw.r.At(hw.s, lane), Cap(hw)); yield return 4; inp.Gas = true; Vehicle.Helped = true; foreach (var x in Watch("en voiture", 7)) yield return x; inp.Gas = false; g.Player.Exit();
             }
+            {   // Habit de distance moyenne : pris au loin, quitté de près, même par une voiture garée.
+                Calm(); var hw = Straight(RoadClass.Avenue, 120); var at = hw.r.At(hw.s + 60, hw.r.Lane(0)); var near = Take2("minnow", at, Cap(hw)); Go(hw.r.At(hw.s + 28, hw.r.Lane(0)), Cap(hw)); yield return 5; bool far = near.Middle; Go(hw.r.At(hw.s + 54, hw.r.Lane(0)), Cap(hw)); yield return 1; bool close = !near.Middle; g.Player.Enter(near); yield return .5; Check("voiture garée : allégée à 32 m, complète de près et au volant", far && close && !near.Middle, $"{far} {close}"); g.Player.Exit(); near.QueueFree();
+            }
             GD.Print($"      moyenne : {all / n:0.00} ms par image, {waste / n:0.0} Ko jetés par image"); Check("mesures prises", n == 4); Check($"calcul : moins de 8 ms par image en moyenne sur ce processeur", all / n < 8); Check("mémoire jetée : moins de 260 Ko par image", waste / n < 260);
         }
     }
