@@ -22,7 +22,7 @@ namespace MarlowBay
         {
             var a = new Actor { g = g, Name = "Actor", seed = seed, Law = law, Who = who, Brave = who != null ? who.Traits.Courage > .62f : seed % 5 < 2 }; g.Population.AddChild(a); a.Look = Human.Create(a); a.Dress(); return a;
         }
-        public bool Bather; MeshInstance3D towel; public void Dress() { if (Bather) Look.WearBather(seed); else if (Who != null) Look.Wear(Who); else if (soldier) Look.WearSoldier(seed); else if (spot?.Star > 0) Look.WearMe(Self.Suit(Self.Clean(null), Self.Costumes.Where(c => c.Group == "Guests").ElementAt(spot.Star - 1))); else if (spot?.Work is { } job && job != Job.Officer) Look.WearJob(seed, job); else if (spot?.Work == Job.Officer) Look.WearRandom(seed, true); else Look.WearRandom(seed, Law); }
+        public bool Bather; MeshInstance3D towel; public void Dress() { if (Bather) Look.WearBather(seed); else if (sport) Look.WearTeam(seed, kit, shorts); else if (Who != null) Look.Wear(Who); else if (soldier) Look.WearSoldier(seed); else if (spot?.Star > 0) Look.WearMe(Self.Suit(Self.Clean(null), Self.Costumes.Where(c => c.Group == "Guests").ElementAt(spot.Star - 1))); else if (spot?.Work is { } job && job != Job.Officer) Look.WearJob(seed, job); else if (spot?.Work == Job.Officer) Look.WearRandom(seed, true); else Look.WearRandom(seed, Law); }
         static readonly string[] Shouts = { "Hey! What are you doing?!", "Let go of me!", "Whoa! Hey!", "Get off!" }, Angry = { "That's my car! Come back here!", "I'm calling the constables!", "You won't get far with it!" }, Afraid = { "Take it! Just take it!", "Please don't hurt me!", "Help! Somebody!" };
         public void Say(string s)
         {

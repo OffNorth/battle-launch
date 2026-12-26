@@ -143,6 +143,8 @@ F11 : plein écran ou fenêtre. À la manette, le stick gauche déplace le point
 - Big Gull Burgers : restauration rapide avec bornes de commande, dans un restaurant sur trois
 - Cape Speedway : trois niveaux, grille de huit, coupe en trois manches, réparation aux stands, contresens signalé
 - Voltige : looping manche tenu en arrière ; bouton EASY/STUNT (touche G, bouton Y de la manette) pour tonneaux, vol sur le dos et décrochage. Les hélicoptères restent stables
+- South Cape Stadium : stade de football avec tribunes et public. Des matchs à six contre six s'y jouent tout seuls ; on peut entrer en jeu, courir, passer et tirer pendant trois minutes, contre paiement (hors ligne seulement)
+- Lady of the Bay : grande statue sur la plage, d'après le modèle « Blonde-Bob Cyber Detective » de NiloJoe
 - Loop Line : métro à huit stations, une par quartier (Marlow Campus, Orchard Rows, Old Quay, Ledger Hill, The Foundry, Gull Harbor, Lantern Strip, Market Mile). Billet à 3 $, rames toutes les quelques dizaines de secondes, choix de l'arrêt à bord
 - Tide Beach : baigneurs en maillot de jour et par beau temps ; les clubs se remplissent d'une foule en tenue de soirée
 - Raven Pass : route de touge en lacets de Rustwater à Ridge Road (1,8 km, de 6 à 95 m). Cinq rivaux à battre en descente ou en montée

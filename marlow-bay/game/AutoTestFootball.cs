@@ -1,0 +1,30 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using MarlowBay.Core;
+
+namespace MarlowBay
+{
+    public sealed partial class AutoTest
+    {
+        /// <summary>Stade de football et statue de la plage (partie P).</summary>
+        IEnumerator<double> PartFootball()
+        {
+            var u = g.Stadium; var s = g.Save; var c = Map.Stadium.Center; Fresh(); g.Clock.Hour = 14; g.Weather.Force(Weather.Clear); s.Caps = s.CapsWon = s.Goals = 0; int most = g.Quality.MaxPeople; g.Quality.MaxPeople = Mathf.Max(most, 12); Go(new P2(630, -88), 180); g.Cam.Yaw = 180; foreach (var x in Until(() => u.Match != null, 8)) yield return x; Check("un match se joue tout seul quand on arrive", u.Match != null && u.Men.Count == 12 && !u.Playing, $"{u.Men.Count} joueurs"); Shot("280_portail");
+            // Du portail à la pelouse, à pied, sans rester coincé.
+            g.Input.Move = new Vector2(0, 1); foreach (var x in Until(() => g.Player.Pos.Z < c.Z + Football.HalfW - 1, 25)) yield return x; g.Input.Move = Vector2.Zero; Check("on entre à pied sur la pelouse", g.Player.Pos.Z < c.Z + Football.HalfW, $"{g.Player.Pos}"); Go(new P2(630, -112), 200); g.Cam.Yaw = 215; float t0 = u.Match?.Clock ?? 0; var ball = u.Match?.Ball ?? default; int moved = 0; for (int i = 0; i < 12; i++) { yield return .5; if (u.Match != null && u.Men.Any(m => m != null && m.Look.Speed > 1)) moved++; } Shot("281_match"); Check("les joueurs courent et le ballon circule", moved > 6 && u.Match != null && P2.Distance(ball, u.Match.Ball) > .5f, $"{moved}/12, {u.Match?.Clock - t0:0.0} s"); Check("chacun sur la pelouse", u.Men.All(m => Mathf.Abs(m.GlobalPosition.Y - U.GroundY(m.Pos)) < .4f), string.Join(" ", u.Men.Select(m => (m.GlobalPosition.Y - U.GroundY(m.Pos)).ToString("0.0"))));
+            // Entrer en jeu.
+            Go(Map.Kickabout, 0); yield return .5; Check("proposer de jouer", g.Prompt() == "PLAY", g.Prompt()); g.Input.Use(); yield return .3; Check("la feuille de match s'ouvre", g.Hud.MenuOpen); Shot("282_feuille"); g.Hud.Close(); u.Join(0); yield return .5; Check("onze autres joueurs, et nous", u.Playing && u.Men.Count(m => m != null) == 11 && P2.Distance(g.Player.Pos, c) < 20); foreach (var x in Until(() => u.Match.On == Football.Phase.Play, 12)) yield return x; Check("coup d'envoi", u.Match.On == Football.Phase.Play, $"{u.Match.On}");
+            // Le ballon à l'entrée de la surface : tir chargé.
+            int goals = 0, tries = 0; while (goals == 0 && tries++ < 6) { foreach (var x in Until(() => u.Match.On == Football.Phase.Play, 15)) yield return x; var f = u.Match; var at = new P2(Football.HalfL - 11, 5); g.Player.Teleport(U.V(c + at, U.GroundY(c + at) + .05f)); g.Cam.Yaw = 124; g.Cam.Pitch = 10; f.Ball = at + new P2(.6f, 0); f.Drift = default; f.High = 0; foreach (var m in f.Men) if (P2.Distance(m.At, at) < 9) m.At += new P2(-14, -6); foreach (var x in Until(() => f.Owner == f.HumanId, 2)) yield return x; if (f.Owner != f.HumanId) continue; if (tries == 1) { Check("on a le ballon : passe proposée", g.Prompt() == "PASS", g.Prompt()); } g.Input.Fire = true; yield return .6; if (tries == 1) { Check("le tir se charge", u.Power > .2f, $"{u.Power:0.00}"); Shot("283_tir"); } int shots = f.Shots; g.Input.Fire = false; yield return .15; if (tries == 1) Check("le tir part", f.Shots > shots); foreach (var x in Until(() => f.On == Football.Phase.Scored || f.Owner >= 0, 3)) yield return x; goals = f.HumanGoals; if (goals > 0) { yield return .3; Shot("284_but"); } }
+            Check("on marque", goals > 0, $"{tries} tirs"); { foreach (var x in Until(() => u.Match.On == Football.Phase.Play, 15)) yield return x; var f = u.Match; var at = new P2(-10, 0); g.Player.Teleport(U.V(c + at, U.GroundY(c + at) + .05f)); g.Cam.Yaw = 90; f.Ball = at + new P2(.6f, 0); f.Drift = default; f.High = 0; foreach (var m in f.Men) if (m.Team == 1 && P2.Distance(m.At, at) < 6) m.At += new P2(9, 9); foreach (var x in Until(() => f.Owner == f.HumanId, 2)) yield return x; g.Input.Use(); yield return .1; Check("la passe part", f.Owner != f.HumanId && f.Drift.Length > 4, $"{f.Drift.Length:0.0} m/s"); }
+            // Fin du match : payé une seule fois, compté.
+            { var f = u.Match; f.Clock = Football.Length - .3f; if (f.On != Football.Phase.Play) foreach (var x in Until(() => f.On == Football.Phase.Play, 15)) yield return x; int cash = s.Money; foreach (var x in Until(() => f.On == Football.Phase.Over, 6)) yield return x; yield return .3; Check("fin du match, payé", f.On == Football.Phase.Over && s.Money - cash == f.Pay && s.Caps == 1 && s.Goals == f.HumanGoals, $"{f.Score[0]}-{f.Score[1]}, +${s.Money - cash}"); foreach (var x in Until(() => u.Match != f, 12)) yield return x; Check("le terrain se vide puis un autre match commence", u.Match != f); }
+            u.Join(1); yield return 1; Go(c + new P2(0, 60)); yield return 9.5; Check("quitter le terrain : forfait", !u.Playing && s.Caps == 1); foreach (var a in Enumerable.Range(0, 1)) Go(new P2(630, -112), 200); foreach (var x in Until(() => u.Match != null, 25)) yield return x; if (u.Match != null) { u.Men.First(m => m != null).Scare(g.Player.GlobalPosition, 5); yield return .4; Check("un joueur effrayé arrête le match", u.Match == null); }
+            Go(City.Start); yield return 2; Check("de loin, plus rien ne tourne", u.Match == null && u.Men.Count == 0);
+            g.Quality.MaxPeople = most; // La statue.
+            var p = Map.Lady; Go(p + new P2(-24, 3), 90); g.Cam.Yaw = 97; g.Cam.Pitch = -14; yield return 1.5; Shot("285_statue"); float top = g.World.Lady.GlobalPosition.Y; Check("la statue est posée sur son socle, au sec", City.OnLand(p) && U.GroundY(p) > City.SeaLevel && top > g.World.City.Height(p) + 5, $"socle {top:0.0}"); Check("on ne passe pas au travers", U.Ray(g.World, U.V(p + new P2(-15, 0), top - 3), U.V(p, top - 3), U.World, out _) && U.Ray(g.World, U.V(p + new P2(-15, 0), top + 8), U.V(p, top + 8), U.World, out _)); foreach (var l in g.City.Lots) if (P2.Distance(l.Center, p) < 12) Check("aucun bâtiment dessus", false, l.Name);
+        }
+    }
+}

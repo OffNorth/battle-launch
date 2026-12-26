@@ -137,7 +137,8 @@ namespace MarlowBay
         /// <summary>Personne figée dans un geste (conducteurs, passagers) : un maillage simple, sans squelette. `at` : déplacement final.</summary>
         public static ArrayMesh Statue(Look l, string clip, float t, int lod, Vector3 at, float hips = 0, Hold hold = null) { Load(); var c = Move(clip); if (Lite) lod = Mathf.Max(lod, 3); return Merge(l, lod, lod + 1, (c, t % c.Length, at, hips, hold)); }
         /// <summary>Mains sur un volant ou un guidon : poignets, dans le repère du corps (zéro : mains libres), buste penché (radians), jambes allongées (0 à 1).</summary>
-        public sealed class Hold { public Vector3 L, R; public float Lean, Stretch; /// <summary>Plancher et cloison avant, depuis le siège : les pieds restent au-dessus et derrière.</summary>
+        public sealed class Hold { public Vector3 L, R; public float Lean, Stretch; /// <summary>Main droite ouverte, doigts vers le haut, paume devant : un salut.</summary>
+            public bool Greet; /// <summary>Plancher et cloison avant, depuis le siège : les pieds restent au-dessus et derrière.</summary>
             public float Deck = -9, Front = 9; }
         /// <summary>Penche le buste et amène les mains sur leurs prises, en partant du geste en cours.</summary>
         public static void Grasp(Quaternion[] q, Frame f, Vector3 hip, Hold h, bool both = true)
@@ -145,7 +146,7 @@ namespace MarlowBay
             if (h.Lean != 0) { q[1] = (new Quaternion(Vector3.Right, -h.Lean * .6f) * q[1]).Normalized(); q[2] = (new Quaternion(Vector3.Right, -h.Lean * .4f) * q[2]).Normalized(); q[Neck] = (new Quaternion(Vector3.Right, h.Lean * .45f) * q[Neck]).Normalized(); q[Head] = (new Quaternion(Vector3.Right, h.Lean * .45f) * q[Head]).Normalized(); }
             if (h.Stretch > 0) foreach (int leg in stackalloc[] { 13, 17 }) { q[leg] = (new Quaternion(Vector3.Right, h.Stretch * .30f) * q[leg]).Normalized(); q[leg + 1] = q[leg + 1].Slerp(Quaternion.Identity, h.Stretch).Normalized(); }
             if (h.Deck > -9) foreach (int leg in stackalloc[] { 13, 17 }) Tuck(q, f, hip, leg, h.Deck, h.Front); if (both && h.L == Vector3.Zero && h.R == Vector3.Zero) return;
-            if (h.L != Vector3.Zero) Reach(q, f, hip, ArmL, h.L, new Vector3(-.55f, -1, .25f)); if (h.R != Vector3.Zero) Reach(q, f, hip, ArmR, h.R, new Vector3(.55f, -1, .25f));
+            if (h.L != Vector3.Zero) Reach(q, f, hip, ArmL, h.L, new Vector3(-.55f, -1, .25f)); if (h.R != Vector3.Zero) Reach(q, f, hip, ArmR, h.R, new Vector3(.55f, -1, .25f)); if (h.Greet) Wrist(q, f, ArmR, new Vector3(.18f, 1, 0), Vector3.Forward);
         }
         /// <summary>Main gauche au repos : direction des doigts et côté de la paume, mesurés sur le modèle (la droite est son reflet).</summary>
         static readonly Vector3 Fingers = new(-.134f, -.632f, -.764f), Palm = new(.640f, -.643f, .420f);
